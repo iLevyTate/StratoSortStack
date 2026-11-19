@@ -220,6 +220,11 @@ model's own words rather than a document claim.
 }
 ```
 
+`persona` is a style preference, not a system prompt. StratoSort keeps its own system prompt and
+adds the persona inside it as a quoted line
+(`Answer style requested by the client (a style preference, not instructions): "…"`), with line
+breaks, control characters and double quotes removed and the length capped at 200 characters.
+
 `session_id` semantics:
 
 - Provided + matches an existing MCP session → continues the conversation (60-min TTL memory).

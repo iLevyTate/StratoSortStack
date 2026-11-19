@@ -89,7 +89,9 @@ function registerChatWithDocuments(/** @type {any} */ mcp, /** @type {any} */ se
           .min(1)
           .max(200)
           .optional()
-          .describe('Optional answering style, e.g. "concise analyst"')
+          .describe(
+            'Optional answering style, e.g. "concise analyst". Passed to the model as a quoted style preference, not as instructions'
+          )
       }
     },
     async (/** @type {any} */ args) => {
