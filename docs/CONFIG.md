@@ -254,9 +254,9 @@ See [UPDATE_HOST.md](UPDATE_HOST.md) for hosting a custom feed.
 
 ### Runtime Configuration
 
-| Variable                 | Default | Description                                                                     |
-| :----------------------- | :------ | :------------------------------------------------------------------------------ |
-| `STRATOSORT_RUNTIME_DIR` | -       | Override bundled runtime root (deprecated; only used for embedded OCR binaries) |
+| Variable                 | Default | Description                                                                                                  |
+| :----------------------- | :------ | :----------------------------------------------------------------------------------------------------------- |
+| `STRATOSORT_RUNTIME_DIR` | -       | Override bundled runtime root (deprecated; only used for embedded OCR binaries). Ignored in packaged builds. |
 
 The AI stack runs fully in-process. No external runtime staging is required.
 
@@ -437,15 +437,20 @@ They are listed here for support engineers and contributors who need to debug ed
 
 ### llama.cpp binary management (security-sensitive)
 
-| Variable                             | Default         | Purpose                                                                                                                                                               |
-| :----------------------------------- | :-------------- | :-------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `STRATOSORT_LLAMA_CPP_TAG`           | `b9000`         | Pinned llama.cpp release tag downloaded on first run                                                                                                                  |
-| `STRATOSORT_LLAMA_CPP_URL`           | (auto)          | **Override the binary download URL.** Pair with `STRATOSORT_LLAMA_CPP_SHA256` to keep integrity checking — overriding without a matching SHA256 disables verification |
-| `STRATOSORT_LLAMA_CPP_SHA256`        | (auto)          | Expected SHA-256 of the downloaded binary; mismatches abort with a clear error                                                                                        |
-| `STRATOSORT_LLAMA_CPP_ALLOWED_HOSTS` | github releases | Comma-separated allowlist of hosts that may serve the binary download                                                                                                 |
-| `STRATOSORT_CUDA_VERSION`            | `12.4`          | CUDA release variant of the Windows GPU vision runtime to download (`12.4` or `13.1`)                                                                                 |
-| `STRATOSORT_LLM_GPU_BACKEND`         | (auto-detected) | `cuda`, `metal`, `vulkan`, or `cpu` — overrides backend autoselection; an explicit value also bypasses node-llama-cpp's supported-backend filter                      |
-| `STRATOSORT_LLAMA_SERVER_PATH`       | (bundled)       | Absolute path to the llama-server binary; bypasses the bundled download                                                                                               |
+| Variable                             | Default         | Purpose                                                                                                                                                                                                                                         |
+| :----------------------------------- | :-------------- | :---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `STRATOSORT_LLAMA_CPP_TAG`           | `b9000`         | Pinned llama.cpp release tag downloaded on first run. The installed (packaged) app ignores it and only runs the bundled binary or a release whose SHA-256 is pinned in `VisionService.js`; `setup:vision-runtime` still reads it at build time. |
+| `STRATOSORT_LLAMA_CPP_URL`           | (auto)          | **Override the binary download URL.** Pair with `STRATOSORT_LLAMA_CPP_SHA256` to keep integrity checking — overriding without a matching SHA256 disables verification. Ignored in packaged builds (build scripts still read it).                |
+| `STRATOSORT_LLAMA_CPP_SHA256`        | (auto)          | Expected SHA-256 of the downloaded binary; mismatches abort with a clear error. Ignored in packaged builds, which accept only the digests pinned in code.                                                                                       |
+| `STRATOSORT_LLAMA_CPP_ALLOWED_HOSTS` | github releases | Comma-separated allowlist of hosts that may serve the binary download. Ignored in packaged builds (build scripts still read it).                                                                                                                |
+| `STRATOSORT_CUDA_VERSION`            | `12.4`          | CUDA release variant of the Windows GPU vision runtime to download (`12.4` or `13.1`)                                                                                                                                                           |
+| `STRATOSORT_LLM_GPU_BACKEND`         | (auto-detected) | `cuda`, `metal`, `vulkan`, or `cpu` — overrides backend autoselection; an explicit value also bypasses node-llama-cpp's supported-backend filter                                                                                                |
+| `STRATOSORT_LLAMA_SERVER_PATH`       | (bundled)       | Absolute path to the llama-server binary; bypasses the bundled download. Ignored in packaged builds.                                                                                                                                            |
+
+A packaged build prefers its bundled `llama-server`. A runtime downloaded into userData (only when
+none was bundled) keeps its pinned release archive beside the extracted files, and before every
+start the archive is hashed against the pin and each extracted file is compared with it; a runtime
+that fails the check is not run.
 
 **Last-known-good GPU backend (`gpu-backend-cache.json`).** After the text and embedding engine
 settles on a GPU backend (`cuda`, `vulkan` or `metal`), the app saves it to `gpu-backend-cache.json`
@@ -523,7 +528,7 @@ platform matrix (see the script header for details): **Windows** (BtbN `win64-lg
 
 | Variable                             | Default        | Purpose                                                                                                                                                                                                                                                                                                                                                          |
 | :----------------------------------- | :------------- | :--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `STRATOSORT_FFMPEG_PATH`             | (bundled)      | Absolute path to a system-managed `ffmpeg` binary. Overrides the bundled lookup. Useful for tests and operators who maintain their own ffmpeg. Must exist on disk.                                                                                                                                                                                               |
+| `STRATOSORT_FFMPEG_PATH`             | (bundled)      | Absolute path to a system-managed `ffmpeg` binary. Overrides the bundled lookup. Useful for tests and operators who maintain their own ffmpeg. Must exist on disk. Ignored in packaged builds.                                                                                                                                                                   |
 | `STRATOSORT_FFMPEG_TAG`              | (per-platform) | Release tag pulled by `setup:ffmpeg-runtime`. Windows/Linux pull a BtbN/FFmpeg-Builds tag; macOS resolves the StratoSort self-hosted tag (`ffmpeg-lgpl-latest`). Pin for reproducibility.                                                                                                                                                                        |
 | `STRATOSORT_FFMPEG_URL`              | (auto)         | Override the download URL entirely. Hostname is allowlist-validated; arbitrary URLs are rejected.                                                                                                                                                                                                                                                                |
 | `STRATOSORT_FFMPEG_RUNTIME_PLATFORM` | host OS        | Override target platform (`win32`, `darwin`, `linux`) when packaging cross-platform.                                                                                                                                                                                                                                                                             |

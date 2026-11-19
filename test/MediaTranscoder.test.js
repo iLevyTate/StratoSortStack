@@ -8,7 +8,9 @@
 const { EventEmitter } = require('events');
 const path = require('path');
 
-jest.mock('electron', () => require('./mocks/electron'));
+// 'electron' resolves to test/mocks/electron.js through the jest config's
+// moduleNameMapper. A jest.mock factory that required that same file
+// recursed once MediaTranscoder (via utils/packagedEnv) required electron.
 
 jest.mock('../src/shared/logger', () => {
   const logger = {
@@ -150,6 +152,22 @@ describe('resolveFfmpegPath — executability check (regression: 3.1.1 audit)', 
     try {
       expect(resolveFfmpegPath()).toBe(overridePath);
     } finally {
+      if (prev === undefined) delete process.env.STRATOSORT_FFMPEG_PATH;
+      else process.env.STRATOSORT_FFMPEG_PATH = prev;
+    }
+  });
+
+  test('a packaged build ignores STRATOSORT_FFMPEG_PATH', () => {
+    const electron = require('electron');
+    const prev = process.env.STRATOSORT_FFMPEG_PATH;
+    process.env.STRATOSORT_FFMPEG_PATH = '/tmp/planted-ffmpeg-does-not-exist';
+    electron.app.isPackaged = true;
+    try {
+      // The override would throw for a missing file; ignored, the bundled
+      // lookup / PATH fallback runs instead.
+      expect(resolveFfmpegPath()).not.toBe('/tmp/planted-ffmpeg-does-not-exist');
+    } finally {
+      electron.app.isPackaged = false;
       if (prev === undefined) delete process.env.STRATOSORT_FFMPEG_PATH;
       else process.env.STRATOSORT_FFMPEG_PATH = prev;
     }

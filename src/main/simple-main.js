@@ -1,6 +1,14 @@
 // @ts-check
 const { app, BrowserWindow, ipcMain, dialog, shell, crashReporter } = require('electron');
 
+// A packaged build launched with a debugging switch (--remote-debugging-port,
+// --inspect, --js-flags, ...) exits before anything else runs: those switches
+// would expose every window to any local process. app.exit() does not stop
+// this module's evaluation, so process.exit() follows it.
+if (require('./core/debugSwitchGuard').refusePackagedDebugSwitches(app)) {
+  process.exit(1);
+}
+
 // `.env` is a developer convenience only. A packaged app must never load one:
 // a `.env` dropped next to a portable exe could rewrite the update-feed
 // allowlist, flip NODE_ENV to development (dev-permissive IPC sender checks)

@@ -75,11 +75,15 @@ jest.mock('../src/main/utils/systemMemory', () => ({
 // Mock adm-zip and tar (not needed in unit tests)
 jest.mock('adm-zip', () => jest.fn());
 jest.mock('tar', () => ({ x: jest.fn() }));
+jest.mock('../src/main/services/visionRuntimeIntegrity', () => ({
+  verifyExtractedRuntime: jest.fn(async () => ({ ok: true }))
+}));
 
 const {
   VisionService,
   _resetRuntimeCache,
   _getAssetConfig,
+  _pinnedSha256,
   _createUtf8ChunkDecoder,
   _detectBase64Mime,
   _detectMimeFromPath
@@ -1465,43 +1469,137 @@ describe('VisionService', () => {
       expect(downloadSpy).toHaveBeenCalledTimes(2);
     });
 
-    test('prefers a matching downloaded internal runtime before bundled binary', async () => {
+    describe('bundled and downloaded runtimes', () => {
       const originalPlatform = process.platform;
       const originalArch = process.arch;
-      const runtimePaths = require('../src/main/utils/runtimePaths');
+      const downloadedBinary = '/mock/userData/runtime/llama.cpp/b9000/downloaded/llama-server.exe';
+      let bundledPresent;
 
-      Object.defineProperty(process, 'platform', { value: 'win32' });
-      Object.defineProperty(process, 'arch', { value: 'x64' });
-      runtimePaths.resolveRuntimePath.mockReturnValue('/mock/bundled/llama-server.exe');
-
-      jest.spyOn(fs.promises, 'access').mockImplementation(async (targetPath) => {
-        const normalized = String(targetPath).replace(/\\/g, '/');
-        if (
-          normalized === '/mock/bundled/llama-server.exe' ||
-          normalized.endsWith('/runtime/llama.cpp/b9000/runtime.json') ||
-          normalized.endsWith('/runtime/llama.cpp/b9000/downloaded/llama-server.exe')
-        ) {
-          return undefined;
-        }
-        throw new Error('missing');
-      });
-      jest.spyOn(fs.promises, 'readFile').mockResolvedValue(
-        JSON.stringify({
-          binaryPath: '/mock/userData/runtime/llama.cpp/b9000/downloaded/llama-server.exe',
-          assetName: 'llama-b9000-bin-win-cpu-x64.zip'
-        })
-      );
-
-      service._activeConfig = { runtimeBackend: 'cpu' };
-
-      try {
-        const binaryPath = await service._ensureBinary();
-        expect(binaryPath).toBe(
-          '/mock/userData/runtime/llama.cpp/b9000/downloaded/llama-server.exe'
+      beforeEach(() => {
+        const runtimePaths = require('../src/main/utils/runtimePaths');
+        Object.defineProperty(process, 'platform', { value: 'win32' });
+        Object.defineProperty(process, 'arch', { value: 'x64' });
+        runtimePaths.resolveRuntimePath.mockReturnValue('/mock/bundled/llama-server.exe');
+        bundledPresent = true;
+        jest.spyOn(fs.promises, 'access').mockImplementation(async (targetPath) => {
+          const normalized = String(targetPath).replace(/\\/g, '/');
+          if (
+            (bundledPresent && normalized === '/mock/bundled/llama-server.exe') ||
+            normalized.endsWith('/runtime/llama.cpp/b9000/runtime.json') ||
+            normalized.endsWith('/runtime/llama.cpp/b9000/downloaded/llama-server.exe')
+          ) {
+            return undefined;
+          }
+          throw new Error('missing');
+        });
+        jest.spyOn(fs.promises, 'readFile').mockResolvedValue(
+          JSON.stringify({
+            binaryPath: downloadedBinary,
+            assetName: 'llama-b9000-bin-win-cpu-x64.zip'
+          })
         );
-      } finally {
+        service._activeConfig = { runtimeBackend: 'cpu' };
+      });
+
+      afterEach(() => {
         Object.defineProperty(process, 'platform', { value: originalPlatform });
         Object.defineProperty(process, 'arch', { value: originalArch });
+      });
+
+      test('prefers the bundled binary over a runtime downloaded into userData', async () => {
+        expect(await service._ensureBinary()).toBe('/mock/bundled/llama-server.exe');
+      });
+
+      test('uses a downloaded runtime only while it matches its pinned archive', async () => {
+        const { verifyExtractedRuntime } = require('../src/main/services/visionRuntimeIntegrity');
+        bundledPresent = false;
+
+        expect(await service._ensureBinary()).toBe(downloadedBinary);
+        const [{ archives, binaryPath }] = verifyExtractedRuntime.mock.calls.at(-1);
+        expect(binaryPath).toBe(downloadedBinary);
+        expect(archives[0].expectedSha256).toBe(
+          '8294e287933d3212aa93a32e1ceb800722bede14d9692d405679d4ba77cf05db'
+        );
+
+        // Tampered after the first use: the cached path is re-verified, refused,
+        // and the runtime is fetched again instead of being run.
+        verifyExtractedRuntime.mockResolvedValue({
+          ok: false,
+          reason: 'extracted file was modified'
+        });
+        const downloadSpy = jest.spyOn(service, '_downloadRuntime').mockImplementation(async () => {
+          service._binaryPath = '/mock/redownloaded/llama-server.exe';
+        });
+        try {
+          expect(await service._ensureBinary()).toBe('/mock/redownloaded/llama-server.exe');
+          expect(downloadSpy).toHaveBeenCalledTimes(1);
+        } finally {
+          verifyExtractedRuntime.mockResolvedValue({ ok: true });
+        }
+      });
+    });
+
+    test('a packaged build ignores STRATOSORT_LLAMA_SERVER_PATH', async () => {
+      const electron = require('electron');
+      const runtimePaths = require('../src/main/utils/runtimePaths');
+      runtimePaths.resolveRuntimePath.mockReturnValue('/mock/bundled/llama-server');
+      jest.spyOn(fs.promises, 'access').mockResolvedValue(undefined);
+      const previous = process.env.STRATOSORT_LLAMA_SERVER_PATH;
+      process.env.STRATOSORT_LLAMA_SERVER_PATH = '/planted/llama-server';
+      try {
+        electron.app.isPackaged = true;
+        expect(await service._ensureBinary()).toBe('/mock/bundled/llama-server');
+
+        service._binaryPath = null;
+        electron.app.isPackaged = false;
+        expect(await service._ensureBinary()).toBe('/planted/llama-server');
+      } finally {
+        delete electron.app.isPackaged;
+        if (previous === undefined) delete process.env.STRATOSORT_LLAMA_SERVER_PATH;
+        else process.env.STRATOSORT_LLAMA_SERVER_PATH = previous;
+      }
+    });
+  });
+
+  describe('pinned runtime digests', () => {
+    test('a packaged build accepts only digests pinned in code', () => {
+      const electron = require('electron');
+      const custom = 'a'.repeat(64);
+      try {
+        expect(_pinnedSha256('b9000', 'llama-b9000-bin-win-cpu-x64.zip', custom)).toBe(
+          '8294e287933d3212aa93a32e1ceb800722bede14d9692d405679d4ba77cf05db'
+        );
+        expect(_pinnedSha256('custom', 'mirror.zip', custom)).toBe(custom);
+        electron.app.isPackaged = true;
+        expect(_pinnedSha256('custom', 'mirror.zip', custom)).toBeNull();
+        expect(_pinnedSha256('b9999', 'llama-b9999-bin-win-cpu-x64.zip', null)).toBeNull();
+      } finally {
+        delete electron.app.isPackaged;
+      }
+    });
+
+    test('a packaged build ignores the download URL override and refuses an unpinned runtime', async () => {
+      const electron = require('electron');
+      const previousUrl = process.env.STRATOSORT_LLAMA_CPP_URL;
+      process.env.STRATOSORT_LLAMA_CPP_URL = 'https://github.com/example/mirror/llama.zip';
+      try {
+        // A dev run takes the override URL (tag "custom", no code pin).
+        const customAsset = await _getAssetConfig();
+        expect(customAsset.tag).toBe('custom');
+
+        electron.app.isPackaged = true;
+        const packagedAsset = await _getAssetConfig();
+        expect(packagedAsset.tag).not.toBe('custom');
+        expect(packagedAsset.url).not.toContain('example/mirror');
+        expect(
+          await service._verifyDownloadedRuntime('/mock/root', customAsset, {
+            binaryPath: '/mock/root/llama-server'
+          })
+        ).toBe(false);
+      } finally {
+        delete electron.app.isPackaged;
+        if (previousUrl === undefined) delete process.env.STRATOSORT_LLAMA_CPP_URL;
+        else process.env.STRATOSORT_LLAMA_CPP_URL = previousUrl;
       }
     });
   });

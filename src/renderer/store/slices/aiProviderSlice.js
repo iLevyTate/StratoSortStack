@@ -185,6 +185,11 @@ const slice = createSlice({
       })
       .addCase(setProviderConfig.fulfilled, (s, a) => {
         if (a.payload?.status) s.status = a.payload.status;
+        // Main removes the stored key when the provider's address moves to a
+        // new host; the key was for the old one.
+        if (a.payload?.keyRemoved && a.meta.arg?.provider) {
+          s.keyStatus[a.meta.arg.provider] = { hasKey: false, lastFour: null };
+        }
         // Mirror provider config into settings so Configure… reopen reflects
         // the last Save (status.providers alone is not enough for the modal).
         const provider = a.meta.arg?.provider;

@@ -23,6 +23,8 @@ const { app } = require('electron');
 const { createLogger } = require('../../shared/logger');
 const { createSingletonHelpers } = require('../../shared/singletonFactory');
 const { resolveRuntimePath } = require('../utils/runtimePaths');
+const { devOnlyEnv, isPackagedApp } = require('../utils/packagedEnv');
+const { verifyExtractedRuntime } = require('./visionRuntimeIntegrity');
 const { TIMEOUTS } = require('../../shared/performanceConstants');
 const { delay, createBackgroundWorkTracker, isTimeoutAbort } = require('../../shared/promiseUtils');
 const { isVisionDecodePressureError } = require('./visionErrorClassification');
@@ -163,7 +165,10 @@ function confirmGpuBackend(/** @type {any} */ backend) {
   }
 }
 
-const LLAMA_CPP_RELEASE_TAG = process.env.STRATOSORT_LLAMA_CPP_TAG || 'b9000';
+// The tag, download URL, mirror hosts, pin and server path overrides below
+// are read through devOnlyEnv: a packaged build ignores them, so it only ever
+// runs its bundled llama-server or a release archive pinned in this file.
+const LLAMA_CPP_RELEASE_TAG = devOnlyEnv('STRATOSORT_LLAMA_CPP_TAG') || 'b9000';
 const LLAMA_CPP_BASE_URL = 'https://github.com/ggml-org/llama.cpp/releases/download';
 const SERVER_BINARY_NAME = process.platform === 'win32' ? 'llama-server.exe' : 'llama-server';
 
@@ -227,6 +232,21 @@ function _getKnownSha256(/** @type {any} */ tag, /** @type {any} */ assetName) {
 }
 
 /**
+ * The digest a runtime archive must match: the code-pinned one, or in
+ * development an explicit STRATOSORT_LLAMA_CPP_SHA256 for a custom URL. A
+ * packaged build accepts only the pins in LLAMA_CPP_KNOWN_SHA256.
+ * @param {string|null|undefined} tag
+ * @param {string|null|undefined} assetName
+ * @param {string|null|undefined} [overrideSha256]
+ * @returns {string|null}
+ */
+function _pinnedSha256(tag, assetName, overrideSha256) {
+  const known = _getKnownSha256(tag, assetName);
+  if (known) return known;
+  return isPackagedApp() ? null : overrideSha256 || null;
+}
+
+/**
  * Hosts we trust to serve the vision runtime archive. GitHub releases are the
  * canonical source; `objects.githubusercontent.com` is the CDN redirect target
  * for download URLs. Operators can extend this list for mirrored builds via the
@@ -245,7 +265,7 @@ const DEFAULT_ALLOWED_RUNTIME_HOSTS = [
 ];
 
 function getAllowedRuntimeHosts() {
-  const extra = (process.env.STRATOSORT_LLAMA_CPP_ALLOWED_HOSTS || '')
+  const extra = (devOnlyEnv('STRATOSORT_LLAMA_CPP_ALLOWED_HOSTS') || '')
     .split(',')
     .map((s) => s.trim().toLowerCase())
     .filter(Boolean);
@@ -368,7 +388,7 @@ function inferArchiveType(/** @type {any} */ url) {
 }
 
 async function getAssetConfig(tag = LLAMA_CPP_RELEASE_TAG, preferredBackend = 'auto') {
-  const overrideUrl = process.env.STRATOSORT_LLAMA_CPP_URL;
+  const overrideUrl = devOnlyEnv('STRATOSORT_LLAMA_CPP_URL');
   if (overrideUrl && overrideUrl.trim()) {
     const archiveType = inferArchiveType(overrideUrl);
     if (!archiveType) {
@@ -378,10 +398,10 @@ async function getAssetConfig(tag = LLAMA_CPP_RELEASE_TAG, preferredBackend = 'a
     // validateRuntimeDownloadUrl() throws if the URL is not https or its host
     // is outside the allowlist (see `STRATOSORT_LLAMA_CPP_ALLOWED_HOSTS`).
     const safeUrl = validateRuntimeDownloadUrl(overrideUrl.trim());
+    const overrideShaEnv = devOnlyEnv('STRATOSORT_LLAMA_CPP_SHA256');
     const overrideSha256 =
-      typeof process.env.STRATOSORT_LLAMA_CPP_SHA256 === 'string' &&
-      process.env.STRATOSORT_LLAMA_CPP_SHA256.trim()
-        ? process.env.STRATOSORT_LLAMA_CPP_SHA256.trim().toLowerCase()
+      typeof overrideShaEnv === 'string' && overrideShaEnv.trim()
+        ? overrideShaEnv.trim().toLowerCase()
         : null;
     const config = {
       tag: 'custom',
@@ -1012,6 +1032,10 @@ class VisionService {
     this._apiKey = null;
     this._binaryPath = null;
     this._binaryVariantKey = null;
+    // Set while _binaryPath is a runtime downloaded into userData, so the
+    // cached path is re-verified before each spawn.
+    /** @type {{ binaryPath: string, runtimeRoot: string, asset: any, manifest: any } | null} */
+    this._downloadedRuntime = null;
     this._activeConfig = null;
     this._runtimeInit = null;
     this._runtimeInitVariantKey = null;
@@ -1366,7 +1390,7 @@ class VisionService {
   }
 
   async _checkAvailability() {
-    const envPath = process.env.STRATOSORT_LLAMA_SERVER_PATH;
+    const envPath = devOnlyEnv('STRATOSORT_LLAMA_SERVER_PATH');
     if (envPath) {
       try {
         await fs.promises.access(envPath);
@@ -1376,7 +1400,10 @@ class VisionService {
       }
     }
 
-    // Prefer downloaded GPU-enabled runtime over bundled (potentially CPU-only) binary
+    // Same order as _ensureBinary: the bundled binary, then a downloaded one.
+    const packagedCandidate = resolveRuntimePath(SERVER_BINARY_NAME);
+    if (await pathExists(packagedCandidate)) return true;
+
     try {
       const asset = await getAssetConfig();
       const runtimeRoot = getRuntimeRoot(asset.tag);
@@ -1398,33 +1425,93 @@ class VisionService {
     } catch {
       // ignore availability checks that error
     }
+    return false;
+  }
 
-    // Fallback to bundled binary (packaged builds)
-    const packagedCandidate = resolveRuntimePath(SERVER_BINARY_NAME);
-    try {
-      await fs.promises.access(packagedCandidate);
-      return true;
-    } catch {
+  /**
+   * Verify a runtime downloaded into userData before it is used: its kept
+   * archive must still match the pinned digest and every file extracted from
+   * it must still match the archive. See visionRuntimeIntegrity.
+   * @param {string} runtimeRoot
+   * @param {any} asset
+   * @param {any} manifest
+   * @returns {Promise<boolean>}
+   */
+  async _verifyDownloadedRuntime(runtimeRoot, asset, manifest) {
+    const pinned = _pinnedSha256(asset.tag, asset.assetName, asset.sha256);
+    if (!pinned) {
+      // Development with an unpinned custom URL keeps working as before; a
+      // packaged build never runs an unpinned download.
+      if (!isPackagedApp()) return true;
+      logger.warn('[VisionService] Refusing downloaded runtime: no pinned digest', {
+        asset: asset.assetName
+      });
       return false;
     }
+    const archives = [
+      {
+        archivePath: path.join(runtimeRoot, asset.assetName),
+        archiveType: asset.archiveType,
+        expectedSha256: pinned,
+        extractedTo: runtimeRoot
+      }
+    ];
+    if (manifest?.cudartAssetName) {
+      const cudartPin = _pinnedSha256(asset.tag, manifest.cudartAssetName, asset.cudartSha256);
+      if (!cudartPin) return false;
+      archives.push({
+        archivePath: path.join(runtimeRoot, manifest.cudartAssetName),
+        archiveType: asset.archiveType,
+        expectedSha256: cudartPin,
+        extractedTo: path.dirname(manifest.binaryPath)
+      });
+    }
+    const result = await verifyExtractedRuntime({ archives, binaryPath: manifest.binaryPath });
+    if (result.ok === false) {
+      logger.warn('[VisionService] Downloaded runtime failed verification; not using it', {
+        reason: result.reason,
+        asset: asset.assetName
+      });
+      return false;
+    }
+    return true;
   }
 
   async _ensureBinary() {
     const requestedVariant = this._activeConfig?.runtimeBackend || 'auto';
     if (this._binaryPath && this._binaryVariantKey === requestedVariant) {
-      return this._binaryPath;
+      // A runtime from userData is re-verified before every spawn: it sits in
+      // a user-writable folder, so passing once at download proves nothing
+      // about what is there now.
+      const downloaded = this._downloadedRuntime;
+      if (
+        !downloaded ||
+        downloaded.binaryPath !== this._binaryPath ||
+        (await this._verifyDownloadedRuntime(
+          downloaded.runtimeRoot,
+          downloaded.asset,
+          downloaded.manifest
+        ))
+      ) {
+        return this._binaryPath;
+      }
+      this._binaryPath = null;
+      this._binaryVariantKey = null;
+      this._downloadedRuntime = null;
+      this._runtimeInit = null;
+      this._runtimeInitVariantKey = null;
     }
 
-    // 1. Explicit env override. Deliberately trusted as-is: env vars require
-    // control of the process environment, which is a stronger position than
-    // writing userData. This is the documented dev/operator escape hatch for
-    // custom llama-server builds.
-    const envPath = process.env.STRATOSORT_LLAMA_SERVER_PATH;
+    // 1. Explicit env override, development and tests only: a packaged build
+    // ignores it (devOnlyEnv), since anything that can set its environment
+    // could otherwise make it run another binary.
+    const envPath = devOnlyEnv('STRATOSORT_LLAMA_SERVER_PATH');
     if (envPath) {
       try {
         await fs.promises.access(envPath);
         this._binaryPath = envPath;
         this._binaryVariantKey = requestedVariant;
+        this._downloadedRuntime = null;
         return envPath;
       } catch {
         logger.warn('[VisionService] STRATOSORT_LLAMA_SERVER_PATH not accessible', {
@@ -1433,7 +1520,22 @@ class VisionService {
       }
     }
 
-    // 2. Downloaded internal runtime in userData (from previous session or app-managed setup)
+    // 2. Bundled binary. It ships inside the signed install, so it wins over
+    // anything in userData; in packaged builds a download only happens when
+    // no binary was bundled.
+    const packagedCandidate = resolveRuntimePath(SERVER_BINARY_NAME);
+    if (await pathExists(packagedCandidate)) {
+      logger.info('[VisionService] Using bundled runtime', {
+        binaryPath: packagedCandidate
+      });
+      this._binaryPath = packagedCandidate;
+      this._binaryVariantKey = requestedVariant;
+      this._downloadedRuntime = null;
+      return packagedCandidate;
+    }
+
+    // 3. Downloaded internal runtime in userData (from a previous session),
+    // used only while it still matches its pinned archive.
     try {
       const asset = await getAssetConfig(undefined, requestedVariant);
       const runtimeRoot = getRuntimeRoot(asset.tag);
@@ -1444,7 +1546,8 @@ class VisionService {
           manifest?.binaryPath &&
           isPathContainedIn(runtimeRoot, manifest.binaryPath) &&
           (await pathExists(manifest.binaryPath)) &&
-          manifest.assetName === asset.assetName
+          manifest.assetName === asset.assetName &&
+          (await this._verifyDownloadedRuntime(runtimeRoot, asset, manifest))
         ) {
           logger.info('[VisionService] Using downloaded runtime', {
             binaryPath: manifest.binaryPath,
@@ -1452,6 +1555,12 @@ class VisionService {
           });
           this._binaryPath = manifest.binaryPath;
           this._binaryVariantKey = requestedVariant;
+          this._downloadedRuntime = {
+            binaryPath: manifest.binaryPath,
+            runtimeRoot,
+            asset,
+            manifest
+          };
           return manifest.binaryPath;
         }
         if (manifest?.binaryPath && !isPathContainedIn(runtimeRoot, manifest.binaryPath)) {
@@ -1462,18 +1571,7 @@ class VisionService {
         }
       }
     } catch {
-      // Fall through to bundled or app-managed download
-    }
-
-    // 3. Bundled binary (packaged builds)
-    const packagedCandidate = resolveRuntimePath(SERVER_BINARY_NAME);
-    if (await pathExists(packagedCandidate)) {
-      logger.info('[VisionService] Using bundled runtime', {
-        binaryPath: packagedCandidate
-      });
-      this._binaryPath = packagedCandidate;
-      this._binaryVariantKey = requestedVariant;
-      return packagedCandidate;
+      // Fall through to the app-managed download
     }
 
     // 4. Download the correct internal runtime when no matching local copy exists
@@ -1502,6 +1600,7 @@ class VisionService {
       });
       this._binaryPath = fallbackPackaged;
       this._binaryVariantKey = requestedVariant;
+      this._downloadedRuntime = null;
       return fallbackPackaged;
     }
 
@@ -1523,10 +1622,17 @@ class VisionService {
         existing?.binaryPath &&
         isPathContainedIn(runtimeRoot, existing.binaryPath) &&
         (await pathExists(existing.binaryPath)) &&
-        existing.assetName === asset.assetName
+        existing.assetName === asset.assetName &&
+        (await this._verifyDownloadedRuntime(runtimeRoot, asset, existing))
       ) {
         this._binaryPath = existing.binaryPath;
         this._binaryVariantKey = this._activeConfig?.runtimeBackend || 'auto';
+        this._downloadedRuntime = {
+          binaryPath: existing.binaryPath,
+          runtimeRoot,
+          asset,
+          manifest: existing
+        };
         return;
       }
       if (existing?.assetName && existing.assetName !== asset.assetName) {
@@ -1545,7 +1651,13 @@ class VisionService {
     // `LLAMA_CPP_KNOWN_SHA256` map keyed by `${tag}/${assetName}`. Without
     // the fallback, every default-URL download ran with `expectedSha256:
     // undefined` and the binary that ultimately got executed was unverified.
-    const resolvedSha256 = asset.sha256 || _getKnownSha256(asset.tag, asset.assetName);
+    const resolvedSha256 = _pinnedSha256(asset.tag, asset.assetName, asset.sha256);
+    if (!resolvedSha256 && isPackagedApp()) {
+      // A packaged build never downloads and runs an unverified binary.
+      throw new Error(
+        `No pinned SHA-256 for vision runtime ${asset.tag}/${asset.assetName}; refusing to download it`
+      );
+    }
     if (!resolvedSha256) {
       logger.warn(
         '[VisionService] Downloading vision runtime WITHOUT SHA-256 verification ' +
@@ -1578,7 +1690,18 @@ class VisionService {
     // Download CUDA runtime DLLs alongside the binary when using a CUDA build.
     // The DLLs must live in the same directory as the binary so the dynamic
     // linker can find them at spawn time (cwd = binaryDir).
-    if (asset.cudartAssetName && asset.cudartUrl) {
+    /** @type {string|null} */
+    let installedCudartAsset = null;
+    const resolvedCudartSha = asset.cudartAssetName
+      ? _pinnedSha256(asset.tag, asset.cudartAssetName, asset.cudartSha256)
+      : null;
+    if (asset.cudartAssetName && asset.cudartUrl && !resolvedCudartSha && isPackagedApp()) {
+      logger.warn(
+        '[VisionService] Skipping CUDA runtime DLLs: no pinned SHA-256 for this asset; ' +
+          'CUDA may still work if the driver provides them',
+        { tag: asset.tag, asset: asset.cudartAssetName }
+      );
+    } else if (asset.cudartAssetName && asset.cudartUrl) {
       const cudartArchive = path.join(runtimeRoot, asset.cudartAssetName);
       const binaryDir = path.dirname(binaryPath);
       logger.info('[VisionService] Downloading CUDA runtime DLLs', {
@@ -1586,12 +1709,8 @@ class VisionService {
         targetDir: binaryDir
       });
       try {
-        // Same SHA-256 resolution policy as the main binary: prefer explicit
-        // pin, fall back to the known-digests map. `cudartSha256` field has
-        // never been populated in this codebase — without the lookup, this
-        // ran fully unverified.
-        const resolvedCudartSha =
-          asset.cudartSha256 || _getKnownSha256(asset.tag, asset.cudartAssetName);
+        // Same SHA-256 resolution policy as the main binary (_pinnedSha256,
+        // resolved above).
         if (!resolvedCudartSha) {
           logger.warn(
             '[VisionService] Downloading CUDA runtime DLLs WITHOUT SHA-256 verification.',
@@ -1603,6 +1722,8 @@ class VisionService {
         });
         await extractArchive(cudartArchive, binaryDir, asset.archiveType);
         logger.info('[VisionService] CUDA runtime DLLs installed');
+        // The archive stays beside the DLLs so each spawn can re-verify them.
+        installedCudartAsset = asset.cudartAssetName;
       } catch (cudartError) {
         // Non-fatal: the system may already have CUDA DLLs via the driver.
         // Log and continue — the server will fail to start if they're truly missing.
@@ -1614,10 +1735,12 @@ class VisionService {
           }
         );
       } finally {
-        try {
-          await fs.promises.unlink(cudartArchive);
-        } catch {
-          /* ignore */
+        if (!installedCudartAsset) {
+          try {
+            await fs.promises.unlink(cudartArchive);
+          } catch {
+            /* ignore */
+          }
         }
       }
     }
@@ -1639,18 +1762,25 @@ class VisionService {
         {
           tag: asset.tag,
           assetName: asset.assetName,
-          binaryPath
+          binaryPath,
+          ...(installedCudartAsset ? { cudartAssetName: installedCudartAsset } : {})
         },
         null,
         2
       )
     );
-
-    try {
-      await fs.promises.unlink(archivePath);
-    } catch {
-      // ignore cleanup errors
-    }
+    // The verified archive is kept: _verifyDownloadedRuntime compares the
+    // extracted files with it before every spawn.
+    this._downloadedRuntime = {
+      binaryPath,
+      runtimeRoot,
+      asset,
+      manifest: {
+        binaryPath,
+        assetName: asset.assetName,
+        cudartAssetName: installedCudartAsset
+      }
+    };
   }
 
   _buildServerArgs(/** @type {any} */ config, /** @type {any} */ port, /** @type {any} */ apiKey) {
@@ -2467,6 +2597,7 @@ module.exports = {
   resetInstance,
   _resetRuntimeCache,
   _getAssetConfig: getAssetConfig,
+  _pinnedSha256,
   _createUtf8ChunkDecoder: createUtf8ChunkDecoder,
   _detectBase64Mime: detectBase64Mime,
   _detectMimeFromPath: detectMimeFromPath,
