@@ -23,7 +23,9 @@ class AIRouter extends EventEmitter {
    * Pick a provider for a given operation. Precedence: the smart-folder
    * override (analysis of a file already under that folder), then the
    * per-operation choice (routing.perOperation[operation]), then
-   * routing.default, then local when fallback is allowed.
+   * routing.default, then local when fallback is allowed. An unavailable
+   * folder or operation override falls back to local only, never to another
+   * cloud provider.
    * @param {{ operation?: string, smartFolderId?: string, allowFallback?: boolean, silent?: boolean }} [args]
    * @returns {any}
    */
@@ -40,7 +42,7 @@ class AIRouter extends EventEmitter {
         return provider;
       }
       const reason = this._unavailableReason(provider, settings, overrideName);
-      log.warn('[ai] folder override unavailable; falling through to default', {
+      log.warn('[ai] folder override unavailable; using local', {
         folderId: smartFolderId,
         configured: overrideName,
         reason,
@@ -67,6 +69,17 @@ class AIRouter extends EventEmitter {
           `Per-folder provider "${overrideName}" is unavailable: ${reason}.`
         );
       }
+      // The folder's choice is the user's decision for these files, so the
+      // only fallback is local, as for a per-operation choice below. Falling
+      // through to the per-operation or default provider would upload a
+      // folder pinned to Local (whose model is still loading) to the cloud.
+      // When local is not ready either this throws NO_PROVIDER_READY and the
+      // caller's local path waits for the model rather than uploading.
+      return this._localOrThrow(settings, log, {
+        folderId: smartFolderId,
+        configured: overrideName,
+        operation
+      });
     }
 
     // 2. Per-operation choice. An explicit decision for this kind of work

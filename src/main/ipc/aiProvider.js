@@ -408,15 +408,13 @@ function registerAiProviderIpc(servicesOrParams) {
       const now = Date.now();
       if (now - (_operationOverrideNoticeAt.get(key) || 0) < OVERRIDE_NOTICE_INTERVAL_MS) return;
       _operationOverrideNoticeAt.set(key, now);
-      // The router falls through to the default provider (then local), not
-      // straight to local: name the one that actually runs.
-      const fallbackId =
-        _router?.previewChoiceId?.({ operation: payload?.operation || 'analyze' }) || 'local';
+      // An unavailable folder override falls back to local only (never to
+      // another cloud provider), so local is the one that runs.
       safeSendToMain(getMainWindow, IPC_EVENTS.NOTIFICATION, {
         message: folderOverrideNotice({
           configured: payload?.configuredProvider,
           reason: payload?.reason,
-          fallbackId,
+          fallbackId: 'local',
           providers: _providers
         }),
         severity: 'warning',
@@ -905,9 +903,7 @@ function getActiveAiRouter() {
 
 /**
  * The notice for a Smart Folder whose AI provider is not ready. It names the
- * provider that runs instead: the router falls through to the default
- * provider, and the old text ("Using the local model") was wrong whenever the
- * default was a cloud provider.
+ * provider that runs instead, which the router now always makes local.
  * @param {{ configured?: string, reason?: string, fallbackId?: string|null, providers?: Record<string, any>|null }} p
  * @returns {string}
  */
