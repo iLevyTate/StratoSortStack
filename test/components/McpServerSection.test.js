@@ -117,6 +117,16 @@ describe('McpServerSection', () => {
     expect(screen.getByRole('alert')).toHaveTextContent('Server failed to start');
   });
 
+  test('shows the port-moved notice while the server is on', () => {
+    renderSection({
+      enabled: true,
+      status: 'running',
+      port: 21000,
+      notice: 'Port 53827 was in use by another program. Copy the setup into your MCP apps again.'
+    });
+    expect(screen.getByRole('status')).toHaveTextContent(/Port 53827 was in use/);
+  });
+
   test('shows masked token by default', () => {
     renderSection({ enabled: true, tokenMasked: 'abcd....' });
     const codeElements = screen.getAllByText('••••••••');

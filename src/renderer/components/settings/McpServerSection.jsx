@@ -20,6 +20,7 @@ const DEFAULT_STATE = {
   port: null,
   tokenMasked: null,
   lastError: null,
+  notice: null,
   isWorking: false
 };
 
@@ -50,7 +51,7 @@ const STATUS_TEXT = {
 
 function McpServerSection({ addNotification }) {
   const dispatch = useAppDispatch();
-  const { enabled, status, port, tokenMasked, lastError, isWorking } = useAppSelector(
+  const { enabled, status, port, tokenMasked, lastError, notice, isWorking } = useAppSelector(
     (s) => s.mcp || DEFAULT_STATE
   );
   const [showToken, setShowToken] = React.useState(false);
@@ -128,6 +129,13 @@ function McpServerSection({ addNotification }) {
       </SettingRow>
       {enabled && (
         <>
+          {/* The port was taken, so main replaced the token and moved the
+              server: every configured app needs the new setup. */}
+          {notice && (
+            <p role="status" className="text-stratosort-warning">
+              {notice}
+            </p>
+          )}
           <SettingRow label="Status">
             <div className="flex flex-col gap-compact sm:flex-row sm:items-center sm:gap-cozy">
               <span>

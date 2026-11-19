@@ -180,7 +180,7 @@ async function startMcpServer({
     );
   };
 
-  const transport = await createTransport({ requestHandler, port, logger });
+  const transport = await createTransport({ requestHandler, port });
   // Started only once the port is bound: a failed bind throws above, and a
   // sweep started earlier would keep running with nothing to clear it.
   const sweepTimer = setInterval(

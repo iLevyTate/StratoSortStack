@@ -35,13 +35,15 @@ describe('transport', () => {
     expect(Date.now() - startedAt).toBeLessThan(1000);
   }, 3000);
 
-  test('next-free-port fallback when preferred port is in use', async () => {
+  // Saved client configs send the bearer token to the configured port, so
+  // the transport must never move to another port on its own.
+  test('a port held by another program rejects with EADDRINUSE instead of moving', async () => {
     const blocker = http.createServer().listen(0, '127.0.0.1');
     await new Promise((r) => blocker.once('listening', r));
     const blocked = blocker.address().port;
-    const t = await createTransport({ requestHandler: (_, res) => res.end(), port: blocked });
-    expect(t.server.address().port).not.toBe(blocked);
-    await t.close();
+    await expect(
+      createTransport({ requestHandler: (_, res) => res.end(), port: blocked })
+    ).rejects.toMatchObject({ code: 'EADDRINUSE' });
     blocker.close();
   });
 
@@ -69,30 +71,15 @@ describe('transport', () => {
 
     afterEach(() => jest.restoreAllMocks());
 
-    test('EACCES (a Windows excluded port range) falls back to an ephemeral port', async () => {
-      failListen(['EACCES']);
-      const logger = { warn: jest.fn() };
-      const t = await createTransport({
-        requestHandler: (_, res) => res.end(),
-        port: 53827,
-        logger
-      });
-      expect(t.port).toBeGreaterThan(0);
-      expect(logger.warn).toHaveBeenCalledWith(
-        expect.stringContaining('ephemeral'),
-        expect.objectContaining({ requestedPort: 53827 })
-      );
-      await t.close();
-    });
-
-    test('a failed fallback bind rejects instead of raising an unhandled error', async () => {
-      failListen(['EADDRINUSE', 'EACCES']);
+    test.each(['EACCES', 'EADDRINUSE'])('%s rejects without trying another port', async (code) => {
+      failListen([code]);
       await expect(
         createTransport({ requestHandler: (_, res) => res.end(), port: 53827 })
-      ).rejects.toMatchObject({ code: 'EACCES' });
+      ).rejects.toMatchObject({ code });
+      expect(http.createServer).toHaveBeenCalledTimes(1);
     });
 
-    test('other bind errors still reject without a fallback', async () => {
+    test('other bind errors reject too', async () => {
       failListen(['EADDRNOTAVAIL']);
       await expect(
         createTransport({ requestHandler: (_, res) => res.end(), port: 53827 })

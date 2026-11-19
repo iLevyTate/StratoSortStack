@@ -45,10 +45,11 @@ do not need to reinstall clients, but each one needs the new token (copy its con
 ## Quick start
 
 1. Open StratoSort → **Settings → MCP Server**.
-2. Tick **Enable MCP server**. StratoSort generates a 32-byte token and starts the server on
-   `http://127.0.0.1:53827/mcp`. If that port is already taken, the server binds an OS-assigned
-   ephemeral port (`listen(0)`) and Settings shows the actual port. It starts with StratoSort while
-   the box is ticked; untick it to stop the server and keep it off.
+2. Tick **Enable MCP server**. StratoSort generates a 32-byte token and starts the server on a port
+   picked at random for this install (between 20000 and 32767), shown in Settings as
+   `http://127.0.0.1:<port>/mcp`. The port is saved next to the token and kept from then on (see
+   [Port collisions](#port-collisions)). It starts with StratoSort while the box is ticked; untick
+   it to stop the server and keep it off.
 3. Click **Copy Claude Desktop config** (or **Copy Cursor config** / **Copy Zed config**). For an
    app that asks for a server address and a header instead of a config file (Loci, for one), click
    **Copy address and token (other apps)**.
@@ -301,11 +302,10 @@ folder cannot be read.
   the choice; unticking the box turns it off for later launches too. The choice is stored in
   `userData/mcp-server.json` (`{ "enabled": true }`), next to the token and outside `settings.json`,
   so importing a settings file never turns the server on. A missing or damaged file means off.
-- A start on launch never holds up or breaks StratoSort's own startup. If it fails (for example the
-  port is taken and no fallback port could be bound), **Status** reads _Not running. Untick the box,
-  then tick it again to retry._ and the reason is in the log. After a start on launch, **Show
-  start** (the first four characters of the token) appears once you tick the box again or click
-  **Rotate**.
+- A start on launch never holds up or breaks StratoSort's own startup. If it fails (for example no
+  free port could be bound), **Status** reads _Not running. Untick the box, then tick it again to
+  retry._ and the reason is in the log. After a start on launch, **Show start** (the first four
+  characters of the token) appears once you tick the box again or click **Rotate**.
 - Unticking the box closes every live MCP session first (ending any open SSE streams), then
   terminates remaining connections and closes the HTTP socket. The close is bounded to 10 s; if it
   fails or times out (rare — usually only when the OS hasn't released the port), Settings shows an
@@ -328,9 +328,20 @@ renderer.
 
 ### Port collisions
 
-If the configured port (default `53827`, override via `STRATOSORT_MCP_PORT`) is already taken, the
-server binds an OS-assigned ephemeral port (`listen(0)`) instead and surfaces the actual bound port
-in the status payload — copy the snippet again to refresh.
+The port is chosen once per install and saved in `userData/mcp-port.json`. A new install picks a
+random port between 20000 and 32767 (below every OS ephemeral range). An install that enabled the
+server before ports were saved keeps the old fixed default, `53827`, so the apps it already set up
+keep working. `STRATOSORT_MCP_PORT` overrides the saved port and is not saved itself.
+
+If the port is held by another program, the server does **not** quietly move elsewhere: your MCP
+apps would keep sending the bearer token to whichever program now has the port. Instead it:
+
+1. makes and saves a new token, so the token your apps still send is worthless to that program;
+2. starts on a new random port and saves it;
+3. shows a notice under **Enable MCP server** saying the port was in use and that your MCP apps need
+   the setup copied again. The notice stays until you untick the box.
+
+A new install whose first random port is taken just tries another one, since no app is set up yet.
 
 ### Concurrency
 
@@ -393,16 +404,17 @@ fresh port), or a filesystem lock during token rotation. Check the StratoSort lo
 `%APPDATA%\StratoSort Stack\logs\stratosort-*.log` on Windows) for details.
 
 **Your MCP app cannot connect after you restarted StratoSort:** open Settings → MCP Server and check
-that **Enable MCP server** is ticked and **Status** shows _Running on …_. If the port changed (the
-default was taken), copy the config again and restart your MCP app.
+that **Enable MCP server** is ticked and **Status** shows _Running on …_. If Settings says the port
+was in use by another program, the server moved and the token changed: copy the config again and
+restart your MCP app.
 
 ---
 
 ## Configuration
 
-| Variable              | Default | Purpose                                                                                                                                                                                         |
-| :-------------------- | :------ | :---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `STRATOSORT_MCP_PORT` | `53827` | Initial bind port. If taken, binds an OS-assigned ephemeral port (`listen(0)`) and reports the actual port in Settings. Loopback only — ignored on non-127.0.0.1 binds (we don't permit those). |
+| Variable              | Default | Purpose                                                                                                                                                                                                                      |
+| :-------------------- | :------ | :--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `STRATOSORT_MCP_PORT` | unset   | Bind port, overriding the port saved for this install (not saved itself). If another program holds it, the token is replaced and the server moves to a random port (see [Port collisions](#port-collisions)). Loopback only. |
 
 There are no environment variables for the bearer token. It's always generated locally on enable and
 stored under `userData/mcp-token.bin` (encrypted with `safeStorage` when DPAPI/Keychain is
