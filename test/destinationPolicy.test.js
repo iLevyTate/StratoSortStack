@@ -11,6 +11,7 @@ const policy = require('../src/main/ipc/files/destinationPolicy');
 
 const {
   authorizeDestination,
+  authorizeSmartFolderRoot,
   authorizeDestinations,
   decisionForDestination,
   rememberUserChosenLocation,
@@ -143,16 +144,12 @@ describe('destinationPolicy', () => {
       expect(dialog.showMessageBox).toHaveBeenCalledTimes(1);
     });
 
-    test('Downloads and the app data directory', async () => {
+    test('Downloads', async () => {
       const dialog = approvingDialog();
       expect(
         (await authorizeDestination('/home/kim/Downloads/sorted/a.pdf', { ...POSIX, dialog }))
           .reason
       ).toBe('downloads');
-      expect(
-        (await authorizeDestination('/home/kim/.config/StratoSort/tmp/a.pdf', { ...POSIX, dialog }))
-          .reason
-      ).toBe('user-data');
       expect(dialog.showMessageBox).not.toHaveBeenCalled();
     });
 
@@ -515,5 +512,54 @@ describe('destinationPolicy', () => {
         expect.arrayContaining([require('path').resolve('/home/kim/Docs/Taxes')])
       );
     });
+  });
+});
+
+describe('the app data folder', () => {
+  const ISOLATED = {
+    platform: 'linux',
+    app: {
+      getPath: (name) =>
+        ({
+          userData: '/tmp/e2e-profile',
+          documents: '/tmp/e2e-profile/Documents',
+          downloads: '/tmp/e2e-profile/Downloads'
+        })[name]
+    }
+  };
+
+  test('is refused as a destination without asking, whatever the dialog would say', async () => {
+    for (const destination of [
+      '/home/kim/.config/StratoSort/stratosort-journals/x.journal',
+      '/home/kim/.config/StratoSort/runtime/llama.cpp/b1/llama-server',
+      '/home/kim/.config/StratoSort/settings.json'
+    ]) {
+      const dialog = approvingDialog();
+      const decision = await authorizeDestination(destination, { ...POSIX, dialog });
+      expect(decision).toMatchObject({ allowed: false, reason: 'app-data' });
+      expect(decision.errorCode).toBe('DESTINATION_APP_DATA');
+      expect(dialog.showMessageBox).not.toHaveBeenCalled();
+    }
+  });
+
+  test('is refused as a Smart Folder root', async () => {
+    const dialog = approvingDialog();
+    const decision = await authorizeSmartFolderRoot('/home/kim/.config/StratoSort/runtime', {
+      ...POSIX,
+      dialog
+    });
+    expect(decision).toMatchObject({ allowed: false, reason: 'app-data' });
+    expect(dialog.showMessageBox).not.toHaveBeenCalled();
+  });
+
+  test('leaves Documents and Downloads alone when an isolated profile holds them', async () => {
+    expect((await authorizeDestination('/tmp/e2e-profile/Downloads/a.pdf', ISOLATED)).reason).toBe(
+      'downloads'
+    );
+    const inProfile = await authorizeDestination('/tmp/e2e-profile/runtime/x', {
+      ...ISOLATED,
+      dialog: approvingDialog()
+    });
+    expect(inProfile).toMatchObject({ allowed: false, reason: 'app-data' });
   });
 });
