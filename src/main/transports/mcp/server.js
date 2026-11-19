@@ -20,6 +20,10 @@ const { registerSearchDocuments } = require('./tools/searchDocuments');
 const { registerChatWithDocuments } = require('./tools/chatWithDocuments');
 
 const SESSION_SWEEP_INTERVAL_MS = 60 * 1000;
+// Live sessions allowed at once. Each holds its own McpServer and transport,
+// and a client with the token could otherwise open them without limit. A new
+// session past the cap closes the one idle longest.
+const MAX_LIVE_SESSIONS = 16;
 
 /**
  * @typedef {import('@modelcontextprotocol/sdk/server/streamableHttp.js').StreamableHTTPServerTransport} SessionTransport
@@ -97,6 +101,7 @@ async function startMcpServer({
     const transport = new StreamableHTTPServerTransport({
       sessionIdGenerator: () => crypto.randomUUID(),
       onsessioninitialized: (/** @type {string} */ sessionId) => {
+        if (sessions.size >= MAX_LIVE_SESSIONS) closeLeastRecentSession();
         sessions.set(sessionId, { transport, mcp: sessionMcp, lastActivityAt: Date.now() });
       },
       onsessionclosed: forgetSession
@@ -108,6 +113,20 @@ async function startMcpServer({
     return { transport, mcp: sessionMcp };
   }
 
+  const closeLeastRecentSession = () => {
+    /** @type {SessionEntry | null} */
+    let oldest = null;
+    for (const entry of sessions.values()) {
+      if (!oldest || entry.lastActivityAt < oldest.lastActivityAt) oldest = entry;
+    }
+    if (!oldest) return;
+    logger?.warn?.('[mcp] session limit reached; closing the least recently used session', {
+      limit: MAX_LIVE_SESSIONS
+    });
+    // closeSession drops the map entry synchronously, before its first await.
+    void closeSession(oldest);
+  };
+
   const sweepIdleSessions = () => {
     const cutoff = Date.now() - sessionIdleMs;
     for (const entry of sessions.values()) {
@@ -117,7 +136,7 @@ async function startMcpServer({
 
   const auth = createAuthMiddleware(getToken);
   const origin = createOriginGuard();
-  const rate = createRateLimit({ limitPerMin: 60 });
+  const rate = createRateLimit();
   const bodyLimit = createBodyLimit();
 
   const sessionHandler = async (/** @type {any} */ req, /** @type {any} */ res) => {
@@ -159,9 +178,8 @@ async function startMcpServer({
     }
   };
 
-  // Auth runs before the rate limiter so unauthenticated callers cannot mint
-  // a fresh bucket per bogus credential; the limiter keys on the
-  // server-issued session id, which only exists past auth.
+  // Auth runs before the rate limiter so unauthenticated callers cannot
+  // drain the one shared bucket that token holders use.
   const requestHandler = (/** @type {any} */ req, /** @type {any} */ res) => {
     origin(req, res, () =>
       bodyLimit(req, res, () =>
@@ -209,4 +227,4 @@ async function startMcpServer({
   };
 }
 
-module.exports = { startMcpServer };
+module.exports = { startMcpServer, MAX_LIVE_SESSIONS };

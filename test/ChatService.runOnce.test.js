@@ -219,6 +219,49 @@ describe('ChatService.runOnce citation contract (docs/MCP_SERVER.md)', () => {
   });
 });
 
+describe('ChatService.runOnce cancellation', () => {
+  test('an already-aborted signal is CANCELLED before any retrieval or generation', async () => {
+    const { service, llamaService } = makeService();
+    const controller = new AbortController();
+    controller.abort();
+    await expect(
+      service.runOnce({ query: 'q', sessionId: 'c1', signal: controller.signal })
+    ).rejects.toMatchObject({ code: 'CANCELLED' });
+    expect(service._retrieveSources).not.toHaveBeenCalled();
+    expect(llamaService.generateTextStreaming).not.toHaveBeenCalled();
+  });
+
+  test('a client cancel during generation aborts it and reports CANCELLED, not TIMEOUT', async () => {
+    const { service, llamaService } = makeService();
+    const controller = new AbortController();
+    llamaService.generateTextStreaming.mockImplementationOnce(
+      ({ signal }) =>
+        new Promise((_resolve, reject) => {
+          signal.addEventListener('abort', () =>
+            reject(Object.assign(new Error('aborted'), { name: 'AbortError' }))
+          );
+          controller.abort();
+        })
+    );
+    await expect(
+      service.runOnce({ query: 'q', sessionId: 'c2', signal: controller.signal })
+    ).rejects.toMatchObject({ code: 'CANCELLED' });
+  });
+
+  test('a cancel that lands during retrieval skips generation', async () => {
+    const { service, llamaService } = makeService();
+    const controller = new AbortController();
+    service._retrieveSources.mockImplementationOnce(async () => {
+      controller.abort();
+      return { sources: [], meta: {} };
+    });
+    await expect(
+      service.runOnce({ query: 'q', sessionId: 'c3', signal: controller.signal })
+    ).rejects.toMatchObject({ code: 'CANCELLED' });
+    expect(llamaService.generateTextStreaming).not.toHaveBeenCalled();
+  });
+});
+
 describe('ChatService.runOnce persona', () => {
   const systemPromptFor = async (persona) => {
     const { service, llamaService } = makeService();

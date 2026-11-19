@@ -988,6 +988,8 @@ Now respond as JSON:`;
    *   provider and generate with the local model only. MCP-originated calls
    *   set this: docs/MCP_SERVER.md promises zero outbound calls for the MCP
    *   surface regardless of the user's in-app cloud chat settings.
+   * @param {AbortSignal} [params.signal] Aborts the run (the MCP client
+   *   cancelled); rejects with code CANCELLED.
    * @returns {Promise<{sessionId:string, answer:string, citations:Array<any>, grounded:boolean, tokens_used:Object}>}
    */
   async runOnce({
@@ -996,8 +998,15 @@ Now respond as JSON:`;
     maxContextFiles = 5,
     persona,
     timeoutMs = 60_000,
-    forceLocal = false
+    forceLocal = false,
+    signal
   }) {
+    const cancelled = () => {
+      const err = /** @type {Error & { code?: string }} */ (new Error('Chat request cancelled'));
+      err.code = 'CANCELLED';
+      return err;
+    };
+    if (signal?.aborted) throw cancelled();
     if (!this.llamaService) {
       const err = new Error(
         "The AI model isn't loaded. Open StratoSort and wait for the model to finish loading."
@@ -1041,10 +1050,15 @@ Now respond as JSON:`;
       failed.code = 'RETRIEVAL_FAILED';
       throw failed;
     }
+    // Retrieval does not watch the signal; don't start generating for a
+    // client that already gave up.
+    if (signal?.aborted) throw cancelled();
 
-    // Generate with timeout.
+    // Generate with timeout, or until the client cancels.
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), timeoutMs);
+    const onClientAbort = () => controller.abort();
+    signal?.addEventListener('abort', onClientAbort, { once: true });
     let fullResponse = '';
     // Every generation branch below sets these (or throws).
     /** @type {boolean|undefined} */
@@ -1113,6 +1127,7 @@ Now respond as JSON:`;
         outputTruncatedBy = 'local';
       }
     } catch (err) {
+      if (signal?.aborted) throw cancelled();
       if (err?.name === 'AbortError' || controller.signal.aborted) {
         const t = /** @type {Error & { code?: string }} */ (
           new Error(`Chat generation timed out after ${timeoutMs}ms`)
@@ -1131,6 +1146,7 @@ Now respond as JSON:`;
       throw wrapped;
     } finally {
       clearTimeout(timer);
+      signal?.removeEventListener('abort', onClientAbort);
     }
 
     const parsed = this._parseResponse(fullResponse, retrieval.sources);

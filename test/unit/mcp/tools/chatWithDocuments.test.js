@@ -60,7 +60,7 @@ describe('chat_with_documents tool', () => {
     expect(out.content[0].text).toContain('INVALID_QUERY');
   });
 
-  test('serializes concurrent calls per session via mutex', async () => {
+  test('runs one chat at a time across every session id', async () => {
     let inFlight = 0;
     let max = 0;
     const services = makeServices({
@@ -71,7 +71,7 @@ describe('chat_with_documents tool', () => {
           await new Promise((r) => setTimeout(r, 20));
           inFlight--;
           return {
-            sessionId: 'shared',
+            sessionId: 'x',
             answer: 'ok',
             citations: [],
             tokens_used: { prompt: 0, completion: 0 }
@@ -80,12 +80,123 @@ describe('chat_with_documents tool', () => {
       }
     });
     registerChatWithDocuments(fakeMcp, services);
-    await Promise.all([
-      captured({ query: 'a', session_id: 'shared' }),
-      captured({ query: 'b', session_id: 'shared' }),
-      captured({ query: 'c', session_id: 'shared' })
+    const outs = await Promise.all([
+      captured({ query: 'a', session_id: 'one' }),
+      captured({ query: 'b', session_id: 'two' }),
+      captured({ query: 'c' })
     ]);
     expect(max).toBe(1);
+    expect(outs.every((o) => !o.isError)).toBe(true);
+  });
+});
+
+describe('chat_with_documents concurrency and cancellation', () => {
+  const {
+    registerChatWithDocuments
+  } = require('../../../../src/main/transports/mcp/tools/chatWithDocuments');
+
+  // runOnce calls park here until the test lets them finish.
+  function setup() {
+    const pending = [];
+    const runOnce = jest.fn(
+      (params) =>
+        new Promise((resolve) => {
+          pending.push(() =>
+            resolve({ sessionId: params.sessionId, answer: 'ok', citations: [], grounded: true })
+          );
+        })
+    );
+    let handler;
+    registerChatWithDocuments(
+      { registerTool: (_n, _s, h) => (handler = h) },
+      { chat: { runOnce } }
+    );
+    // Finish every parked run, repeatedly, until the queue has emptied.
+    const drain = async () => {
+      for (let i = 0; i < 20; i++) {
+        await new Promise((r) => setImmediate(r));
+        while (pending.length) pending.shift()();
+      }
+    };
+    return { runOnce, call: (args, extra) => handler(args, extra), drain };
+  }
+
+  const codeOf = (out) => (out.isError ? JSON.parse(out.content[0].text).error.code : null);
+
+  test('queues up to four calls behind the running one and answers BUSY past that', async () => {
+    const { call, drain, runOnce } = setup();
+    const calls = Array.from({ length: 6 }, (_, i) => call({ query: `q${i}` }));
+    const sixth = await calls[5];
+    expect(codeOf(sixth)).toBe('BUSY');
+    expect(runOnce).toHaveBeenCalledTimes(1);
+
+    await drain();
+    const results = await Promise.all(calls.slice(0, 5));
+    expect(results.map(codeOf)).toEqual([null, null, null, null, null]);
+    expect(runOnce).toHaveBeenCalledTimes(5);
+  });
+
+  test('passes the client signal to runOnce', async () => {
+    const { call, drain, runOnce } = setup();
+    const controller = new AbortController();
+    const out = call({ query: 'q' }, { signal: controller.signal });
+    await drain();
+    await out;
+    expect(runOnce.mock.calls[0][0].signal).toBe(controller.signal);
+  });
+
+  test('a call cancelled while queued leaves the queue without running', async () => {
+    const { call, drain, runOnce } = setup();
+    const first = call({ query: 'running' });
+    const controller = new AbortController();
+    const queued = call({ query: 'queued' }, { signal: controller.signal });
+    controller.abort();
+    expect(codeOf(await queued)).toBe('CANCELLED');
+
+    await drain();
+    expect(codeOf(await first)).toBeNull();
+    expect(runOnce).toHaveBeenCalledTimes(1);
+    // The slot is free again.
+    const later = call({ query: 'later' });
+    await drain();
+    expect(codeOf(await later)).toBeNull();
+  });
+
+  test('an already-cancelled call never takes the slot', async () => {
+    const { call, runOnce } = setup();
+    const controller = new AbortController();
+    controller.abort();
+    expect(codeOf(await call({ query: 'q' }, { signal: controller.signal }))).toBe('CANCELLED');
+    expect(runOnce).not.toHaveBeenCalled();
+  });
+
+  test('a CANCELLED error from runOnce maps to CANCELLED', async () => {
+    let handler;
+    registerChatWithDocuments(
+      { registerTool: (_n, _s, h) => (handler = h) },
+      {
+        chat: {
+          runOnce: jest.fn(async () => {
+            throw Object.assign(new Error('Chat request cancelled'), { code: 'CANCELLED' });
+          })
+        }
+      }
+    );
+    expect(codeOf(await handler({ query: 'q' }))).toBe('CANCELLED');
+  });
+
+  test('a failed run releases the slot for the next call', async () => {
+    let handler;
+    const runOnce = jest
+      .fn()
+      .mockRejectedValueOnce(new Error('boom'))
+      .mockResolvedValueOnce({ sessionId: 's', answer: 'ok', citations: [] });
+    registerChatWithDocuments(
+      { registerTool: (_n, _s, h) => (handler = h) },
+      { chat: { runOnce } }
+    );
+    expect(codeOf(await handler({ query: 'a' }))).toBe('RETRIEVAL_FAILED');
+    expect(codeOf(await handler({ query: 'b' }))).toBeNull();
   });
 });
 

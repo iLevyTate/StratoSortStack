@@ -32,7 +32,7 @@ The MCP server inherits StratoSort's privacy-first defaults:
 | **Bind address**   | `127.0.0.1` only. Never reachable from another machine.                                                                                                                                                                               |
 | **Authentication** | Bearer token, generated locally, constant-time compared.                                                                                                                                                                              |
 | **Origin guard**   | Deny-by-default. Accepts requests with **no** `Origin` header or an `Origin` prefixed by `claude://`, `cursor://`, `zed://`, or `vscode-webview://`. Literal `Origin: null` and browser origins are rejected (DNS-rebinding defense). |
-| **Rate limit**     | 60 requests/minute per MCP session (token bucket), applied after authentication.                                                                                                                                                      |
+| **Rate limit**     | 120 requests/minute in total, shared by every session and client (token bucket), applied after authentication.                                                                                                                        |
 | **Logging**        | Server lifecycle (port/token/auth) only. Query text is never logged at info/warn.                                                                                                                                                     |
 | **Telemetry**      | None. Zero outbound calls.                                                                                                                                                                                                            |
 | **Inference**      | Local-only. `chat_with_documents` always uses the on-device model, even when a cloud provider is enabled for in-app chat.                                                                                                             |
@@ -238,8 +238,10 @@ minutes idle). Internally they are stored under an `mcp:`-namespaced key, so a `
 never collide with — read from, or append to — an in-app conversation, even if a client supplies an
 in-app conversation's ID.
 
-One concurrent LLM call per session is enforced inside the tool handler so a client can't fan-out
-and DoS itself.
+One `chat_with_documents` call runs at a time across the whole server, whatever its `session_id` or
+client. Up to four more wait in line; a call beyond that is answered `BUSY` straight away.
+Cancelling a call from the client (MCP `notifications/cancelled`) stops it, whether it is still
+waiting or already generating.
 
 **Output**
 
@@ -259,8 +261,9 @@ and DoS itself.
 
 **Errors:** `INVALID_QUERY`, `MODEL_NOT_READY` (the local text model is missing or not loaded),
 `RETRIEVAL_FAILED` (the document search itself failed, or generation failed for another reason),
-`LLM_TIMEOUT` (default 60s). A search that returns nothing is not an error: the call succeeds with
-`grounded: false`.
+`LLM_TIMEOUT` (default 60s), `BUSY` (one chat is running and four are already waiting; retry
+shortly), `CANCELLED` (the client cancelled the call). A search that returns nothing is not an
+error: the call succeeds with `grounded: false`.
 
 > **Note:** Streaming is non-streaming in v1 (one full response). MCP `progress` notifications for
 > streaming chat are planned for v2 once client support stabilizes.
@@ -377,14 +380,16 @@ A new install whose first random port is taken just tries another one, since no 
 
 ### Concurrency
 
-- **Per-session ChatService mutex:** one in-flight LLM call per `session_id`. A second concurrent
-  `chat_with_documents` for the same session will queue, not race.
-- **Rate limit:** 60 req/min per MCP session (`Mcp-Session-Id`) via token bucket, so one busy client
-  cannot starve another; header-less `initialize` requests share a single bucket. The limiter runs
-  after authentication, so unauthenticated requests are always answered `401` and never consume or
-  create a bucket. Bursts up to the bucket size are permitted; sustained higher rates get an HTTP
-  `429` with a `Retry-After` header and JSON-RPC error
-  `{ code: -32004, message: "Rate limit exceeded" }`.
+- **One chat at a time, server-wide:** one in-flight `chat_with_documents` generation across every
+  session and client, with a queue of four; further calls get `BUSY`. A per-session lock let one
+  client keep the model busy by spreading calls over many `session_id`s.
+- **Live sessions:** at most 16 MCP sessions at once. Initializing a 17th closes the session that
+  has been idle longest (its next request gets `404 Session not found`, and MCP clients reconnect).
+- **Rate limit:** 120 req/min in total via one token bucket shared by every session and client. A
+  bucket per `Mcp-Session-Id` let a token holder multiply the limit by opening sessions. The limiter
+  runs after authentication, so unauthenticated requests are always answered `401` and never drain
+  the bucket. Bursts up to the bucket size are permitted; sustained higher rates get an HTTP `429`
+  with a `Retry-After` header and JSON-RPC error `{ code: -32004, message: "Rate limit exceeded" }`.
 - The client-facing concurrency model is independent of StratoSort's renderer-side
   `CONCURRENCY_LIMITED_CHANNELS` (which is a preload-layer concept).
 
