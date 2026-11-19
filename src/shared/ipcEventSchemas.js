@@ -424,6 +424,10 @@ const schemas = z
           // settings panel isn't mounted (its local subscriber bypassed the
           // strip). Result: UI toggle desync after a server restart.
           enabled: z.boolean().optional(),
+          // Set when the server had to move off a port another program held
+          // and replaced the token; Settings shows it until the user turns
+          // the server off. Undeclared, it would be stripped like `enabled`.
+          notice: z.string().max(500).nullable().optional(),
           // Optional metadata; loose to allow lifecycle additions without a
           // schema bump.
           meta: z.record(z.string(), z.unknown()).optional(),

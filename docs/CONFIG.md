@@ -619,9 +619,9 @@ The MCP server lets external [Model Context Protocol](https://modelcontextprotoc
 is **off by default** and must be explicitly enabled in Settings → MCP Server. See
 [MCP_SERVER.md](MCP_SERVER.md) for the full user-facing guide and tool reference.
 
-| Variable              | Default | Purpose                                                                                                                                                                         |
-| :-------------------- | :------ | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `STRATOSORT_MCP_PORT` | `53827` | Initial bind port. If taken, binds an OS-assigned ephemeral port (`listen(0)`) and reports the actual port. Loopback (`127.0.0.1`) only — non-loopback binds are not supported. |
+| Variable              | Default | Purpose                                                                                                                                                                                                                                                                                                                                                       |
+| :-------------------- | :------ | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `STRATOSORT_MCP_PORT` | unset   | Bind port, overriding the port saved for this install in `userData/mcp-port.json` (a random 20000-32767 port on new installs, `53827` on installs that enabled MCP before ports were saved). Not saved itself. If another program holds the port, the token is replaced and the server moves to a random port; Settings says so. Loopback (`127.0.0.1`) only. |
 
 The bearer token is generated locally on first enable and stored under `userData/mcp-token.bin`,
 encrypted via `safeStorage` when the OS keystore is available (DPAPI on Windows, Keychain on macOS,

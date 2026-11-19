@@ -3,6 +3,15 @@
 const path = require('node:path');
 const fs = require('node:fs');
 const { z } = require('zod');
+const {
+  UNTRUSTED_NOTE,
+  DOCUMENT_TOOL_ANNOTATIONS,
+  CONTENT_TRUST,
+  SUMMARY_MAX_CHARS,
+  SNIPPET_MAX_CHARS,
+  sanitizeFileName,
+  capText
+} = require('./untrustedContent');
 
 // SearchService.hybridSearch rejects shorter queries.
 const MIN_QUERY_LENGTH = 2;
@@ -62,8 +71,8 @@ function registerSearchDocuments(/** @type {any} */ mcp, /** @type {any} */ serv
   mcp.registerTool(
     'search_documents',
     {
-      description:
-        "Hybrid semantic + keyword search across the user's analyzed documents. Returns ranked file references with snippets and scores.",
+      description: `Hybrid semantic + keyword search across the user's analyzed documents. Returns ranked file references with snippets and scores. ${UNTRUSTED_NOTE}`,
+      annotations: { ...DOCUMENT_TOOL_ANNOTATIONS },
       inputSchema: {
         query: z
           .string()
@@ -161,9 +170,11 @@ function registerSearchDocuments(/** @type {any} */ mcp, /** @type {any} */ serv
 
         const results = filteredHits.slice(0, top_k).map((/** @type {any} */ hit) => ({
           file_path: hit.filePath,
-          file_name: hit.fileName,
+          file_name: sanitizeFileName(hit.fileName),
           score: hit.score ?? null,
-          snippet: hit.analysis?.summary || hit.analysis?.extractedText?.slice(0, 200) || '',
+          snippet:
+            capText(hit.analysis?.summary, SUMMARY_MAX_CHARS) ||
+            capText(hit.analysis?.extractedText, SNIPPET_MAX_CHARS),
           smart_folder: _matchFolder(hit.filePath, folderByPath),
           modified_at: hit.modifiedAt || null
         }));
@@ -178,7 +189,8 @@ function registerSearchDocuments(/** @type {any} */ mcp, /** @type {any} */ serv
               text: JSON.stringify({
                 results,
                 total_matches: totalMatches,
-                query_ms: Date.now() - t0
+                query_ms: Date.now() - t0,
+                content_trust: CONTENT_TRUST
               })
             }
           ]
