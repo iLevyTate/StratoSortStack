@@ -1467,7 +1467,7 @@ class VisionService {
       });
     }
     const result = await verifyExtractedRuntime({ archives, binaryPath: manifest.binaryPath });
-    if (!result.ok) {
+    if (result.ok === false) {
       logger.warn('[VisionService] Downloaded runtime failed verification; not using it', {
         reason: result.reason,
         asset: asset.assetName

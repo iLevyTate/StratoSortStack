@@ -40,7 +40,7 @@ async function sha256File(filePath) {
     fs.createReadStream(filePath)
       .on('data', (chunk) => hash.update(chunk))
       .on('error', reject)
-      .on('end', resolve);
+      .on('end', () => resolve(undefined));
   });
   return hash.digest('hex');
 }
