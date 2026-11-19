@@ -21,6 +21,32 @@ const {
   validateDocumentAnalysis
 } = require('../src/main/utils/jsonRepair');
 
+describe('jsonRepair failure logging', () => {
+  test('logs lengths and fingerprints, never the model output or the parse snippet', () => {
+    const { logger } = require('../src/shared/logger');
+    logger.warn.mockClear();
+    const raw = 'Patient Jane Roe, diagnosis confidential, DOB 1980-02-03';
+    expect(extractAndParseJSON(raw, null, { source: 'test' })).toBeNull();
+    const call = logger.warn.mock.calls.find(([msg]) =>
+      String(msg).includes('All repair attempts failed')
+    );
+    expect(call[1]).toEqual(
+      expect.objectContaining({
+        source: 'test',
+        responseLength: raw.length,
+        responseSha256: expect.stringMatching(/^[0-9a-f]{12}$/),
+        cleanedLength: expect.any(Number),
+        cleanedSha256: expect.stringMatching(/^[0-9a-f]{12}$/)
+      })
+    );
+    const logged = JSON.stringify(logger.warn.mock.calls);
+    expect(logged).not.toContain('Jane Roe');
+    expect(logged).not.toContain('diagnosis');
+    // V8's JSON.parse message quotes the start of the input.
+    expect(logged).not.toContain('Patient');
+  });
+});
+
 describe('jsonRepair', () => {
   describe('extractAndParseJSON', () => {
     describe('valid JSON', () => {

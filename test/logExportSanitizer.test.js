@@ -20,6 +20,32 @@ describe('logExportSanitizer', () => {
     expect(sanitized).not.toContain('alice');
   });
 
+  test('drops model output and document text left in preview fields by older builds', () => {
+    const line = JSON.stringify({
+      msg: '[JSONRepair] All repair attempts failed',
+      data: {
+        responseLength: 120,
+        responsePreview: 'Patient Jane Roe, DOB 1980-02-03',
+        responseEnd: 'balance owed: $4,417',
+        cleanedPreview: '{"diagnosis": "conf',
+        nested: [{ textPreview: 'Account 4417-1234' }],
+        previewChars: 300
+      }
+    });
+    const sanitized = JSON.parse(_sanitizeLogLine(line));
+    expect(sanitized.data.responseLength).toBe(120);
+    expect(sanitized.data.previewChars).toBe(300);
+    for (const value of [
+      sanitized.data.responsePreview,
+      sanitized.data.responseEnd,
+      sanitized.data.cleanedPreview,
+      sanitized.data.nested[0].textPreview
+    ]) {
+      expect(value).toBe('[omitted: model or document text]');
+    }
+    expect(JSON.stringify(sanitized)).not.toMatch(/Jane Roe|diagnosis|4417/);
+  });
+
   test('sanitizes JSON log lines with sensitive fields', () => {
     const line = JSON.stringify({
       msg: 'request complete',

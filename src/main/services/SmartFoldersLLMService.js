@@ -13,6 +13,7 @@ const { createLogger } = require('../../shared/logger');
 
 const logger = createLogger('SmartFoldersLLMService');
 const { extractAndParseJSON } = require('../utils/jsonRepair');
+const { describeTextForLog } = require('../utils/logFingerprint');
 const { getInstance: getLlamaService } = require('./LlamaService');
 const { withAbortableTimeout } = require('../../shared/promiseUtils');
 const { TIMEOUTS } = require('../../shared/performanceConstants');
@@ -191,10 +192,10 @@ Return ONLY valid JSON with this exact shape:
         return enhancement;
       }
 
-      logger.warn('[LLM-ENHANCEMENT] Failed to parse LLM response', {
-        responseLength: result?.response?.length,
-        responsePreview: result?.response?.substring?.(0, 300)
-      });
+      logger.warn(
+        '[LLM-ENHANCEMENT] Failed to parse LLM response',
+        describeTextForLog(result?.response)
+      );
       return { error: 'Invalid JSON response from LLM' };
     } catch (serviceError) {
       const isTimeout =

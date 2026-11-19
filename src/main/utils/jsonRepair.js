@@ -13,31 +13,9 @@
  */
 
 const { createLogger } = require('../../shared/logger');
+const { describeTextForLog } = require('./logFingerprint');
 
 const logger = createLogger('JSONRepair');
-const DEFAULT_PREVIEW_HEAD = 500;
-const DEFAULT_PREVIEW_TAIL = 200;
-
-/**
- * @param {any} rawResponse
- * @param {{ previewHead?: number, previewTail?: number }} [options]
- */
-function buildResponsePreview(rawResponse, options = {}) {
-  const safe = typeof rawResponse === 'string' ? rawResponse : String(rawResponse || '');
-  const head =
-    typeof options.previewHead === 'number' && options.previewHead >= 0
-      ? options.previewHead
-      : DEFAULT_PREVIEW_HEAD;
-  const tail =
-    typeof options.previewTail === 'number' && options.previewTail >= 0
-      ? options.previewTail
-      : DEFAULT_PREVIEW_TAIL;
-  return {
-    responseLength: safe.length,
-    responsePreview: safe.substring(0, head),
-    responseEnd: safe.substring(Math.max(0, safe.length - tail))
-  };
-}
 
 /**
  * HIGH FIX: Extract balanced JSON object or array using brace counting
@@ -127,7 +105,7 @@ function stripLeadingFence(text) {
  * @param {Object} defaultValue - Default value to return if all parsing fails
  * @param {any} rawResponse
  * @param {any} [defaultValue]
- * @param {{ logOnFailure?: boolean, source?: string, fileName?: string, model?: string, previewHead?: number, previewTail?: number }} [options]
+ * @param {{ logOnFailure?: boolean, source?: string, fileName?: string, model?: string }} [options]
  * @returns {any} Parsed JSON object or default value
  */
 function extractAndParseJSON(rawResponse, defaultValue = null, options = {}) {
@@ -190,16 +168,14 @@ function extractAndParseJSON(rawResponse, defaultValue = null, options = {}) {
   } catch (e) {
     const shouldLog = options.logOnFailure !== false;
     if (shouldLog) {
-      const preview = buildResponsePreview(rawResponse, options);
       logger.warn('[JSONRepair] All repair attempts failed', {
-        error: e.message,
-        originalLength: rawResponse.length,
-        cleanedLength: cleaned.length,
-        cleanedPreview: cleaned.substring(0, 300),
+        // V8 quotes a slice of the input in JSON.parse errors; drop it.
+        error: String(e?.message || '').replace(/"[\s\S]*"/, '"[text omitted]"'),
         source: options.source,
         fileName: options.fileName,
         model: options.model,
-        ...preview
+        ...describeTextForLog(rawResponse, 'response'),
+        ...describeTextForLog(cleaned, 'cleaned')
       });
     }
     return defaultValue;
@@ -350,7 +326,6 @@ function validateDocumentAnalysis(parsed) {
 
 module.exports = {
   extractAndParseJSON,
-  buildResponsePreview,
   repairJSON,
   validateDocumentAnalysis
 };
