@@ -146,6 +146,7 @@ jobs:
           AZURE_TENANT_ID: ${{ vars.AZURE_TENANT_ID }}
           AZURE_CLIENT_ID: ${{ vars.AZURE_CLIENT_ID }}
           AZURE_CLIENT_SECRET: ${{ secrets.AZURE_CLIENT_SECRET }}
+          RELEASE_EVENT: ${{ github.event_name }}
         run: |
           $required = @('AZURE_TENANT_ID', 'AZURE_CLIENT_ID', 'AZURE_CLIENT_SECRET')
           $missing = @($required | Where-Object { [string]::IsNullOrWhiteSpace([Environment]::GetEnvironmentVariable($_)) })
@@ -160,9 +161,17 @@ jobs:
             "signed=true" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding UTF8
             Write-Host "::notice::Using signed Windows release mode (Azure Trusted Signing)."
           }
+          elseif ($env:RELEASE_EVENT -eq 'push') {
+            # A tag push publishes to users through the auto-updater; an
+            # unsigned build must never go out that way unnoticed. Restore the
+            # credentials and re-run, or build unsigned bits deliberately with
+            # a workflow_dispatch run.
+            Write-Host "::error::Azure Trusted Signing credentials missing ($($missing -join ', ')). Refusing to publish an unsigned Windows release from a tag push."
+            exit 1
+          }
           else {
             "signed=false" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding UTF8
-            Write-Host "::warning::Azure Trusted Signing credentials missing ($($missing -join ', ')). Building unsigned ad-hoc artifacts."
+            Write-Host "::warning::Azure Trusted Signing credentials missing ($($missing -join ', ')). Building unsigned ad-hoc artifacts (manual dispatch)."
           }
 
       - name: Enable Azure Trusted Signing in build config
