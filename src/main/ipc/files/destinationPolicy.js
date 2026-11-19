@@ -654,6 +654,34 @@ async function authorizeDestination(destination, deps = {}) {
 }
 
 /**
+ * Refusal for a destination no file should ever land in, whoever asks: a
+ * startup folder or the app's own data folder. Null when neither applies.
+ * For callers that put files back where records say they were (undo), which
+ * cannot ask the user about every folder but must not be steered by an
+ * edited record into a place that runs or replays what it finds.
+ * @param {string} destination
+ * @param {PolicyDeps} [deps]
+ * @returns {Promise<DestinationDecision|null>}
+ */
+async function refuseProtectedDestination(destination, deps = {}) {
+  const platform = deps.platform || process.platform;
+  const p = pathFor(platform);
+  const destDir = p.dirname(p.resolve(destination));
+  const realDestDir = await resolveRealDir(destDir, platform, deps);
+  const startupFolder = await findAutostartLanding(destDir, realDestDir, platform, deps);
+  if (startupFolder) {
+    return {
+      allowed: false,
+      reason: 'autostart',
+      errorCode: DESTINATION_ERROR_CODES.AUTOSTART,
+      error: `Destination is a startup folder (${startupFolder}); StratoSort will not place files where the operating system runs them at login.`
+    };
+  }
+  const appData = await findAppDataLanding(destDir, realDestDir, platform, deps);
+  return appData ? appDataRefusal(appData) : null;
+}
+
+/**
  * Decide whether `folderPath` may become a Smart Folder root. From then on
  * every move into it needs no prompt, so the bar is the one a destination
  * meets: a startup folder is refused; a folder picked in a dialog this
@@ -838,6 +866,7 @@ module.exports = {
   authorizeDestination,
   authorizeDestinations,
   authorizeSmartFolderRoot,
+  refuseProtectedDestination,
   isUserChosenLocation,
   decisionForDestination,
   rememberUserChosenLocation,

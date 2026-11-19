@@ -12,6 +12,7 @@ const policy = require('../src/main/ipc/files/destinationPolicy');
 const {
   authorizeDestination,
   authorizeSmartFolderRoot,
+  refuseProtectedDestination,
   authorizeDestinations,
   decisionForDestination,
   rememberUserChosenLocation,
@@ -550,6 +551,13 @@ describe('the app data folder', () => {
     });
     expect(decision).toMatchObject({ allowed: false, reason: 'app-data' });
     expect(dialog.showMessageBox).not.toHaveBeenCalled();
+  });
+
+  test('refuseProtectedDestination names the app data folder and passes ordinary folders', async () => {
+    expect(
+      await refuseProtectedDestination('/home/kim/.config/StratoSort/undo-actions.json', POSIX)
+    ).toMatchObject({ allowed: false, reason: 'app-data' });
+    expect(await refuseProtectedDestination('/home/kim/Desktop/report.pdf', POSIX)).toBeNull();
   });
 
   test('leaves Documents and Downloads alone when an isolated profile holds them', async () => {
