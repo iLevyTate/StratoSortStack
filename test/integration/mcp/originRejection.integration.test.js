@@ -87,6 +87,42 @@ describe('MCP origin rejection', () => {
     expect(res.status).toBe(403);
   });
 
+  // A rebinding page has no Origin to reject when it's same-origin with
+  // itself, but its Host header still names the attacker's domain.
+  test('rejects a rebinding Host header with 403 even with the right token', async () => {
+    const res = await postJson({
+      port: server.port,
+      path: '/mcp',
+      body: { jsonrpc: '2.0', id: 1, method: 'tools/list', params: {} },
+      headers: { Host: `rebind.attacker.example:${server.port}`, Authorization: `Bearer ${TOKEN}` }
+    });
+    expect(res.status).toBe(403);
+    expect(JSON.parse(res.body).error.message).toBe('HOST_FORBIDDEN');
+  });
+
+  test('accepts Host localhost:<port>', async () => {
+    const res = await postJson({
+      port: server.port,
+      path: '/mcp',
+      body: {
+        jsonrpc: '2.0',
+        id: 1,
+        method: 'initialize',
+        params: {
+          protocolVersion: '2024-11-05',
+          capabilities: {},
+          clientInfo: { name: 'test', version: '1.0' }
+        }
+      },
+      headers: {
+        Host: `localhost:${server.port}`,
+        Authorization: `Bearer ${TOKEN}`,
+        Accept: 'application/json, text/event-stream'
+      }
+    });
+    expect([200, 202]).toContain(res.status);
+  });
+
   test('allows missing Origin header (native client)', async () => {
     const res = await postJson({
       port: server.port,

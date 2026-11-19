@@ -10,6 +10,7 @@ const {
 const { createTransport } = require('./transport');
 const { createAuthMiddleware } = require('./auth');
 const { createOriginGuard } = require('./originGuard');
+const { createHostGuard } = require('./hostGuard');
 const { createRateLimit } = require('./rateLimit');
 const { createBodyLimit } = require('./bodyLimit');
 const { TIMEOUTS } = require('../../../shared/performanceConstants');
@@ -135,6 +136,7 @@ async function startMcpServer({
   };
 
   const auth = createAuthMiddleware(getToken);
+  const host = createHostGuard();
   const origin = createOriginGuard();
   const rate = createRateLimit();
   const bodyLimit = createBodyLimit();
@@ -178,21 +180,25 @@ async function startMcpServer({
     }
   };
 
-  // Auth runs before the rate limiter so unauthenticated callers cannot
-  // drain the one shared bucket that token holders use.
+  // The Host check runs first: a DNS-rebinding request is refused before
+  // anything else looks at it. Auth runs before the rate limiter so
+  // unauthenticated callers cannot drain the one shared bucket that token
+  // holders use.
   const requestHandler = (/** @type {any} */ req, /** @type {any} */ res) => {
-    origin(req, res, () =>
-      bodyLimit(req, res, () =>
-        auth(req, res, () =>
-          rate(req, res, () => {
-            Promise.resolve(sessionHandler(req, res)).catch((err) => {
-              logger?.warn?.('[mcp] request handler failed', { error: err?.message });
-              if (!res.headersSent) {
-                res.writeHead(500);
-                res.end();
-              }
-            });
-          })
+    host(req, res, () =>
+      origin(req, res, () =>
+        bodyLimit(req, res, () =>
+          auth(req, res, () =>
+            rate(req, res, () => {
+              Promise.resolve(sessionHandler(req, res)).catch((err) => {
+                logger?.warn?.('[mcp] request handler failed', { error: err?.message });
+                if (!res.headersSent) {
+                  res.writeHead(500);
+                  res.end();
+                }
+              });
+            })
+          )
         )
       )
     );

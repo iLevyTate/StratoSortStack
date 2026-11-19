@@ -60,6 +60,10 @@ jest.mock('../../../src/main/transports/mcp/auth', () => ({
   createAuthMiddleware: jest.fn(() => (req, res, next) => next())
 }));
 
+jest.mock('../../../src/main/transports/mcp/hostGuard', () => ({
+  createHostGuard: jest.fn(() => (req, res, next) => next())
+}));
+
 jest.mock('../../../src/main/transports/mcp/originGuard', () => ({
   createOriginGuard: jest.fn(() => (req, res, next) => next())
 }));

@@ -32,6 +32,7 @@ The MCP server inherits StratoSort's privacy-first defaults:
 | **Bind address**   | `127.0.0.1` only. Never reachable from another machine.                                                                                                                                                                               |
 | **Authentication** | Bearer token, generated locally, constant-time compared.                                                                                                                                                                              |
 | **Origin guard**   | Deny-by-default. Accepts requests with **no** `Origin` header or an `Origin` prefixed by `claude://`, `cursor://`, `zed://`, or `vscode-webview://`. Literal `Origin: null` and browser origins are rejected (DNS-rebinding defense). |
+| **Host check**     | Requests must carry `Host: 127.0.0.1:<port>` or `Host: localhost:<port>` (the port the server is on); any other Host is refused with `403 HOST_FORBIDDEN` before auth (DNS-rebinding defense).                                        |
 | **Rate limit**     | 120 requests/minute in total, shared by every session and client (token bucket), applied after authentication.                                                                                                                        |
 | **Logging**        | Server lifecycle (port/token/auth) only. Query text is never logged at info/warn.                                                                                                                                                     |
 | **Telemetry**      | None. Zero outbound calls.                                                                                                                                                                                                            |
@@ -424,8 +425,11 @@ issue is in the client's config.
 **`401 Unauthorized`:** The bearer token in the client's config doesn't match what's currently
 stored. Re-copy the snippet from Settings.
 
-**`403 Forbidden`:** The request's `Origin` header isn't in the allowlist. This usually means the
-client is sending an unexpected origin string. File an issue with the client name.
+**`403 Forbidden`:** `ORIGIN_FORBIDDEN` means the request's `Origin` header isn't in the allowlist.
+This usually means the client is sending an unexpected origin string. File an issue with the client
+name. `HOST_FORBIDDEN` means the `Host` header was not `127.0.0.1:<port>` or `localhost:<port>`:
+point the client at exactly the address Settings shows, not another hostname that resolves to this
+machine.
 
 **`429 Too Many Requests`:** You hit the per-minute rate limit. Back off a few seconds; the bucket
 refills automatically.
