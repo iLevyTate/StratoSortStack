@@ -58,6 +58,7 @@ jest.mock('../../../src/main/transports/mcp', () => ({
       'search_documents',
       'chat_with_documents'
     ],
+    closeAllSessions: jest.fn(async () => undefined),
     close: jest.fn()
   }))
 }));
@@ -110,6 +111,42 @@ describe('McpServerLifecycleService', () => {
     const after = await svc.rotateToken();
     expect(after.token).not.toBe(before);
     expect(events.length).toBeGreaterThan(0);
+  });
+
+  test('rotateToken closes every live session once the new token is live', async () => {
+    await svc.enable();
+    const handle = svc._httpHandle;
+    let tokenWhenClosed = null;
+    handle.closeAllSessions.mockImplementationOnce(async () => {
+      tokenWhenClosed = svc._token;
+    });
+    const { token } = await svc.rotateToken();
+    expect(handle.closeAllSessions).toHaveBeenCalledTimes(1);
+    expect(tokenWhenClosed).toBe(token);
+  });
+
+  test('rotateToken waits for an in-flight lifecycle op (same mutex)', async () => {
+    await svc.enable();
+    const order = [];
+    let release;
+    const gate = new Promise((r) => (release = r));
+    const blocker = svc._runLifecycle(async () => {
+      await gate;
+      order.push('blocker');
+    });
+    const rotation = svc.rotateToken().then(() => order.push('rotate'));
+    await Promise.resolve();
+    expect(order).toEqual([]);
+    release();
+    await Promise.all([blocker, rotation]);
+    expect(order).toEqual(['blocker', 'rotate']);
+  });
+
+  test('a failed session close after rotation keeps the new token', async () => {
+    await svc.enable();
+    svc._httpHandle.closeAllSessions.mockRejectedValueOnce(new Error('boom'));
+    const { token } = await svc.rotateToken();
+    expect(svc._token).toBe(token);
   });
 
   test('disable surfaces close() errors so renderer state reflects actual transport state', async () => {

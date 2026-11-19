@@ -233,6 +233,27 @@ describe('createMcpServer', () => {
     }
   });
 
+  test('closeAllSessions() ends every session but keeps the server listening', async () => {
+    const { server, requestHandler } = await startServer();
+    await send(requestHandler);
+    await send(requestHandler);
+    expect(server.sessionCount()).toBe(2);
+
+    await server.closeAllSessions();
+
+    expect(server.sessionCount()).toBe(0);
+    for (const transport of mockTransports) {
+      expect(transport.close).toHaveBeenCalledTimes(1);
+    }
+    const [first] = mockTransports;
+    const stale = await send(requestHandler, { headers: { 'mcp-session-id': first.sessionId } });
+    expect(stale.statusCode).toBe(404);
+    // A fresh initialize still works.
+    const fresh = await send(requestHandler);
+    expect(fresh.statusCode).toBe(200);
+    await server.close();
+  });
+
   test('close() cancels the sweep and closes every live session', async () => {
     jest.useFakeTimers();
     try {

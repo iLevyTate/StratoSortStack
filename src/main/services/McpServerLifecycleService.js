@@ -221,14 +221,29 @@ class McpServerLifecycleService extends EventEmitter {
     });
   }
 
+  // Runs through the lifecycle mutex so a rotation can't interleave with an
+  // enable()/disable() that is swapping the HTTP handle underneath it.
   async rotateToken() {
-    // Persist BEFORE assigning this._token so the auth middleware (which
-    // reads getToken() per request) never accepts a token that isn't yet
-    // durable. The previous design assigned first and reverted on persist
-    // failure — but any client that authenticated with the unconfirmed
-    // token between the assign and the failure was permanently locked out
-    // (the on-disk state still held the old token, and our in-memory state
-    // reverted to match). Persist-then-assign closes that window.
+    return this._runLifecycle(async () => {
+      await this._rotateTokenUnlocked();
+      this._emitStatus();
+      return { token: this._token };
+    });
+  }
+
+  /**
+   * Caller must hold the lifecycle mutex.
+   *
+   * Persist BEFORE assigning this._token so the auth middleware (which reads
+   * getToken() per request) never accepts a token that isn't yet durable.
+   * Assigning first and reverting on persist failure locked out any client
+   * that authenticated with the unconfirmed token in between.
+   *
+   * Every request is re-checked against getToken(), but a session (and its
+   * open SSE stream) set up with the old token would stay attached, so all
+   * sessions are closed once the new token is live.
+   */
+  async _rotateTokenUnlocked() {
     const next = _generateToken();
     try {
       await this._persistToken(next);
@@ -239,8 +254,15 @@ class McpServerLifecycleService extends EventEmitter {
       throw err;
     }
     this._token = next;
-    this._emitStatus();
-    return { token: this._token };
+    if (typeof this._httpHandle?.closeAllSessions === 'function') {
+      try {
+        await this._httpHandle.closeAllSessions();
+      } catch (err) {
+        this._logger?.warn?.('[mcp] could not close sessions after token rotation', {
+          error: err?.message
+        });
+      }
+    }
   }
 
   // Public accessor for { port, token }. The previous _currentRuntime() name

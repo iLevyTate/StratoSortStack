@@ -188,16 +188,22 @@ async function startMcpServer({
     Math.min(SESSION_SWEEP_INTERVAL_MS, sessionIdleMs)
   );
   sweepTimer.unref?.();
+  const closeAllSessions = async () => {
+    await Promise.all(Array.from(sessions.values(), closeSession));
+    sessions.clear();
+  };
   return {
     port: transport.port,
     toolNames,
     sessionCount: () => sessions.size,
+    // After a token rotation: every request is re-checked against the new
+    // token, but an SSE stream opened with the old one would stay attached.
+    closeAllSessions,
     close: async () => {
       clearInterval(sweepTimer);
       // Sessions first so open SSE streams end cleanly before the transport
       // tears down whatever connections remain.
-      await Promise.all(Array.from(sessions.values(), closeSession));
-      sessions.clear();
+      await closeAllSessions();
       await transport.close();
     }
   };

@@ -311,8 +311,10 @@ folder cannot be read.
   fails or times out (rare — usually only when the OS hasn't released the port), Settings shows an
   **error** state instead of pretending it stopped, and ticking the box again still works.
 - The token persists across restarts. **Rotate** generates a new 32-byte token and persists it
-  atomically — if the persist write fails, the in-memory state rolls back so your existing clients
-  keep working.
+  atomically — if the persist write fails, the current token stays in place so your existing clients
+  keep working. Once the new token is live, every open MCP session (and its SSE stream) is closed,
+  so a client connected with the old token has to reconnect with the new one. Rotation waits for any
+  start or stop in progress to finish first.
 - If the stored token can no longer be read (for example the OS secret store that encrypted it is no
   longer available), enabling generates and persists a fresh token instead of failing. Re-copy the
   client snippet afterwards.
