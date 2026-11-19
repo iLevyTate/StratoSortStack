@@ -1216,11 +1216,15 @@ function arePathsEquivalent(path1, path2) {
 // eslint-disable-next-line no-control-regex
 const ILLEGAL_BASENAME_CHARS = /[<>:"/\\|?*\u0000-\u001f\u007f]/g;
 
+// Zero-width and bidirectional controls: invisible, and a right-to-left
+// override can make "invoice\u202efdp.exe" display as "invoiceexe.pdf".
+const INVISIBLE_FORMAT_CHARS = /[\u200b-\u200f\u202a-\u202e\u2066-\u2069\ufeff]/g;
+
 /**
  * Sanitize an untrusted (LLM- or template-generated) file base name into
  * something safe to join onto a directory on every supported platform.
  *
- * Strips illegal/control characters, collapses whitespace, trims trailing dots
+ * Strips illegal, control and invisible bidi characters, collapses whitespace, trims trailing dots
  * and spaces (Windows silently drops them, causing rename mismatches) and
  * prefixes reserved device names (`CON`, `NUL`, `COM1`, ...) with `_`.
  * Unicode letters are preserved. Callers pass the name WITHOUT extension.
@@ -1235,6 +1239,7 @@ function sanitizeSuggestedBaseName(input) {
     // Tabs/newlines are control characters too; fold them into spaces before
     // the illegal-char strip so words stay separated.
     .replace(/\s+/g, ' ')
+    .replace(INVISIBLE_FORMAT_CHARS, '')
     .replace(ILLEGAL_BASENAME_CHARS, '')
     .replace(/ {2,}/g, ' ')
     .trim()
@@ -1243,7 +1248,8 @@ function sanitizeSuggestedBaseName(input) {
 
   // Windows reserves the stem before the first dot regardless of what follows
   // ("CON.final" is still the console device).
-  const stem = name.split('.')[0].toUpperCase();
+  // Windows also ignores spaces at the end of that stem ("NUL .txt").
+  const stem = name.split('.')[0].trimEnd().toUpperCase();
   if (RESERVED_WINDOWS_NAMES.has(stem)) {
     name = `_${name}`;
   }
