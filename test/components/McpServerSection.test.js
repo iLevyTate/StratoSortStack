@@ -2,7 +2,7 @@
  * @jest-environment jsdom
  */
 import React from 'react';
-import { render, screen, fireEvent, waitFor } from '@testing-library/react';
+import { render, screen, fireEvent, waitFor, act } from '@testing-library/react';
 import { Provider } from 'react-redux';
 import { configureStore } from '@reduxjs/toolkit';
 import '@testing-library/jest-dom';
@@ -271,6 +271,64 @@ describe('McpServerSection', () => {
     await waitFor(() => {
       expect(navigator.clipboard.writeText).toHaveBeenCalledWith(`${id}-snippet`);
       expect(addNotification).toHaveBeenCalledWith(message, 'success');
+    });
+  });
+
+  describe('clearing the copied token from the clipboard', () => {
+    const flush = async () => {
+      for (let i = 0; i < 5; i++) await Promise.resolve();
+    };
+
+    async function copyThenWait(readText) {
+      navigator.clipboard.readText = readText;
+      jest.useFakeTimers();
+      try {
+        renderSection({ enabled: true, status: 'running', port: 53827 });
+        await act(async () => {
+          fireEvent.click(screen.getByRole('button', { name: /Copy Claude Desktop config/i }));
+          await flush();
+        });
+        expect(navigator.clipboard.writeText).toHaveBeenCalledWith('claudeDesktop-snippet');
+        navigator.clipboard.writeText.mockClear();
+        await act(async () => {
+          jest.advanceTimersByTime(59_000);
+          await flush();
+        });
+        expect(readText).not.toHaveBeenCalled();
+        await act(async () => {
+          jest.advanceTimersByTime(1_000);
+          await flush();
+        });
+      } finally {
+        jest.useRealTimers();
+      }
+    }
+
+    test('a minute later, clears the clipboard when it still holds the copied setup', async () => {
+      const readText = jest.fn(async () => 'claudeDesktop-snippet');
+      await copyThenWait(readText);
+      expect(readText).toHaveBeenCalledTimes(1);
+      expect(navigator.clipboard.writeText).toHaveBeenCalledWith('');
+    });
+
+    test('leaves the clipboard alone when the user copied something else', async () => {
+      const readText = jest.fn(async () => 'something the user copied later');
+      await copyThenWait(readText);
+      expect(readText).toHaveBeenCalledTimes(1);
+      expect(navigator.clipboard.writeText).not.toHaveBeenCalled();
+    });
+
+    test('leaves the clipboard alone when it cannot be read', async () => {
+      const readText = jest.fn(async () => {
+        throw new Error('Document is not focused.');
+      });
+      await copyThenWait(readText);
+      expect(navigator.clipboard.writeText).not.toHaveBeenCalled();
+    });
+
+    test('tells the user the copied setup contains the access token', () => {
+      renderSection({ enabled: true, status: 'running', port: 53827 });
+      expect(screen.getByText(/The copied setup contains your access token\./)).toBeInTheDocument();
     });
   });
 

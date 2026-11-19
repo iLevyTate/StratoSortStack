@@ -109,7 +109,9 @@ Transport: Streamable HTTP
 ```
 
 The Settings panel always generates the snippet with your actual port and token filled in — copy
-from there rather than from this doc.
+from there rather than from this doc. The copied text contains the full token, so a minute after
+copying StratoSort clears the clipboard if it still holds exactly that text and the StratoSort
+window is active (the browser clipboard API refuses reads from a window in the background).
 
 ---
 
