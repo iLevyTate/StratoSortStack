@@ -103,7 +103,7 @@ tree.
   `ci`) enforces a monotonic floor and blocks new .js under `COVERED_DIRS` (`src/shared`,
   `src/preload`, `src/main/{ipc,services,analysis,errors,utils,workers,transports,core}`,
   `src/renderer/{services,hooks,phases,store,utils,components}` today (every `.js` under `src/` is
-  now opted in — 512/512 as of 2026-11-15, and `GLOBAL_DIRECTIVE_FLOOR` matches at 512) — see
+  now opted in — 519/519 as of 2026-11-19, and `GLOBAL_DIRECTIVE_FLOOR` matches at 519) — see
   `scripts/verify-checkjs-ratchet.js` for the authoritative list) from landing without the
   directive. When adding a file to a covered dir: put `// @ts-check` on line 1 and fix the errors
   before commit. When opting in a new file elsewhere: bump `GLOBAL_DIRECTIVE_FLOOR` in
@@ -158,11 +158,11 @@ These are tracked gaps that the project slash commands help address:
   `https://eus.codesigning.azure.net/`, publisher `Kennedy Applied Sciences, Inc.` — these four
   signing-identity values are hardcoded in `scripts/configure-win-signing.js`) when the auth
   credentials are present: repo **Variables** `AZURE_TENANT_ID` + `AZURE_CLIENT_ID` and repo
-  **Secret** `AZURE_CLIENT_SECRET`. Otherwise it falls back to unsigned ad-hoc builds.
-  `win.azureSignOptions` is injected at build time by `scripts/configure-win-signing.js` and is
-  intentionally absent from committed electron-builder configs (its presence would force Azure
-  signing for local/fork builds). Credential setup: `docs/RELEASING.md` (Signing And Notarization
-  Requirements).
+  **Secret** `AZURE_CLIENT_SECRET`. A tag push without them fails; a manual `workflow_dispatch` run
+  still builds unsigned with a warning. `win.azureSignOptions` is injected at build time by
+  `scripts/configure-win-signing.js` and is intentionally absent from committed electron-builder
+  configs (its presence would force Azure signing for local/fork builds). Credential setup:
+  `docs/RELEASING.md` (Signing And Notarization Requirements).
 - ~~macOS LGPL FFmpeg release not yet published~~ - `build-ffmpeg-lgpl.yml` was dispatched and the
   `ffmpeg-lgpl-latest` release now carries `ffmpeg-mac-{x64,arm64}.zip`;
   `scripts/setup-ffmpeg-runtime.js` (darwin branch) auto-resolves them and `dist:mac:*` runs

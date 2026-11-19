@@ -12,6 +12,60 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Security
+
+Fixes from an internal security review. None needs a change from you; a few change what the app will
+do on your behalf.
+
+- **Files that arrive on their own can no longer crash the app.** A crafted Outlook message whose
+  rich-text body claimed a huge size, or a Word, Excel or PowerPoint file whose archive understated
+  how large its parts unpack, could run the app out of memory while the Downloads watcher analyzed
+  it. Office archives large enough to matter are now measured by what they really unpack to.
+- **Web pages and XML files are read in one pass.** A file full of unclosed tags could hold an
+  analysis thread for minutes; the same file now takes milliseconds.
+- **The app's own data folder is off limits to file operations.** It holds settings, keys, the crash
+  journals read at startup and the runtimes the app runs, so files can no longer be moved or copied
+  into it, nor can it be a Smart Folder. Startup recovery only acts on paths inside the app's
+  folders and no longer deletes folders recursively.
+- **Duplicate removal keeps the only copy.** On network shares that report no file identity, the
+  same file reached by two different paths could be taken for its own duplicate. That case now
+  counts as the same file, the real paths are compared first, and on a share with no Recycle Bin the
+  source is kept instead of deleted.
+- **Undo never moves a file into a startup folder or the app's data folder**, even if the saved undo
+  history has been edited.
+- **Suggested file names drop invisible characters.** Right-to-left and zero-width characters could
+  make a name hide its real extension. Windows device names written with superscript digits or
+  trailing spaces (`COM¹`, `NUL .txt`) are caught too.
+- **Delete works on files only.** Asking it to delete a folder no longer sends the whole folder to
+  the Recycle Bin, and a failed new Smart Folder is rolled back only when its folder is empty.
+- **Changing a cloud provider's address asks again.** Pointing an OpenAI-compatible provider at a
+  new host shows the consent dialog naming that host and removes the saved key, and a key is only
+  ever sent to the address it was saved for. Importing a settings file no longer changes provider
+  addresses or turns on cloud routing.
+- **A Smart Folder set to Local stays local.** If the local model is not ready yet, the folder waits
+  for it instead of falling back to your default cloud provider.
+- **Logs no longer quote documents.** Model replies were logged in part when they could not be
+  parsed; logs now record their length and a short fingerprint, and Export logs removes such text
+  from older logs.
+- **Packaged builds refuse debugging switches** (`--remote-debugging-port`, `--inspect` and similar)
+  and ignore the `STRATOSORT_*` variables that point the app at other runtimes or binaries.
+- **The image runtime is checked before every start.** The bundled runtime is preferred, and a
+  downloaded one is verified file by file against its pinned download before it runs.
+- **MCP server:**
+  - New installs use their own random port. If the port is taken by another program, the server
+    replaces its access token before moving, so apps still pointed at the old port cannot collect a
+    working token, and Settings says to copy the setup again. Existing setups keep port 53827.
+  - Requests must name `127.0.0.1` or `localhost`, which blocks DNS-rebinding pages.
+  - Results that contain text from your files are marked as untrusted for the connected AI, file
+    names lose control and invisible characters, and a client's requested persona is passed only as
+    a quoted style hint.
+  - One shared limit of 120 requests a minute, one chat at a time with a short queue, and at most 16
+    open sessions.
+  - Rotating the token closes open sessions, and a copied setup is cleared from the clipboard after
+    a minute if it is still there.
+- **Release builds:** a tagged Windows release now fails instead of publishing unsigned installers
+  when the signing credentials are missing.
+
 ## [5.4.1] - 2026-11-18
 
 ### Added
