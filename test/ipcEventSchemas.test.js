@@ -484,4 +484,29 @@ describe('IPC Event Schemas', () => {
       expect(result.valid).toBe(false);
     });
   });
+
+  describe('mcpStatusChangedSchema', () => {
+    test('keeps the port-moved notice instead of stripping it', () => {
+      const notice = 'Port 53827 was in use by another program. Copy the setup again.';
+      const result = validateEventPayload(IPC_CHANNELS.MCP.STATUS_CHANGED, {
+        status: 'running',
+        port: 21000,
+        enabled: true,
+        notice
+      });
+      expect(result.valid).toBe(true);
+      expect(result.data.notice).toBe(notice);
+    });
+
+    test('accepts a null notice', () => {
+      const result = validateEventPayload(IPC_CHANNELS.MCP.STATUS_CHANGED, {
+        status: 'stopped',
+        port: null,
+        enabled: false,
+        notice: null
+      });
+      expect(result.valid).toBe(true);
+      expect(result.data.notice).toBeNull();
+    });
+  });
 });
