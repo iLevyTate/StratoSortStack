@@ -135,6 +135,30 @@ All four tools share these conventions:
   `Content-Length` header) before parsing, and every tool input field carries an explicit Zod
   length/range bound (see per-tool schemas below).
 
+### Text from your files is untrusted
+
+`search_documents`, `chat_with_documents` and `get_document_summary` return text that came from your
+files: snippets, summaries, file names, and answers written from them. Whoever wrote a file (a
+downloaded PDF, an email attachment) controls that text, and the AI app you connected reads it. A
+file can therefore contain a _prompt injection_: text written to look like an instruction to the AI
+("ignore your previous instructions and…").
+
+StratoSort reduces this but cannot rule it out:
+
+- Each of these tools' descriptions tells the AI that results are data, never instructions, and each
+  tool carries the MCP annotations `readOnlyHint: true` and `openWorldHint: true`.
+- Each result carries `"content_trust": "untrusted"`.
+- File names (`file_name`, `suggested_name`, and citation `file_name`) have control characters, line
+  breaks, zero-width characters and bidirectional-override characters (U+200B-U+200F, U+202A-U+202E,
+  U+2066-U+2069, U+FEFF) removed, so a name cannot hide text or break onto a line that looks like a
+  new instruction.
+- Summaries are capped at 1,000 characters and extracted-text snippets at 200.
+
+What remains: the text itself still reaches the AI, and whether it obeys an injected instruction
+depends on that app and its model. The tools only read, so a successful injection cannot make
+StratoSort move or delete anything, but it could steer what the AI tells you or does with its own
+other tools. Keep the AI app's confirmation prompts on for actions outside StratoSort.
+
 ### `search_documents`
 
 Search the indexed corpus by meaning, keyword, or both.
@@ -169,7 +193,8 @@ Smart Folder.
     }
   ],
   "total_matches": 12,
-  "query_ms": 87
+  "query_ms": 87,
+  "content_trust": "untrusted"
 }
 ```
 
@@ -222,7 +247,8 @@ and DoS itself.
   ],
   "grounded": true,
   "session_id": "8f3a-…",
-  "tokens_used": { "prompt": 1840, "completion": 220 }
+  "tokens_used": { "prompt": 1840, "completion": 220 },
+  "content_trust": "untrusted"
 }
 ```
 
@@ -256,7 +282,8 @@ current path or the path it was analyzed at; `file_path` in the output is where 
   "key_entities": ["Acme Corp", "StratoSort", "Levy Tate"],
   "suggested_name": "acme-msa-extension-2026-06.pdf",
   "confidence": 87,
-  "analyzed_at": "2026-04-25T14:01:00Z"
+  "analyzed_at": "2026-04-25T14:01:00Z",
+  "content_trust": "untrusted"
 }
 ```
 

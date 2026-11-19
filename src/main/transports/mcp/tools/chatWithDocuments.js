@@ -3,6 +3,12 @@
 const { z } = require('zod');
 const crypto = require('node:crypto');
 const { createLogger } = require('../../../../shared/logger');
+const {
+  UNTRUSTED_NOTE,
+  DOCUMENT_TOOL_ANNOTATIONS,
+  CONTENT_TRUST,
+  sanitizeFileName
+} = require('./untrustedContent');
 
 const _logger = createLogger('mcp.chatWithDocuments');
 
@@ -57,8 +63,8 @@ function registerChatWithDocuments(/** @type {any} */ mcp, /** @type {any} */ se
   mcp.registerTool(
     'chat_with_documents',
     {
-      description:
-        "RAG chat over the user's analyzed documents. Returns an answer with [n] citation markers and a citation list. Non-streaming in v1.",
+      description: `RAG chat over the user's analyzed documents. Returns an answer with [n] citation markers and a citation list. Non-streaming in v1. ${UNTRUSTED_NOTE}`,
+      annotations: { ...DOCUMENT_TOOL_ANNOTATIONS },
       inputSchema: {
         query: z
           .string()
@@ -116,12 +122,13 @@ function registerChatWithDocuments(/** @type {any} */ mcp, /** @type {any} */ se
               type: 'text',
               text: JSON.stringify({
                 answer: result.answer,
-                citations: result.citations || [],
+                citations: _sanitizeCitations(result.citations),
                 // false: no document was cited, so the text is the model's
                 // own words (typically "no matching documents").
                 grounded: result.grounded === true,
                 session_id: result.sessionId,
-                tokens_used: result.tokens_used || { prompt: 0, completion: 0 }
+                tokens_used: result.tokens_used || { prompt: 0, completion: 0 },
+                content_trust: CONTENT_TRUST
               })
             }
           ]
@@ -145,6 +152,19 @@ function registerChatWithDocuments(/** @type {any} */ mcp, /** @type {any} */ se
     }
   );
   return 'chat_with_documents';
+}
+
+/**
+ * Same entries and keys; only file_name is cleaned.
+ * @param {unknown} citations
+ */
+function _sanitizeCitations(citations) {
+  if (!Array.isArray(citations)) return [];
+  return citations.map((/** @type {any} */ c) =>
+    c && typeof c === 'object' && 'file_name' in c
+      ? { ...c, file_name: sanitizeFileName(c.file_name) }
+      : c
+  );
 }
 
 function _err(/** @type {any} */ code, /** @type {any} */ message) {
