@@ -244,12 +244,6 @@ const REGEX_PATTERNS = {
   rtfBraces: /[{}]/g,
   rtfControlWords: /\\[a-zA-Z]+-?\d* ?/g,
 
-  // HTML patterns. End tags may carry whitespace or junk before '>'
-  // ("</script >", "</SCRIPT foo>"); browsers still close the element there.
-  scriptTags: /<script[\s\S]*?<\/script\b[^>]*>/gi,
-  styleTags: /<style[\s\S]*?<\/style\b[^>]*>/gi,
-  htmlTags: /<[^>]+>/g,
-
   // Whitespace patterns
   whitespace: /\s+/g,
   doubleNewline: /\r?\n\r?\n/,
@@ -263,7 +257,7 @@ const REGEX_PATTERNS = {
 // Memory management constants
 // Note: MAX_FILE_SIZE is imported from shared/constants.js as LIMITS.MAX_FILE_SIZE
 const { rtfToText } = require('./extractors/rtfText');
-const { decodeHtmlEntities } = require('./extractors/htmlEntities');
+const { htmlToText } = require('./extractors/htmlText');
 
 const MAX_TEXT_LENGTH = 500000; // 500k characters max output
 const MAX_XLSX_ROWS = 10000; // Limit spreadsheet rows to prevent memory issues
@@ -3261,13 +3255,9 @@ async function extractPlainTextFromHtml(/** @type {any} */ html) {
   }
   // Fallback / small strings
   try {
-    const withoutScripts = html.replace(REGEX_PATTERNS.scriptTags, '');
-    const withoutStyles = withoutScripts.replace(REGEX_PATTERNS.styleTags, '');
-    const withoutTags = withoutStyles.replace(REGEX_PATTERNS.htmlTags, ' ');
-    // Numeric and named references both (the old six-entity table left
-    // caf&eacute; and it&#8217;s in the indexed text).
-    const entitiesDecoded = decodeHtmlEntities(withoutTags);
-    return entitiesDecoded.replace(REGEX_PATTERNS.whitespace, ' ').trim();
+    // One linear pass (extractors/htmlText.js); decodes numeric and named
+    // references both.
+    return htmlToText(html);
   } catch (error) {
     logger.debug('[HTML] Plain text extraction failed', { error: error.message });
     return html;
