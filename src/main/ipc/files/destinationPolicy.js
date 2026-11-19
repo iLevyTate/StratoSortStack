@@ -316,7 +316,7 @@ function getSmartFolderPaths(getServiceIntegration) {
  * file a user organizes never belongs there and a planted one could be run.
  * @param {string} dir
  * @param {string} realDir
- * @param {NodeJS.Platform} platform
+ * @param {string} platform
  * @param {PolicyDeps} deps
  * @returns {Promise<string|null>}
  */
