@@ -55,13 +55,17 @@ const { validateAiSettingsForSave } = require('../services/ai/aiSettings');
  * the AI_PROVIDER.* handlers that normally enforce the baseUrl allow-list and
  * the cloud-consent gate. Re-apply both here against the merged result so a
  * renderer or import file cannot point a bearer key at an arbitrary host or
- * route documents to the cloud without acknowledgement. Returns the settings
- * to persist, or a failure envelope.
+ * route documents to the cloud without acknowledgement. Saves and imports
+ * also keep every stored provider address (only SET_PROVIDER_CONFIG moves
+ * one, after a native dialog), and imports ignore routing that would newly
+ * send documents to a cloud provider. Returns the settings to persist, or a
+ * failure envelope.
  * @param {Record<string, any>} settings
  * @param {Record<string, any>} settingsService
+ * @param {{ source?: 'save' | 'import' | 'restore' }} [options]
  * @returns {Promise<{ ok: true, settings: Record<string, any> } | { ok: false, response: Record<string, any> }>}
  */
-async function applyAiSettingsGate(settings, settingsService) {
+async function applyAiSettingsGate(settings, settingsService, { source = 'save' } = {}) {
   if (!Object.hasOwn(settings, 'ai') || settings.ai === null || settings.ai === undefined) {
     return { ok: true, settings };
   }
@@ -69,7 +73,10 @@ async function applyAiSettingsGate(settings, settingsService) {
     typeof settingsService.get === 'function'
       ? settingsService.get('ai')
       : (await settingsService.load())?.ai;
-  const result = validateAiSettingsForSave(settings.ai, stored);
+  const result = validateAiSettingsForSave(settings.ai, stored, {
+    pinBaseUrls: source !== 'restore',
+    dropCloudRouting: source === 'import'
+  });
   if (result.ok === false) {
     /** @type {Record<string, any>} */
     const response = { success: false, error: result.error, errorCode: result.errorCode };
@@ -968,7 +975,9 @@ function registerSettingsIpc(servicesOrParams) {
             };
           }
 
-          const gated = await applyAiSettingsGate(sanitizedSettings, settingsService);
+          const gated = await applyAiSettingsGate(sanitizedSettings, settingsService, {
+            source: 'import'
+          });
           if (gated.ok === false) {
             logger.warn(
               '[SETTINGS-IMPORT] Rejected import: AI provider settings failed validation',
@@ -1091,7 +1100,9 @@ function registerSettingsIpc(servicesOrParams) {
           let gatedSettings = null;
           const result = await settingsService.restoreFromBackup(backupPath, {
             beforeWrite: async (/** @type {Record<string, any>} */ restored) => {
-              const gated = await applyAiSettingsGate(restored, settingsService);
+              const gated = await applyAiSettingsGate(restored, settingsService, {
+                source: 'restore'
+              });
               if (gated.ok === false) {
                 gateRefusal = gated.response;
                 throw new Error(gated.response.error || 'Restored AI settings were refused');

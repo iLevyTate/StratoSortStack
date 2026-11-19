@@ -22,6 +22,7 @@ const {
   sanitizeAiSettings
 } = require('../services/ai/aiSettings');
 const { AI_ROUTED_OPERATIONS } = require('../../shared/aiProviderRouting');
+const { providerOrigin } = require('../services/ai/providerBaseUrl');
 
 // Analysis and suggestions ask the router once per file, so an unavailable
 // per-operation provider would otherwise raise one toast per file.
@@ -125,11 +126,16 @@ const CLOUD_CONSENT_DIALOG_DETAIL =
  * written only after this dialog, so a renderer alone cannot turn cloud
  * routing on. Unpackaged runs under STRATOSORT_E2E skip the dialog (Playwright
  * cannot drive native dialogs); a missing dialog API fails closed.
+ *
+ * With `host`, the dialog instead confirms a new provider address: consent
+ * was given for the host the user configured, so pointing the provider at a
+ * different one asks again and names it.
  * @param {(() => any)|null|undefined} getMainWindow
  * @param {any} logger
+ * @param {{ host?: string }} [opts]
  * @returns {Promise<boolean>}
  */
-async function _confirmCloudConsentInMain(getMainWindow, logger) {
+async function _confirmCloudConsentInMain(getMainWindow, logger, { host } = {}) {
   if (!app?.isPackaged && getEnvBool('STRATOSORT_E2E')) {
     logger?.info?.('[ai] cloud consent confirmed without a dialog under STRATOSORT_E2E');
     return true;
@@ -139,16 +145,27 @@ async function _confirmCloudConsentInMain(getMainWindow, logger) {
     return false;
   }
   /** @type {import('electron').MessageBoxOptions} */
-  const options = {
-    type: 'question',
-    buttons: ['Enable cloud AI', 'Keep local'],
-    defaultId: 1,
-    cancelId: 1,
-    noLink: true,
-    title: 'Enable cloud AI?',
-    message: 'Send file text to the cloud AI provider you configure?',
-    detail: CLOUD_CONSENT_DIALOG_DETAIL
-  };
+  const options = host
+    ? {
+        type: 'question',
+        buttons: ['Use this address', 'Cancel'],
+        defaultId: 1,
+        cancelId: 1,
+        noLink: true,
+        title: 'Change the AI provider address?',
+        message: `Send file text to ${host}?`,
+        detail: `The provider will send requests to ${host}. The saved API key was for the previous address, so it is removed; enter the key for ${host} afterwards. ${CLOUD_CONSENT_DIALOG_DETAIL}`
+      }
+    : {
+        type: 'question',
+        buttons: ['Enable cloud AI', 'Keep local'],
+        defaultId: 1,
+        cancelId: 1,
+        noLink: true,
+        title: 'Enable cloud AI?',
+        message: 'Send file text to the cloud AI provider you configure?',
+        detail: CLOUD_CONSENT_DIALOG_DETAIL
+      };
   try {
     const win = typeof getMainWindow === 'function' ? getMainWindow() : null;
     const result =
@@ -167,6 +184,19 @@ async function _confirmCloudConsentInMain(getMainWindow, logger) {
 /** @param {string} name */
 function _defaultProviderConfig(name) {
   return defaultAiSettings().providers[name] || {};
+}
+
+/**
+ * The origin a provider's stored key is bound to. Only the OpenAI-compatible
+ * provider has a configurable address; Anthropic always calls its fixed API
+ * host, so its key needs no binding (undefined = unbound lookup).
+ * @param {AiSettings} settings
+ * @param {string} provider
+ * @returns {string|null|undefined}
+ */
+function _keyOriginFor(settings, provider) {
+  if (provider !== 'openaiCompatible') return undefined;
+  return providerOrigin(settings.providers.openaiCompatible?.baseUrl);
 }
 
 /**
@@ -352,7 +382,13 @@ function registerAiProviderIpc(servicesOrParams) {
         logger
       }),
       openaiCompatible: new OpenAICompatibleProvider({
-        getKey: () => keyStore.get('openaiCompatible'),
+        // The key goes only to the origin it was saved for: a base URL that
+        // changed by any path other than SET_PROVIDER_CONFIG (which removes
+        // the key) finds no key and the provider stays not-ready.
+        getKey: () => {
+          const origin = _keyOriginFor(settings, 'openaiCompatible');
+          return origin ? keyStore.get('openaiCompatible', { origin }) : Promise.resolve(null);
+        },
         model: settings.providers.openaiCompatible?.model,
         baseUrl: settings.providers.openaiCompatible?.baseUrl,
         displayName: settings.providers.openaiCompatible?.displayName,
@@ -535,6 +571,31 @@ function registerAiProviderIpc(servicesOrParams) {
           if (clearSpendCap) delete incoming.spendCapMonthlyUsd;
           const nextProvider = { ...existing, ...incoming };
           if (clearSpendCap) delete nextProvider.spendCapMonthlyUsd;
+          // A new host is a new recipient of document text and the bearer
+          // key. Consent was given for the old one, so confirm the new host
+          // in a native dialog, and drop the stored key: it was entered for
+          // the previous address and must not follow the provider elsewhere.
+          const originChanged =
+            isCloud &&
+            incoming.baseUrl !== undefined &&
+            providerOrigin(incoming.baseUrl) !== providerOrigin(existing.baseUrl);
+          if (originChanged) {
+            const host = new URL(incoming.baseUrl).host;
+            const confirmed = await _confirmCloudConsentInMain(getMainWindow, logger, { host });
+            if (!confirmed) {
+              return {
+                success: false,
+                error: `The new provider address (${host}) was not accepted.`,
+                code: 'CONSENT_DECLINED',
+                errorCode: 'CONSENT_DECLINED'
+              };
+            }
+            await ensureKeyStore().remove(args.provider);
+            logger.info('[ai] provider address changed; stored key removed', {
+              provider: args.provider,
+              host
+            });
+          }
           const merged = {
             ...cur,
             providers: {
@@ -547,7 +608,7 @@ function registerAiProviderIpc(servicesOrParams) {
           // user changes take effect without an app restart.
           rebuildProviders();
           const status = await _notifyRouterStatusChanged();
-          return _ok({ status });
+          return _ok(originChanged ? { status, keyRemoved: true } : { status });
         } catch (e) {
           return _fail(e);
         }
@@ -565,7 +626,8 @@ function registerAiProviderIpc(servicesOrParams) {
             return _consentRequired();
           }
           const result = await ensureKeyStore().set(args.provider, args.key, {
-            allowPlaintext: args.allowPlaintext === true
+            allowPlaintext: args.allowPlaintext === true,
+            origin: _keyOriginFor(getAiSettings(), args.provider) ?? null
           });
           const status = await _notifyRouterStatusChanged();
           // result.encryption is 'safeStorage' or 'plaintext'; the renderer
@@ -580,7 +642,11 @@ function registerAiProviderIpc(servicesOrParams) {
       schema: schemas.aiProviderGetKeyStatus,
       handler: async (_e, args) => {
         try {
-          const status = await ensureKeyStore().status(args.provider);
+          // A key bound to a different origin than the configured one is
+          // never sent, so it reads as absent here too.
+          const origin = _keyOriginFor(getAiSettings(), args.provider);
+          if (origin === null) return _ok({ hasKey: false, lastFour: null });
+          const status = await ensureKeyStore().status(args.provider, { origin });
           return _ok(status);
         } catch (e) {
           return _fail(e);
