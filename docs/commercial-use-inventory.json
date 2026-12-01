@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-01T07:06:45.706Z",
+  "generatedAt": "2026-12-01T07:24:03.907Z",
   "projectLicense": {
     "riskLevel": "allowed",
     "reason": "Project license is PolyForm Noncommercial 1.0.0 for personal/noncommercial use. Commercial rights are sold separately; third-party dependency obligations remain governed by their own licenses.",
@@ -12916,7 +12916,7 @@
     },
     {
       "packageName": "cross-spawn",
-      "version": "7.0.6",
+      "version": "7.1.2",
       "license": "MIT",
       "riskLevel": "allowed",
       "directRuntime": false,
