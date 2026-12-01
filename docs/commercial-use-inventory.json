@@ -1,12 +1,12 @@
 {
-  "generatedAt": "2026-11-30T19:22:02.943Z",
+  "generatedAt": "2026-12-01T07:06:45.706Z",
   "projectLicense": {
     "riskLevel": "allowed",
     "reason": "Project license is PolyForm Noncommercial 1.0.0 for personal/noncommercial use. Commercial rights are sold separately; third-party dependency obligations remain governed by their own licenses.",
     "detectedLicense": "PolyForm Noncommercial 1.0.0 (commercial license sold separately)"
   },
   "dependencySummary": {
-    "allowed": 2250,
+    "allowed": 2275,
     "review_required": 31,
     "high_risk": 0,
     "unknown": 0
@@ -260,7 +260,7 @@
     },
     {
       "packageName": "@babel/core",
-      "version": "8.1.3",
+      "version": "8.1.4",
       "license": "MIT",
       "riskLevel": "allowed",
       "directRuntime": false,
@@ -290,7 +290,7 @@
     },
     {
       "packageName": "@babel/core/node_modules/@babel/generator",
-      "version": "8.1.3",
+      "version": "8.1.4",
       "license": "MIT",
       "riskLevel": "allowed",
       "directRuntime": false,
@@ -370,7 +370,7 @@
     },
     {
       "packageName": "@babel/core/node_modules/@babel/traverse",
-      "version": "8.1.3",
+      "version": "8.1.4",
       "license": "MIT",
       "riskLevel": "allowed",
       "directRuntime": false,
@@ -390,7 +390,7 @@
     },
     {
       "packageName": "@babel/core/node_modules/js-tokens",
-      "version": "10.0.0",
+      "version": "10.0.2",
       "license": "MIT",
       "riskLevel": "allowed",
       "directRuntime": false,
@@ -401,16 +401,6 @@
     {
       "packageName": "@babel/core/node_modules/obug",
       "version": "3.0.0",
-      "license": "MIT",
-      "riskLevel": "allowed",
-      "directRuntime": false,
-      "directDev": false,
-      "lockfileDev": true,
-      "lockfileOptional": false
-    },
-    {
-      "packageName": "@babel/core/node_modules/verkit",
-      "version": "0.5.0",
       "license": "MIT",
       "riskLevel": "allowed",
       "directRuntime": false,
@@ -510,76 +500,6 @@
     },
     {
       "packageName": "@babel/helper-create-regexp-features-plugin/node_modules/semver",
-      "version": "7.8.4",
-      "license": "ISC",
-      "riskLevel": "allowed",
-      "directRuntime": false,
-      "directDev": false,
-      "lockfileDev": true,
-      "lockfileOptional": false
-    },
-    {
-      "packageName": "@babel/helper-define-polyfill-provider",
-      "version": "1.0.0",
-      "license": "MIT",
-      "riskLevel": "allowed",
-      "directRuntime": false,
-      "directDev": false,
-      "lockfileDev": true,
-      "lockfileOptional": false
-    },
-    {
-      "packageName": "@babel/helper-define-polyfill-provider/node_modules/@babel/compat-data",
-      "version": "8.0.0",
-      "license": "MIT",
-      "riskLevel": "allowed",
-      "directRuntime": false,
-      "directDev": false,
-      "lockfileDev": true,
-      "lockfileOptional": false
-    },
-    {
-      "packageName": "@babel/helper-define-polyfill-provider/node_modules/@babel/helper-compilation-targets",
-      "version": "8.0.0",
-      "license": "MIT",
-      "riskLevel": "allowed",
-      "directRuntime": false,
-      "directDev": false,
-      "lockfileDev": true,
-      "lockfileOptional": false
-    },
-    {
-      "packageName": "@babel/helper-define-polyfill-provider/node_modules/@babel/helper-plugin-utils",
-      "version": "8.0.1",
-      "license": "MIT",
-      "riskLevel": "allowed",
-      "directRuntime": false,
-      "directDev": false,
-      "lockfileDev": true,
-      "lockfileOptional": false
-    },
-    {
-      "packageName": "@babel/helper-define-polyfill-provider/node_modules/@babel/helper-validator-option",
-      "version": "8.0.0",
-      "license": "MIT",
-      "riskLevel": "allowed",
-      "directRuntime": false,
-      "directDev": false,
-      "lockfileDev": true,
-      "lockfileOptional": false
-    },
-    {
-      "packageName": "@babel/helper-define-polyfill-provider/node_modules/lru-cache",
-      "version": "11.5.1",
-      "license": "BlueOak-1.0.0",
-      "riskLevel": "allowed",
-      "directRuntime": false,
-      "directDev": false,
-      "lockfileDev": true,
-      "lockfileOptional": false
-    },
-    {
-      "packageName": "@babel/helper-define-polyfill-provider/node_modules/semver",
       "version": "7.8.4",
       "license": "ISC",
       "riskLevel": "allowed",
@@ -930,7 +850,7 @@
     },
     {
       "packageName": "@babel/helpers",
-      "version": "8.1.3",
+      "version": "8.1.4",
       "license": "MIT",
       "riskLevel": "allowed",
       "directRuntime": false,
@@ -1000,7 +920,7 @@
     },
     {
       "packageName": "@babel/helpers/node_modules/js-tokens",
-      "version": "10.0.0",
+      "version": "10.0.2",
       "license": "MIT",
       "riskLevel": "allowed",
       "directRuntime": false,
@@ -1590,7 +1510,7 @@
     },
     {
       "packageName": "@babel/plugin-transform-async-generator-functions",
-      "version": "8.0.6",
+      "version": "8.1.4",
       "license": "MIT",
       "riskLevel": "allowed",
       "directRuntime": false,
@@ -1610,7 +1530,7 @@
     },
     {
       "packageName": "@babel/plugin-transform-async-generator-functions/node_modules/@babel/generator",
-      "version": "8.0.6",
+      "version": "8.1.4",
       "license": "MIT",
       "riskLevel": "allowed",
       "directRuntime": false,
@@ -1640,7 +1560,7 @@
     },
     {
       "packageName": "@babel/plugin-transform-async-generator-functions/node_modules/@babel/helper-string-parser",
-      "version": "8.0.6",
+      "version": "8.1.3",
       "license": "MIT",
       "riskLevel": "allowed",
       "directRuntime": false,
@@ -1660,7 +1580,7 @@
     },
     {
       "packageName": "@babel/plugin-transform-async-generator-functions/node_modules/@babel/parser",
-      "version": "8.0.6",
+      "version": "8.1.3",
       "license": "MIT",
       "riskLevel": "allowed",
       "directRuntime": false,
@@ -1670,7 +1590,7 @@
     },
     {
       "packageName": "@babel/plugin-transform-async-generator-functions/node_modules/@babel/template",
-      "version": "8.0.0",
+      "version": "8.1.2",
       "license": "MIT",
       "riskLevel": "allowed",
       "directRuntime": false,
@@ -1680,7 +1600,7 @@
     },
     {
       "packageName": "@babel/plugin-transform-async-generator-functions/node_modules/@babel/traverse",
-      "version": "8.0.6",
+      "version": "8.1.4",
       "license": "MIT",
       "riskLevel": "allowed",
       "directRuntime": false,
@@ -1690,7 +1610,7 @@
     },
     {
       "packageName": "@babel/plugin-transform-async-generator-functions/node_modules/@babel/types",
-      "version": "8.0.6",
+      "version": "8.1.3",
       "license": "MIT",
       "riskLevel": "allowed",
       "directRuntime": false,
@@ -1700,7 +1620,17 @@
     },
     {
       "packageName": "@babel/plugin-transform-async-generator-functions/node_modules/js-tokens",
-      "version": "10.0.0",
+      "version": "10.0.2",
+      "license": "MIT",
+      "riskLevel": "allowed",
+      "directRuntime": false,
+      "directDev": false,
+      "lockfileDev": true,
+      "lockfileOptional": false
+    },
+    {
+      "packageName": "@babel/plugin-transform-async-generator-functions/node_modules/obug",
+      "version": "3.0.0",
       "license": "MIT",
       "riskLevel": "allowed",
       "directRuntime": false,
@@ -1860,7 +1790,7 @@
     },
     {
       "packageName": "@babel/plugin-transform-block-scoping",
-      "version": "8.0.7",
+      "version": "8.1.4",
       "license": "MIT",
       "riskLevel": "allowed",
       "directRuntime": false,
@@ -2070,7 +2000,7 @@
     },
     {
       "packageName": "@babel/plugin-transform-class-static-block",
-      "version": "8.0.5",
+      "version": "8.1.2",
       "license": "MIT",
       "riskLevel": "allowed",
       "directRuntime": false,
@@ -2090,7 +2020,7 @@
     },
     {
       "packageName": "@babel/plugin-transform-class-static-block/node_modules/@babel/generator",
-      "version": "8.0.6",
+      "version": "8.1.4",
       "license": "MIT",
       "riskLevel": "allowed",
       "directRuntime": false,
@@ -2110,7 +2040,7 @@
     },
     {
       "packageName": "@babel/plugin-transform-class-static-block/node_modules/@babel/helper-create-class-features-plugin",
-      "version": "8.0.6",
+      "version": "8.1.4",
       "license": "MIT",
       "riskLevel": "allowed",
       "directRuntime": false,
@@ -2130,7 +2060,7 @@
     },
     {
       "packageName": "@babel/plugin-transform-class-static-block/node_modules/@babel/helper-member-expression-to-functions",
-      "version": "8.0.5",
+      "version": "8.1.2",
       "license": "MIT",
       "riskLevel": "allowed",
       "directRuntime": false,
@@ -2160,7 +2090,7 @@
     },
     {
       "packageName": "@babel/plugin-transform-class-static-block/node_modules/@babel/helper-replace-supers",
-      "version": "8.0.1",
+      "version": "8.1.4",
       "license": "MIT",
       "riskLevel": "allowed",
       "directRuntime": false,
@@ -2170,7 +2100,7 @@
     },
     {
       "packageName": "@babel/plugin-transform-class-static-block/node_modules/@babel/helper-skip-transparent-expression-wrappers",
-      "version": "8.0.0",
+      "version": "8.1.0",
       "license": "MIT",
       "riskLevel": "allowed",
       "directRuntime": false,
@@ -2180,7 +2110,7 @@
     },
     {
       "packageName": "@babel/plugin-transform-class-static-block/node_modules/@babel/helper-string-parser",
-      "version": "8.0.6",
+      "version": "8.1.3",
       "license": "MIT",
       "riskLevel": "allowed",
       "directRuntime": false,
@@ -2200,7 +2130,7 @@
     },
     {
       "packageName": "@babel/plugin-transform-class-static-block/node_modules/@babel/parser",
-      "version": "8.0.6",
+      "version": "8.1.3",
       "license": "MIT",
       "riskLevel": "allowed",
       "directRuntime": false,
@@ -2210,7 +2140,7 @@
     },
     {
       "packageName": "@babel/plugin-transform-class-static-block/node_modules/@babel/template",
-      "version": "8.0.0",
+      "version": "8.1.2",
       "license": "MIT",
       "riskLevel": "allowed",
       "directRuntime": false,
@@ -2220,7 +2150,7 @@
     },
     {
       "packageName": "@babel/plugin-transform-class-static-block/node_modules/@babel/traverse",
-      "version": "8.0.6",
+      "version": "8.1.4",
       "license": "MIT",
       "riskLevel": "allowed",
       "directRuntime": false,
@@ -2230,7 +2160,7 @@
     },
     {
       "packageName": "@babel/plugin-transform-class-static-block/node_modules/@babel/types",
-      "version": "8.0.6",
+      "version": "8.1.3",
       "license": "MIT",
       "riskLevel": "allowed",
       "directRuntime": false,
@@ -2240,7 +2170,17 @@
     },
     {
       "packageName": "@babel/plugin-transform-class-static-block/node_modules/js-tokens",
-      "version": "10.0.0",
+      "version": "10.0.2",
+      "license": "MIT",
+      "riskLevel": "allowed",
+      "directRuntime": false,
+      "directDev": false,
+      "lockfileDev": true,
+      "lockfileOptional": false
+    },
+    {
+      "packageName": "@babel/plugin-transform-class-static-block/node_modules/obug",
+      "version": "3.0.0",
       "license": "MIT",
       "riskLevel": "allowed",
       "directRuntime": false,
@@ -2250,7 +2190,7 @@
     },
     {
       "packageName": "@babel/plugin-transform-classes",
-      "version": "8.0.5",
+      "version": "8.1.4",
       "license": "MIT",
       "riskLevel": "allowed",
       "directRuntime": false,
@@ -2270,7 +2210,7 @@
     },
     {
       "packageName": "@babel/plugin-transform-classes/node_modules/@babel/compat-data",
-      "version": "8.0.5",
+      "version": "8.1.2",
       "license": "MIT",
       "riskLevel": "allowed",
       "directRuntime": false,
@@ -2280,7 +2220,7 @@
     },
     {
       "packageName": "@babel/plugin-transform-classes/node_modules/@babel/generator",
-      "version": "8.0.6",
+      "version": "8.1.4",
       "license": "MIT",
       "riskLevel": "allowed",
       "directRuntime": false,
@@ -2300,7 +2240,7 @@
     },
     {
       "packageName": "@babel/plugin-transform-classes/node_modules/@babel/helper-compilation-targets",
-      "version": "8.0.6",
+      "version": "8.0.7",
       "license": "MIT",
       "riskLevel": "allowed",
       "directRuntime": false,
@@ -2320,7 +2260,7 @@
     },
     {
       "packageName": "@babel/plugin-transform-classes/node_modules/@babel/helper-member-expression-to-functions",
-      "version": "8.0.5",
+      "version": "8.1.2",
       "license": "MIT",
       "riskLevel": "allowed",
       "directRuntime": false,
@@ -2350,7 +2290,17 @@
     },
     {
       "packageName": "@babel/plugin-transform-classes/node_modules/@babel/helper-replace-supers",
-      "version": "8.0.1",
+      "version": "8.1.4",
+      "license": "MIT",
+      "riskLevel": "allowed",
+      "directRuntime": false,
+      "directDev": false,
+      "lockfileDev": true,
+      "lockfileOptional": false
+    },
+    {
+      "packageName": "@babel/plugin-transform-classes/node_modules/@babel/helper-skip-transparent-expression-wrappers",
+      "version": "8.1.0",
       "license": "MIT",
       "riskLevel": "allowed",
       "directRuntime": false,
@@ -2360,7 +2310,7 @@
     },
     {
       "packageName": "@babel/plugin-transform-classes/node_modules/@babel/helper-string-parser",
-      "version": "8.0.6",
+      "version": "8.1.3",
       "license": "MIT",
       "riskLevel": "allowed",
       "directRuntime": false,
@@ -2390,7 +2340,7 @@
     },
     {
       "packageName": "@babel/plugin-transform-classes/node_modules/@babel/parser",
-      "version": "8.0.6",
+      "version": "8.1.3",
       "license": "MIT",
       "riskLevel": "allowed",
       "directRuntime": false,
@@ -2400,7 +2350,7 @@
     },
     {
       "packageName": "@babel/plugin-transform-classes/node_modules/@babel/template",
-      "version": "8.0.0",
+      "version": "8.1.2",
       "license": "MIT",
       "riskLevel": "allowed",
       "directRuntime": false,
@@ -2410,7 +2360,7 @@
     },
     {
       "packageName": "@babel/plugin-transform-classes/node_modules/@babel/traverse",
-      "version": "8.0.6",
+      "version": "8.1.4",
       "license": "MIT",
       "riskLevel": "allowed",
       "directRuntime": false,
@@ -2420,7 +2370,7 @@
     },
     {
       "packageName": "@babel/plugin-transform-classes/node_modules/@babel/types",
-      "version": "8.0.6",
+      "version": "8.1.3",
       "license": "MIT",
       "riskLevel": "allowed",
       "directRuntime": false,
@@ -2430,7 +2380,17 @@
     },
     {
       "packageName": "@babel/plugin-transform-classes/node_modules/js-tokens",
-      "version": "10.0.0",
+      "version": "10.0.2",
+      "license": "MIT",
+      "riskLevel": "allowed",
+      "directRuntime": false,
+      "directDev": false,
+      "lockfileDev": true,
+      "lockfileOptional": false
+    },
+    {
+      "packageName": "@babel/plugin-transform-classes/node_modules/obug",
+      "version": "3.0.0",
       "license": "MIT",
       "riskLevel": "allowed",
       "directRuntime": false,
@@ -2440,7 +2400,7 @@
     },
     {
       "packageName": "@babel/plugin-transform-computed-properties",
-      "version": "8.0.1",
+      "version": "8.1.3",
       "license": "MIT",
       "riskLevel": "allowed",
       "directRuntime": false,
@@ -2500,7 +2460,7 @@
     },
     {
       "packageName": "@babel/plugin-transform-duplicate-keys",
-      "version": "8.0.1",
+      "version": "8.1.3",
       "license": "MIT",
       "riskLevel": "allowed",
       "directRuntime": false,
@@ -2560,7 +2520,7 @@
     },
     {
       "packageName": "@babel/plugin-transform-explicit-resource-management",
-      "version": "8.0.5",
+      "version": "8.1.3",
       "license": "MIT",
       "riskLevel": "allowed",
       "directRuntime": false,
@@ -2580,7 +2540,37 @@
     },
     {
       "packageName": "@babel/plugin-transform-exponentiation-operator",
-      "version": "8.0.1",
+      "version": "8.1.2",
+      "license": "MIT",
+      "riskLevel": "allowed",
+      "directRuntime": false,
+      "directDev": false,
+      "lockfileDev": true,
+      "lockfileOptional": false
+    },
+    {
+      "packageName": "@babel/plugin-transform-exponentiation-operator/node_modules/@babel/code-frame",
+      "version": "8.0.6",
+      "license": "MIT",
+      "riskLevel": "allowed",
+      "directRuntime": false,
+      "directDev": false,
+      "lockfileDev": true,
+      "lockfileOptional": false
+    },
+    {
+      "packageName": "@babel/plugin-transform-exponentiation-operator/node_modules/@babel/generator",
+      "version": "8.1.4",
+      "license": "MIT",
+      "riskLevel": "allowed",
+      "directRuntime": false,
+      "directDev": false,
+      "lockfileDev": true,
+      "lockfileOptional": false
+    },
+    {
+      "packageName": "@babel/plugin-transform-exponentiation-operator/node_modules/@babel/helper-globals",
+      "version": "8.0.6",
       "license": "MIT",
       "riskLevel": "allowed",
       "directRuntime": false,
@@ -2599,8 +2589,98 @@
       "lockfileOptional": false
     },
     {
+      "packageName": "@babel/plugin-transform-exponentiation-operator/node_modules/@babel/helper-skip-transparent-expression-wrappers",
+      "version": "8.1.0",
+      "license": "MIT",
+      "riskLevel": "allowed",
+      "directRuntime": false,
+      "directDev": false,
+      "lockfileDev": true,
+      "lockfileOptional": false
+    },
+    {
+      "packageName": "@babel/plugin-transform-exponentiation-operator/node_modules/@babel/helper-string-parser",
+      "version": "8.1.3",
+      "license": "MIT",
+      "riskLevel": "allowed",
+      "directRuntime": false,
+      "directDev": false,
+      "lockfileDev": true,
+      "lockfileOptional": false
+    },
+    {
+      "packageName": "@babel/plugin-transform-exponentiation-operator/node_modules/@babel/helper-validator-identifier",
+      "version": "8.0.6",
+      "license": "MIT",
+      "riskLevel": "allowed",
+      "directRuntime": false,
+      "directDev": false,
+      "lockfileDev": true,
+      "lockfileOptional": false
+    },
+    {
+      "packageName": "@babel/plugin-transform-exponentiation-operator/node_modules/@babel/parser",
+      "version": "8.1.3",
+      "license": "MIT",
+      "riskLevel": "allowed",
+      "directRuntime": false,
+      "directDev": false,
+      "lockfileDev": true,
+      "lockfileOptional": false
+    },
+    {
+      "packageName": "@babel/plugin-transform-exponentiation-operator/node_modules/@babel/template",
+      "version": "8.1.2",
+      "license": "MIT",
+      "riskLevel": "allowed",
+      "directRuntime": false,
+      "directDev": false,
+      "lockfileDev": true,
+      "lockfileOptional": false
+    },
+    {
+      "packageName": "@babel/plugin-transform-exponentiation-operator/node_modules/@babel/traverse",
+      "version": "8.1.4",
+      "license": "MIT",
+      "riskLevel": "allowed",
+      "directRuntime": false,
+      "directDev": false,
+      "lockfileDev": true,
+      "lockfileOptional": false
+    },
+    {
+      "packageName": "@babel/plugin-transform-exponentiation-operator/node_modules/@babel/types",
+      "version": "8.1.3",
+      "license": "MIT",
+      "riskLevel": "allowed",
+      "directRuntime": false,
+      "directDev": false,
+      "lockfileDev": true,
+      "lockfileOptional": false
+    },
+    {
+      "packageName": "@babel/plugin-transform-exponentiation-operator/node_modules/js-tokens",
+      "version": "10.0.2",
+      "license": "MIT",
+      "riskLevel": "allowed",
+      "directRuntime": false,
+      "directDev": false,
+      "lockfileDev": true,
+      "lockfileOptional": false
+    },
+    {
+      "packageName": "@babel/plugin-transform-exponentiation-operator/node_modules/obug",
+      "version": "3.0.0",
+      "license": "MIT",
+      "riskLevel": "allowed",
+      "directRuntime": false,
+      "directDev": false,
+      "lockfileDev": true,
+      "lockfileOptional": false
+    },
+    {
       "packageName": "@babel/plugin-transform-export-namespace-from",
-      "version": "8.0.1",
+      "version": "8.1.3",
       "license": "MIT",
       "riskLevel": "allowed",
       "directRuntime": false,
@@ -2620,7 +2700,7 @@
     },
     {
       "packageName": "@babel/plugin-transform-for-of",
-      "version": "8.0.7",
+      "version": "8.1.3",
       "license": "MIT",
       "riskLevel": "allowed",
       "directRuntime": false,
@@ -2640,7 +2720,7 @@
     },
     {
       "packageName": "@babel/plugin-transform-for-of/node_modules/@babel/generator",
-      "version": "8.0.6",
+      "version": "8.1.4",
       "license": "MIT",
       "riskLevel": "allowed",
       "directRuntime": false,
@@ -2670,7 +2750,7 @@
     },
     {
       "packageName": "@babel/plugin-transform-for-of/node_modules/@babel/helper-skip-transparent-expression-wrappers",
-      "version": "8.0.0",
+      "version": "8.1.0",
       "license": "MIT",
       "riskLevel": "allowed",
       "directRuntime": false,
@@ -2680,7 +2760,7 @@
     },
     {
       "packageName": "@babel/plugin-transform-for-of/node_modules/@babel/helper-string-parser",
-      "version": "8.0.6",
+      "version": "8.1.3",
       "license": "MIT",
       "riskLevel": "allowed",
       "directRuntime": false,
@@ -2700,7 +2780,7 @@
     },
     {
       "packageName": "@babel/plugin-transform-for-of/node_modules/@babel/parser",
-      "version": "8.0.7",
+      "version": "8.1.3",
       "license": "MIT",
       "riskLevel": "allowed",
       "directRuntime": false,
@@ -2710,7 +2790,7 @@
     },
     {
       "packageName": "@babel/plugin-transform-for-of/node_modules/@babel/template",
-      "version": "8.0.0",
+      "version": "8.1.2",
       "license": "MIT",
       "riskLevel": "allowed",
       "directRuntime": false,
@@ -2720,7 +2800,7 @@
     },
     {
       "packageName": "@babel/plugin-transform-for-of/node_modules/@babel/traverse",
-      "version": "8.0.7",
+      "version": "8.1.4",
       "license": "MIT",
       "riskLevel": "allowed",
       "directRuntime": false,
@@ -2730,7 +2810,7 @@
     },
     {
       "packageName": "@babel/plugin-transform-for-of/node_modules/@babel/types",
-      "version": "8.0.6",
+      "version": "8.1.3",
       "license": "MIT",
       "riskLevel": "allowed",
       "directRuntime": false,
@@ -2740,7 +2820,7 @@
     },
     {
       "packageName": "@babel/plugin-transform-for-of/node_modules/js-tokens",
-      "version": "10.0.0",
+      "version": "10.0.2",
       "license": "MIT",
       "riskLevel": "allowed",
       "directRuntime": false,
@@ -2870,7 +2950,37 @@
     },
     {
       "packageName": "@babel/plugin-transform-logical-assignment-operators",
-      "version": "8.0.1",
+      "version": "8.1.2",
+      "license": "MIT",
+      "riskLevel": "allowed",
+      "directRuntime": false,
+      "directDev": false,
+      "lockfileDev": true,
+      "lockfileOptional": false
+    },
+    {
+      "packageName": "@babel/plugin-transform-logical-assignment-operators/node_modules/@babel/code-frame",
+      "version": "8.0.6",
+      "license": "MIT",
+      "riskLevel": "allowed",
+      "directRuntime": false,
+      "directDev": false,
+      "lockfileDev": true,
+      "lockfileOptional": false
+    },
+    {
+      "packageName": "@babel/plugin-transform-logical-assignment-operators/node_modules/@babel/generator",
+      "version": "8.1.4",
+      "license": "MIT",
+      "riskLevel": "allowed",
+      "directRuntime": false,
+      "directDev": false,
+      "lockfileDev": true,
+      "lockfileOptional": false
+    },
+    {
+      "packageName": "@babel/plugin-transform-logical-assignment-operators/node_modules/@babel/helper-globals",
+      "version": "8.0.6",
       "license": "MIT",
       "riskLevel": "allowed",
       "directRuntime": false,
@@ -2881,6 +2991,96 @@
     {
       "packageName": "@babel/plugin-transform-logical-assignment-operators/node_modules/@babel/helper-plugin-utils",
       "version": "8.0.1",
+      "license": "MIT",
+      "riskLevel": "allowed",
+      "directRuntime": false,
+      "directDev": false,
+      "lockfileDev": true,
+      "lockfileOptional": false
+    },
+    {
+      "packageName": "@babel/plugin-transform-logical-assignment-operators/node_modules/@babel/helper-skip-transparent-expression-wrappers",
+      "version": "8.1.0",
+      "license": "MIT",
+      "riskLevel": "allowed",
+      "directRuntime": false,
+      "directDev": false,
+      "lockfileDev": true,
+      "lockfileOptional": false
+    },
+    {
+      "packageName": "@babel/plugin-transform-logical-assignment-operators/node_modules/@babel/helper-string-parser",
+      "version": "8.1.3",
+      "license": "MIT",
+      "riskLevel": "allowed",
+      "directRuntime": false,
+      "directDev": false,
+      "lockfileDev": true,
+      "lockfileOptional": false
+    },
+    {
+      "packageName": "@babel/plugin-transform-logical-assignment-operators/node_modules/@babel/helper-validator-identifier",
+      "version": "8.0.6",
+      "license": "MIT",
+      "riskLevel": "allowed",
+      "directRuntime": false,
+      "directDev": false,
+      "lockfileDev": true,
+      "lockfileOptional": false
+    },
+    {
+      "packageName": "@babel/plugin-transform-logical-assignment-operators/node_modules/@babel/parser",
+      "version": "8.1.3",
+      "license": "MIT",
+      "riskLevel": "allowed",
+      "directRuntime": false,
+      "directDev": false,
+      "lockfileDev": true,
+      "lockfileOptional": false
+    },
+    {
+      "packageName": "@babel/plugin-transform-logical-assignment-operators/node_modules/@babel/template",
+      "version": "8.1.2",
+      "license": "MIT",
+      "riskLevel": "allowed",
+      "directRuntime": false,
+      "directDev": false,
+      "lockfileDev": true,
+      "lockfileOptional": false
+    },
+    {
+      "packageName": "@babel/plugin-transform-logical-assignment-operators/node_modules/@babel/traverse",
+      "version": "8.1.4",
+      "license": "MIT",
+      "riskLevel": "allowed",
+      "directRuntime": false,
+      "directDev": false,
+      "lockfileDev": true,
+      "lockfileOptional": false
+    },
+    {
+      "packageName": "@babel/plugin-transform-logical-assignment-operators/node_modules/@babel/types",
+      "version": "8.1.3",
+      "license": "MIT",
+      "riskLevel": "allowed",
+      "directRuntime": false,
+      "directDev": false,
+      "lockfileDev": true,
+      "lockfileOptional": false
+    },
+    {
+      "packageName": "@babel/plugin-transform-logical-assignment-operators/node_modules/js-tokens",
+      "version": "10.0.2",
+      "license": "MIT",
+      "riskLevel": "allowed",
+      "directRuntime": false,
+      "directDev": false,
+      "lockfileDev": true,
+      "lockfileOptional": false
+    },
+    {
+      "packageName": "@babel/plugin-transform-logical-assignment-operators/node_modules/obug",
+      "version": "3.0.0",
       "license": "MIT",
       "riskLevel": "allowed",
       "directRuntime": false,
@@ -2910,7 +3110,7 @@
     },
     {
       "packageName": "@babel/plugin-transform-modules-amd",
-      "version": "8.0.1",
+      "version": "8.1.4",
       "license": "MIT",
       "riskLevel": "allowed",
       "directRuntime": false,
@@ -2920,7 +3120,7 @@
     },
     {
       "packageName": "@babel/plugin-transform-modules-amd/node_modules/@babel/code-frame",
-      "version": "8.0.0",
+      "version": "8.0.6",
       "license": "MIT",
       "riskLevel": "allowed",
       "directRuntime": false,
@@ -2930,7 +3130,7 @@
     },
     {
       "packageName": "@babel/plugin-transform-modules-amd/node_modules/@babel/generator",
-      "version": "8.0.0",
+      "version": "8.1.4",
       "license": "MIT",
       "riskLevel": "allowed",
       "directRuntime": false,
@@ -2940,7 +3140,7 @@
     },
     {
       "packageName": "@babel/plugin-transform-modules-amd/node_modules/@babel/helper-globals",
-      "version": "8.0.0",
+      "version": "8.0.6",
       "license": "MIT",
       "riskLevel": "allowed",
       "directRuntime": false,
@@ -2960,7 +3160,7 @@
     },
     {
       "packageName": "@babel/plugin-transform-modules-amd/node_modules/@babel/helper-module-transforms",
-      "version": "8.0.1",
+      "version": "8.1.4",
       "license": "MIT",
       "riskLevel": "allowed",
       "directRuntime": false,
@@ -2980,7 +3180,7 @@
     },
     {
       "packageName": "@babel/plugin-transform-modules-amd/node_modules/@babel/helper-string-parser",
-      "version": "8.0.0",
+      "version": "8.1.3",
       "license": "MIT",
       "riskLevel": "allowed",
       "directRuntime": false,
@@ -2990,7 +3190,7 @@
     },
     {
       "packageName": "@babel/plugin-transform-modules-amd/node_modules/@babel/helper-validator-identifier",
-      "version": "8.0.0",
+      "version": "8.0.6",
       "license": "MIT",
       "riskLevel": "allowed",
       "directRuntime": false,
@@ -3000,7 +3200,7 @@
     },
     {
       "packageName": "@babel/plugin-transform-modules-amd/node_modules/@babel/parser",
-      "version": "8.0.0",
+      "version": "8.1.3",
       "license": "MIT",
       "riskLevel": "allowed",
       "directRuntime": false,
@@ -3010,7 +3210,7 @@
     },
     {
       "packageName": "@babel/plugin-transform-modules-amd/node_modules/@babel/template",
-      "version": "8.0.0",
+      "version": "8.1.2",
       "license": "MIT",
       "riskLevel": "allowed",
       "directRuntime": false,
@@ -3020,7 +3220,7 @@
     },
     {
       "packageName": "@babel/plugin-transform-modules-amd/node_modules/@babel/traverse",
-      "version": "8.0.0",
+      "version": "8.1.4",
       "license": "MIT",
       "riskLevel": "allowed",
       "directRuntime": false,
@@ -3030,7 +3230,7 @@
     },
     {
       "packageName": "@babel/plugin-transform-modules-amd/node_modules/@babel/types",
-      "version": "8.0.0",
+      "version": "8.1.3",
       "license": "MIT",
       "riskLevel": "allowed",
       "directRuntime": false,
@@ -3040,7 +3240,17 @@
     },
     {
       "packageName": "@babel/plugin-transform-modules-amd/node_modules/js-tokens",
-      "version": "10.0.0",
+      "version": "10.0.2",
+      "license": "MIT",
+      "riskLevel": "allowed",
+      "directRuntime": false,
+      "directDev": false,
+      "lockfileDev": true,
+      "lockfileOptional": false
+    },
+    {
+      "packageName": "@babel/plugin-transform-modules-amd/node_modules/obug",
+      "version": "3.0.0",
       "license": "MIT",
       "riskLevel": "allowed",
       "directRuntime": false,
@@ -3060,7 +3270,7 @@
     },
     {
       "packageName": "@babel/plugin-transform-modules-systemjs",
-      "version": "8.0.1",
+      "version": "8.1.4",
       "license": "MIT",
       "riskLevel": "allowed",
       "directRuntime": false,
@@ -3070,7 +3280,7 @@
     },
     {
       "packageName": "@babel/plugin-transform-modules-systemjs/node_modules/@babel/code-frame",
-      "version": "8.0.0",
+      "version": "8.0.6",
       "license": "MIT",
       "riskLevel": "allowed",
       "directRuntime": false,
@@ -3080,7 +3290,7 @@
     },
     {
       "packageName": "@babel/plugin-transform-modules-systemjs/node_modules/@babel/generator",
-      "version": "8.0.0",
+      "version": "8.1.4",
       "license": "MIT",
       "riskLevel": "allowed",
       "directRuntime": false,
@@ -3090,7 +3300,7 @@
     },
     {
       "packageName": "@babel/plugin-transform-modules-systemjs/node_modules/@babel/helper-globals",
-      "version": "8.0.0",
+      "version": "8.0.6",
       "license": "MIT",
       "riskLevel": "allowed",
       "directRuntime": false,
@@ -3110,7 +3320,7 @@
     },
     {
       "packageName": "@babel/plugin-transform-modules-systemjs/node_modules/@babel/helper-module-transforms",
-      "version": "8.0.1",
+      "version": "8.1.4",
       "license": "MIT",
       "riskLevel": "allowed",
       "directRuntime": false,
@@ -3130,7 +3340,7 @@
     },
     {
       "packageName": "@babel/plugin-transform-modules-systemjs/node_modules/@babel/helper-string-parser",
-      "version": "8.0.0",
+      "version": "8.1.3",
       "license": "MIT",
       "riskLevel": "allowed",
       "directRuntime": false,
@@ -3140,7 +3350,7 @@
     },
     {
       "packageName": "@babel/plugin-transform-modules-systemjs/node_modules/@babel/helper-validator-identifier",
-      "version": "8.0.0",
+      "version": "8.0.6",
       "license": "MIT",
       "riskLevel": "allowed",
       "directRuntime": false,
@@ -3150,7 +3360,7 @@
     },
     {
       "packageName": "@babel/plugin-transform-modules-systemjs/node_modules/@babel/parser",
-      "version": "8.0.0",
+      "version": "8.1.3",
       "license": "MIT",
       "riskLevel": "allowed",
       "directRuntime": false,
@@ -3160,7 +3370,7 @@
     },
     {
       "packageName": "@babel/plugin-transform-modules-systemjs/node_modules/@babel/template",
-      "version": "8.0.0",
+      "version": "8.1.2",
       "license": "MIT",
       "riskLevel": "allowed",
       "directRuntime": false,
@@ -3170,7 +3380,7 @@
     },
     {
       "packageName": "@babel/plugin-transform-modules-systemjs/node_modules/@babel/traverse",
-      "version": "8.0.0",
+      "version": "8.1.4",
       "license": "MIT",
       "riskLevel": "allowed",
       "directRuntime": false,
@@ -3180,7 +3390,7 @@
     },
     {
       "packageName": "@babel/plugin-transform-modules-systemjs/node_modules/@babel/types",
-      "version": "8.0.0",
+      "version": "8.1.3",
       "license": "MIT",
       "riskLevel": "allowed",
       "directRuntime": false,
@@ -3190,7 +3400,17 @@
     },
     {
       "packageName": "@babel/plugin-transform-modules-systemjs/node_modules/js-tokens",
-      "version": "10.0.0",
+      "version": "10.0.2",
+      "license": "MIT",
+      "riskLevel": "allowed",
+      "directRuntime": false,
+      "directDev": false,
+      "lockfileDev": true,
+      "lockfileOptional": false
+    },
+    {
+      "packageName": "@babel/plugin-transform-modules-systemjs/node_modules/obug",
+      "version": "3.0.0",
       "license": "MIT",
       "riskLevel": "allowed",
       "directRuntime": false,
@@ -3200,7 +3420,7 @@
     },
     {
       "packageName": "@babel/plugin-transform-modules-umd",
-      "version": "8.0.1",
+      "version": "8.1.2",
       "license": "MIT",
       "riskLevel": "allowed",
       "directRuntime": false,
@@ -3210,7 +3430,7 @@
     },
     {
       "packageName": "@babel/plugin-transform-modules-umd/node_modules/@babel/code-frame",
-      "version": "8.0.0",
+      "version": "8.0.6",
       "license": "MIT",
       "riskLevel": "allowed",
       "directRuntime": false,
@@ -3220,7 +3440,7 @@
     },
     {
       "packageName": "@babel/plugin-transform-modules-umd/node_modules/@babel/generator",
-      "version": "8.0.0",
+      "version": "8.1.4",
       "license": "MIT",
       "riskLevel": "allowed",
       "directRuntime": false,
@@ -3230,7 +3450,7 @@
     },
     {
       "packageName": "@babel/plugin-transform-modules-umd/node_modules/@babel/helper-globals",
-      "version": "8.0.0",
+      "version": "8.0.6",
       "license": "MIT",
       "riskLevel": "allowed",
       "directRuntime": false,
@@ -3250,7 +3470,7 @@
     },
     {
       "packageName": "@babel/plugin-transform-modules-umd/node_modules/@babel/helper-module-transforms",
-      "version": "8.0.1",
+      "version": "8.1.4",
       "license": "MIT",
       "riskLevel": "allowed",
       "directRuntime": false,
@@ -3270,7 +3490,7 @@
     },
     {
       "packageName": "@babel/plugin-transform-modules-umd/node_modules/@babel/helper-string-parser",
-      "version": "8.0.0",
+      "version": "8.1.3",
       "license": "MIT",
       "riskLevel": "allowed",
       "directRuntime": false,
@@ -3280,7 +3500,7 @@
     },
     {
       "packageName": "@babel/plugin-transform-modules-umd/node_modules/@babel/helper-validator-identifier",
-      "version": "8.0.0",
+      "version": "8.0.6",
       "license": "MIT",
       "riskLevel": "allowed",
       "directRuntime": false,
@@ -3290,7 +3510,7 @@
     },
     {
       "packageName": "@babel/plugin-transform-modules-umd/node_modules/@babel/parser",
-      "version": "8.0.0",
+      "version": "8.1.3",
       "license": "MIT",
       "riskLevel": "allowed",
       "directRuntime": false,
@@ -3300,7 +3520,7 @@
     },
     {
       "packageName": "@babel/plugin-transform-modules-umd/node_modules/@babel/template",
-      "version": "8.0.0",
+      "version": "8.1.2",
       "license": "MIT",
       "riskLevel": "allowed",
       "directRuntime": false,
@@ -3310,7 +3530,7 @@
     },
     {
       "packageName": "@babel/plugin-transform-modules-umd/node_modules/@babel/traverse",
-      "version": "8.0.0",
+      "version": "8.1.4",
       "license": "MIT",
       "riskLevel": "allowed",
       "directRuntime": false,
@@ -3320,7 +3540,7 @@
     },
     {
       "packageName": "@babel/plugin-transform-modules-umd/node_modules/@babel/types",
-      "version": "8.0.0",
+      "version": "8.1.3",
       "license": "MIT",
       "riskLevel": "allowed",
       "directRuntime": false,
@@ -3330,7 +3550,17 @@
     },
     {
       "packageName": "@babel/plugin-transform-modules-umd/node_modules/js-tokens",
-      "version": "10.0.0",
+      "version": "10.0.2",
+      "license": "MIT",
+      "riskLevel": "allowed",
+      "directRuntime": false,
+      "directDev": false,
+      "lockfileDev": true,
+      "lockfileOptional": false
+    },
+    {
+      "packageName": "@babel/plugin-transform-modules-umd/node_modules/obug",
+      "version": "3.0.0",
       "license": "MIT",
       "riskLevel": "allowed",
       "directRuntime": false,
@@ -3660,7 +3890,7 @@
     },
     {
       "packageName": "@babel/plugin-transform-optional-chaining",
-      "version": "8.0.5",
+      "version": "8.1.4",
       "license": "MIT",
       "riskLevel": "allowed",
       "directRuntime": false,
@@ -3670,7 +3900,7 @@
     },
     {
       "packageName": "@babel/plugin-transform-optional-chaining/node_modules/@babel/code-frame",
-      "version": "8.0.0",
+      "version": "8.0.6",
       "license": "MIT",
       "riskLevel": "allowed",
       "directRuntime": false,
@@ -3680,7 +3910,7 @@
     },
     {
       "packageName": "@babel/plugin-transform-optional-chaining/node_modules/@babel/generator",
-      "version": "8.0.0",
+      "version": "8.1.4",
       "license": "MIT",
       "riskLevel": "allowed",
       "directRuntime": false,
@@ -3690,7 +3920,7 @@
     },
     {
       "packageName": "@babel/plugin-transform-optional-chaining/node_modules/@babel/helper-globals",
-      "version": "8.0.0",
+      "version": "8.0.6",
       "license": "MIT",
       "riskLevel": "allowed",
       "directRuntime": false,
@@ -3710,7 +3940,7 @@
     },
     {
       "packageName": "@babel/plugin-transform-optional-chaining/node_modules/@babel/helper-skip-transparent-expression-wrappers",
-      "version": "8.0.0",
+      "version": "8.1.0",
       "license": "MIT",
       "riskLevel": "allowed",
       "directRuntime": false,
@@ -3720,7 +3950,7 @@
     },
     {
       "packageName": "@babel/plugin-transform-optional-chaining/node_modules/@babel/helper-string-parser",
-      "version": "8.0.0",
+      "version": "8.1.3",
       "license": "MIT",
       "riskLevel": "allowed",
       "directRuntime": false,
@@ -3730,7 +3960,7 @@
     },
     {
       "packageName": "@babel/plugin-transform-optional-chaining/node_modules/@babel/helper-validator-identifier",
-      "version": "8.0.0",
+      "version": "8.0.6",
       "license": "MIT",
       "riskLevel": "allowed",
       "directRuntime": false,
@@ -3740,7 +3970,7 @@
     },
     {
       "packageName": "@babel/plugin-transform-optional-chaining/node_modules/@babel/parser",
-      "version": "8.0.0",
+      "version": "8.1.3",
       "license": "MIT",
       "riskLevel": "allowed",
       "directRuntime": false,
@@ -3750,7 +3980,7 @@
     },
     {
       "packageName": "@babel/plugin-transform-optional-chaining/node_modules/@babel/template",
-      "version": "8.0.0",
+      "version": "8.1.2",
       "license": "MIT",
       "riskLevel": "allowed",
       "directRuntime": false,
@@ -3760,7 +3990,7 @@
     },
     {
       "packageName": "@babel/plugin-transform-optional-chaining/node_modules/@babel/traverse",
-      "version": "8.0.0",
+      "version": "8.1.4",
       "license": "MIT",
       "riskLevel": "allowed",
       "directRuntime": false,
@@ -3770,7 +4000,7 @@
     },
     {
       "packageName": "@babel/plugin-transform-optional-chaining/node_modules/@babel/types",
-      "version": "8.0.0",
+      "version": "8.1.3",
       "license": "MIT",
       "riskLevel": "allowed",
       "directRuntime": false,
@@ -3780,7 +4010,17 @@
     },
     {
       "packageName": "@babel/plugin-transform-optional-chaining/node_modules/js-tokens",
-      "version": "10.0.0",
+      "version": "10.0.2",
+      "license": "MIT",
+      "riskLevel": "allowed",
+      "directRuntime": false,
+      "directDev": false,
+      "lockfileDev": true,
+      "lockfileOptional": false
+    },
+    {
+      "packageName": "@babel/plugin-transform-optional-chaining/node_modules/obug",
+      "version": "3.0.0",
       "license": "MIT",
       "riskLevel": "allowed",
       "directRuntime": false,
@@ -4000,7 +4240,7 @@
     },
     {
       "packageName": "@babel/plugin-transform-private-property-in-object",
-      "version": "8.0.5",
+      "version": "8.1.4",
       "license": "MIT",
       "riskLevel": "allowed",
       "directRuntime": false,
@@ -4020,7 +4260,7 @@
     },
     {
       "packageName": "@babel/plugin-transform-private-property-in-object/node_modules/@babel/generator",
-      "version": "8.0.6",
+      "version": "8.1.4",
       "license": "MIT",
       "riskLevel": "allowed",
       "directRuntime": false,
@@ -4040,7 +4280,7 @@
     },
     {
       "packageName": "@babel/plugin-transform-private-property-in-object/node_modules/@babel/helper-create-class-features-plugin",
-      "version": "8.0.6",
+      "version": "8.1.4",
       "license": "MIT",
       "riskLevel": "allowed",
       "directRuntime": false,
@@ -4060,7 +4300,7 @@
     },
     {
       "packageName": "@babel/plugin-transform-private-property-in-object/node_modules/@babel/helper-member-expression-to-functions",
-      "version": "8.0.5",
+      "version": "8.1.2",
       "license": "MIT",
       "riskLevel": "allowed",
       "directRuntime": false,
@@ -4090,7 +4330,7 @@
     },
     {
       "packageName": "@babel/plugin-transform-private-property-in-object/node_modules/@babel/helper-replace-supers",
-      "version": "8.0.1",
+      "version": "8.1.4",
       "license": "MIT",
       "riskLevel": "allowed",
       "directRuntime": false,
@@ -4100,7 +4340,7 @@
     },
     {
       "packageName": "@babel/plugin-transform-private-property-in-object/node_modules/@babel/helper-skip-transparent-expression-wrappers",
-      "version": "8.0.0",
+      "version": "8.1.0",
       "license": "MIT",
       "riskLevel": "allowed",
       "directRuntime": false,
@@ -4110,7 +4350,7 @@
     },
     {
       "packageName": "@babel/plugin-transform-private-property-in-object/node_modules/@babel/helper-string-parser",
-      "version": "8.0.6",
+      "version": "8.1.3",
       "license": "MIT",
       "riskLevel": "allowed",
       "directRuntime": false,
@@ -4130,7 +4370,7 @@
     },
     {
       "packageName": "@babel/plugin-transform-private-property-in-object/node_modules/@babel/parser",
-      "version": "8.0.6",
+      "version": "8.1.3",
       "license": "MIT",
       "riskLevel": "allowed",
       "directRuntime": false,
@@ -4140,7 +4380,7 @@
     },
     {
       "packageName": "@babel/plugin-transform-private-property-in-object/node_modules/@babel/template",
-      "version": "8.0.0",
+      "version": "8.1.2",
       "license": "MIT",
       "riskLevel": "allowed",
       "directRuntime": false,
@@ -4150,7 +4390,7 @@
     },
     {
       "packageName": "@babel/plugin-transform-private-property-in-object/node_modules/@babel/traverse",
-      "version": "8.0.6",
+      "version": "8.1.4",
       "license": "MIT",
       "riskLevel": "allowed",
       "directRuntime": false,
@@ -4160,7 +4400,7 @@
     },
     {
       "packageName": "@babel/plugin-transform-private-property-in-object/node_modules/@babel/types",
-      "version": "8.0.6",
+      "version": "8.1.3",
       "license": "MIT",
       "riskLevel": "allowed",
       "directRuntime": false,
@@ -4170,7 +4410,17 @@
     },
     {
       "packageName": "@babel/plugin-transform-private-property-in-object/node_modules/js-tokens",
-      "version": "10.0.0",
+      "version": "10.0.2",
+      "license": "MIT",
+      "riskLevel": "allowed",
+      "directRuntime": false,
+      "directDev": false,
+      "lockfileDev": true,
+      "lockfileOptional": false
+    },
+    {
+      "packageName": "@babel/plugin-transform-private-property-in-object/node_modules/obug",
+      "version": "3.0.0",
       "license": "MIT",
       "riskLevel": "allowed",
       "directRuntime": false,
@@ -4450,7 +4700,7 @@
     },
     {
       "packageName": "@babel/plugin-transform-regenerator",
-      "version": "8.0.6",
+      "version": "8.1.4",
       "license": "MIT",
       "riskLevel": "allowed",
       "directRuntime": false,
@@ -4530,7 +4780,7 @@
     },
     {
       "packageName": "@babel/plugin-transform-spread",
-      "version": "8.0.5",
+      "version": "8.1.3",
       "license": "MIT",
       "riskLevel": "allowed",
       "directRuntime": false,
@@ -4550,7 +4800,7 @@
     },
     {
       "packageName": "@babel/plugin-transform-spread/node_modules/@babel/generator",
-      "version": "8.0.6",
+      "version": "8.1.4",
       "license": "MIT",
       "riskLevel": "allowed",
       "directRuntime": false,
@@ -4580,7 +4830,7 @@
     },
     {
       "packageName": "@babel/plugin-transform-spread/node_modules/@babel/helper-skip-transparent-expression-wrappers",
-      "version": "8.0.0",
+      "version": "8.1.0",
       "license": "MIT",
       "riskLevel": "allowed",
       "directRuntime": false,
@@ -4590,7 +4840,7 @@
     },
     {
       "packageName": "@babel/plugin-transform-spread/node_modules/@babel/helper-string-parser",
-      "version": "8.0.6",
+      "version": "8.1.3",
       "license": "MIT",
       "riskLevel": "allowed",
       "directRuntime": false,
@@ -4610,7 +4860,7 @@
     },
     {
       "packageName": "@babel/plugin-transform-spread/node_modules/@babel/parser",
-      "version": "8.0.6",
+      "version": "8.1.3",
       "license": "MIT",
       "riskLevel": "allowed",
       "directRuntime": false,
@@ -4620,7 +4870,7 @@
     },
     {
       "packageName": "@babel/plugin-transform-spread/node_modules/@babel/template",
-      "version": "8.0.0",
+      "version": "8.1.2",
       "license": "MIT",
       "riskLevel": "allowed",
       "directRuntime": false,
@@ -4630,7 +4880,7 @@
     },
     {
       "packageName": "@babel/plugin-transform-spread/node_modules/@babel/traverse",
-      "version": "8.0.6",
+      "version": "8.1.4",
       "license": "MIT",
       "riskLevel": "allowed",
       "directRuntime": false,
@@ -4640,7 +4890,7 @@
     },
     {
       "packageName": "@babel/plugin-transform-spread/node_modules/@babel/types",
-      "version": "8.0.6",
+      "version": "8.1.3",
       "license": "MIT",
       "riskLevel": "allowed",
       "directRuntime": false,
@@ -4650,7 +4900,17 @@
     },
     {
       "packageName": "@babel/plugin-transform-spread/node_modules/js-tokens",
-      "version": "10.0.0",
+      "version": "10.0.2",
+      "license": "MIT",
+      "riskLevel": "allowed",
+      "directRuntime": false,
+      "directDev": false,
+      "lockfileDev": true,
+      "lockfileOptional": false
+    },
+    {
+      "packageName": "@babel/plugin-transform-spread/node_modules/obug",
+      "version": "3.0.0",
       "license": "MIT",
       "riskLevel": "allowed",
       "directRuntime": false,
@@ -4919,16 +5179,6 @@
       "lockfileOptional": false
     },
     {
-      "packageName": "@babel/plugin-transform-typescript/node_modules/verkit",
-      "version": "0.5.0",
-      "license": "MIT",
-      "riskLevel": "allowed",
-      "directRuntime": false,
-      "directDev": false,
-      "lockfileDev": true,
-      "lockfileOptional": false
-    },
-    {
       "packageName": "@babel/plugin-transform-unicode-escapes",
       "version": "8.0.1",
       "license": "MIT",
@@ -5010,7 +5260,7 @@
     },
     {
       "packageName": "@babel/preset-env",
-      "version": "8.0.7",
+      "version": "8.1.4",
       "license": "MIT",
       "riskLevel": "allowed",
       "directRuntime": false,
@@ -5020,7 +5270,7 @@
     },
     {
       "packageName": "@babel/preset-env/node_modules/@babel/code-frame",
-      "version": "8.0.0",
+      "version": "8.0.6",
       "license": "MIT",
       "riskLevel": "allowed",
       "directRuntime": false,
@@ -5030,7 +5280,7 @@
     },
     {
       "packageName": "@babel/preset-env/node_modules/@babel/compat-data",
-      "version": "8.0.5",
+      "version": "8.1.2",
       "license": "MIT",
       "riskLevel": "allowed",
       "directRuntime": false,
@@ -5040,7 +5290,7 @@
     },
     {
       "packageName": "@babel/preset-env/node_modules/@babel/generator",
-      "version": "8.0.0",
+      "version": "8.1.4",
       "license": "MIT",
       "riskLevel": "allowed",
       "directRuntime": false,
@@ -5060,7 +5310,7 @@
     },
     {
       "packageName": "@babel/preset-env/node_modules/@babel/helper-globals",
-      "version": "8.0.0",
+      "version": "8.0.6",
       "license": "MIT",
       "riskLevel": "allowed",
       "directRuntime": false,
@@ -5080,7 +5330,7 @@
     },
     {
       "packageName": "@babel/preset-env/node_modules/@babel/helper-module-transforms",
-      "version": "8.0.1",
+      "version": "8.1.4",
       "license": "MIT",
       "riskLevel": "allowed",
       "directRuntime": false,
@@ -5100,7 +5350,7 @@
     },
     {
       "packageName": "@babel/preset-env/node_modules/@babel/helper-string-parser",
-      "version": "8.0.0",
+      "version": "8.1.3",
       "license": "MIT",
       "riskLevel": "allowed",
       "directRuntime": false,
@@ -5110,7 +5360,7 @@
     },
     {
       "packageName": "@babel/preset-env/node_modules/@babel/helper-validator-identifier",
-      "version": "8.0.0",
+      "version": "8.0.6",
       "license": "MIT",
       "riskLevel": "allowed",
       "directRuntime": false,
@@ -5130,7 +5380,7 @@
     },
     {
       "packageName": "@babel/preset-env/node_modules/@babel/parser",
-      "version": "8.0.0",
+      "version": "8.1.3",
       "license": "MIT",
       "riskLevel": "allowed",
       "directRuntime": false,
@@ -5140,7 +5390,7 @@
     },
     {
       "packageName": "@babel/preset-env/node_modules/@babel/plugin-transform-modules-commonjs",
-      "version": "8.0.1",
+      "version": "8.1.4",
       "license": "MIT",
       "riskLevel": "allowed",
       "directRuntime": false,
@@ -5160,7 +5410,7 @@
     },
     {
       "packageName": "@babel/preset-env/node_modules/@babel/template",
-      "version": "8.0.0",
+      "version": "8.1.2",
       "license": "MIT",
       "riskLevel": "allowed",
       "directRuntime": false,
@@ -5170,7 +5420,7 @@
     },
     {
       "packageName": "@babel/preset-env/node_modules/@babel/traverse",
-      "version": "8.0.0",
+      "version": "8.1.4",
       "license": "MIT",
       "riskLevel": "allowed",
       "directRuntime": false,
@@ -5180,7 +5430,7 @@
     },
     {
       "packageName": "@babel/preset-env/node_modules/@babel/types",
-      "version": "8.0.0",
+      "version": "8.1.3",
       "license": "MIT",
       "riskLevel": "allowed",
       "directRuntime": false,
@@ -5190,7 +5440,7 @@
     },
     {
       "packageName": "@babel/preset-env/node_modules/js-tokens",
-      "version": "10.0.0",
+      "version": "10.0.2",
       "license": "MIT",
       "riskLevel": "allowed",
       "directRuntime": false,
@@ -5199,8 +5449,8 @@
       "lockfileOptional": false
     },
     {
-      "packageName": "@babel/preset-env/node_modules/verkit",
-      "version": "0.5.0",
+      "packageName": "@babel/preset-env/node_modules/obug",
+      "version": "3.0.0",
       "license": "MIT",
       "riskLevel": "allowed",
       "directRuntime": false,
@@ -5881,7 +6131,7 @@
     },
     {
       "packageName": "@eslint/config-array",
-      "version": "0.23.6",
+      "version": "0.23.7",
       "license": "Apache-2.0",
       "riskLevel": "allowed",
       "directRuntime": false,
@@ -7891,7 +8141,7 @@
     },
     {
       "packageName": "@oxc-parser/binding-android-arm-eabi",
-      "version": "0.156.0",
+      "version": "0.160.0",
       "license": "MIT",
       "riskLevel": "allowed",
       "directRuntime": false,
@@ -7901,7 +8151,7 @@
     },
     {
       "packageName": "@oxc-parser/binding-android-arm64",
-      "version": "0.156.0",
+      "version": "0.160.0",
       "license": "MIT",
       "riskLevel": "allowed",
       "directRuntime": false,
@@ -7911,7 +8161,7 @@
     },
     {
       "packageName": "@oxc-parser/binding-darwin-arm64",
-      "version": "0.156.0",
+      "version": "0.160.0",
       "license": "MIT",
       "riskLevel": "allowed",
       "directRuntime": false,
@@ -7921,7 +8171,7 @@
     },
     {
       "packageName": "@oxc-parser/binding-darwin-x64",
-      "version": "0.156.0",
+      "version": "0.160.0",
       "license": "MIT",
       "riskLevel": "allowed",
       "directRuntime": false,
@@ -7931,7 +8181,7 @@
     },
     {
       "packageName": "@oxc-parser/binding-freebsd-x64",
-      "version": "0.156.0",
+      "version": "0.160.0",
       "license": "MIT",
       "riskLevel": "allowed",
       "directRuntime": false,
@@ -7941,7 +8191,7 @@
     },
     {
       "packageName": "@oxc-parser/binding-linux-arm-gnueabihf",
-      "version": "0.156.0",
+      "version": "0.160.0",
       "license": "MIT",
       "riskLevel": "allowed",
       "directRuntime": false,
@@ -7951,7 +8201,7 @@
     },
     {
       "packageName": "@oxc-parser/binding-linux-arm-musleabihf",
-      "version": "0.156.0",
+      "version": "0.160.0",
       "license": "MIT",
       "riskLevel": "allowed",
       "directRuntime": false,
@@ -7961,7 +8211,7 @@
     },
     {
       "packageName": "@oxc-parser/binding-linux-arm64-gnu",
-      "version": "0.156.0",
+      "version": "0.160.0",
       "license": "MIT",
       "riskLevel": "allowed",
       "directRuntime": false,
@@ -7971,7 +8221,7 @@
     },
     {
       "packageName": "@oxc-parser/binding-linux-arm64-musl",
-      "version": "0.156.0",
+      "version": "0.160.0",
       "license": "MIT",
       "riskLevel": "allowed",
       "directRuntime": false,
@@ -7981,7 +8231,7 @@
     },
     {
       "packageName": "@oxc-parser/binding-linux-ppc64-gnu",
-      "version": "0.156.0",
+      "version": "0.160.0",
       "license": "MIT",
       "riskLevel": "allowed",
       "directRuntime": false,
@@ -7991,7 +8241,7 @@
     },
     {
       "packageName": "@oxc-parser/binding-linux-riscv64-gnu",
-      "version": "0.156.0",
+      "version": "0.160.0",
       "license": "MIT",
       "riskLevel": "allowed",
       "directRuntime": false,
@@ -8001,7 +8251,7 @@
     },
     {
       "packageName": "@oxc-parser/binding-linux-riscv64-musl",
-      "version": "0.156.0",
+      "version": "0.160.0",
       "license": "MIT",
       "riskLevel": "allowed",
       "directRuntime": false,
@@ -8011,7 +8261,7 @@
     },
     {
       "packageName": "@oxc-parser/binding-linux-s390x-gnu",
-      "version": "0.156.0",
+      "version": "0.160.0",
       "license": "MIT",
       "riskLevel": "allowed",
       "directRuntime": false,
@@ -8021,7 +8271,7 @@
     },
     {
       "packageName": "@oxc-parser/binding-linux-x64-gnu",
-      "version": "0.156.0",
+      "version": "0.160.0",
       "license": "MIT",
       "riskLevel": "allowed",
       "directRuntime": false,
@@ -8031,7 +8281,7 @@
     },
     {
       "packageName": "@oxc-parser/binding-linux-x64-musl",
-      "version": "0.156.0",
+      "version": "0.160.0",
       "license": "MIT",
       "riskLevel": "allowed",
       "directRuntime": false,
@@ -8041,7 +8291,7 @@
     },
     {
       "packageName": "@oxc-parser/binding-openharmony-arm64",
-      "version": "0.156.0",
+      "version": "0.160.0",
       "license": "MIT",
       "riskLevel": "allowed",
       "directRuntime": false,
@@ -8051,7 +8301,7 @@
     },
     {
       "packageName": "@oxc-parser/binding-win32-arm64-msvc",
-      "version": "0.156.0",
+      "version": "0.160.0",
       "license": "MIT",
       "riskLevel": "allowed",
       "directRuntime": false,
@@ -8061,7 +8311,7 @@
     },
     {
       "packageName": "@oxc-parser/binding-win32-ia32-msvc",
-      "version": "0.156.0",
+      "version": "0.160.0",
       "license": "MIT",
       "riskLevel": "allowed",
       "directRuntime": false,
@@ -8071,7 +8321,7 @@
     },
     {
       "packageName": "@oxc-parser/binding-win32-x64-msvc",
-      "version": "0.156.0",
+      "version": "0.160.0",
       "license": "MIT",
       "riskLevel": "allowed",
       "directRuntime": false,
@@ -8081,7 +8331,7 @@
     },
     {
       "packageName": "@oxc-project/types",
-      "version": "0.156.0",
+      "version": "0.160.0",
       "license": "MIT",
       "riskLevel": "allowed",
       "directRuntime": false,
@@ -11563,7 +11813,7 @@
     },
     {
       "packageName": "autoprefixer",
-      "version": "10.7.0",
+      "version": "10.7.1",
       "license": "MIT",
       "riskLevel": "allowed",
       "directRuntime": false,
@@ -11694,16 +11944,6 @@
     {
       "packageName": "babel-plugin-polyfill-corejs2/node_modules/@babel/helper-define-polyfill-provider",
       "version": "0.6.8",
-      "license": "MIT",
-      "riskLevel": "allowed",
-      "directRuntime": false,
-      "directDev": false,
-      "lockfileDev": true,
-      "lockfileOptional": false
-    },
-    {
-      "packageName": "babel-plugin-polyfill-corejs3",
-      "version": "1.0.0",
       "license": "MIT",
       "riskLevel": "allowed",
       "directRuntime": false,
@@ -12105,7 +12345,7 @@
     },
     {
       "packageName": "caniuse-lite",
-      "version": "1.0.30001826",
+      "version": "1.0.30001828",
       "license": "CC-BY-4.0",
       "riskLevel": "allowed",
       "directRuntime": false,
@@ -13832,7 +14072,7 @@
     },
     {
       "packageName": "eslint",
-      "version": "10.15.0",
+      "version": "10.16.0",
       "license": "MIT",
       "riskLevel": "allowed",
       "directRuntime": false,
@@ -13993,7 +14233,7 @@
     },
     {
       "packageName": "eslint-plugin-jest",
-      "version": "29.17.1",
+      "version": "29.17.2",
       "license": "MIT",
       "riskLevel": "allowed",
       "directRuntime": false,
@@ -14675,7 +14915,7 @@
     },
     {
       "packageName": "formatly",
-      "version": "0.11.4",
+      "version": "0.12.3",
       "license": "MIT",
       "riskLevel": "allowed",
       "directRuntime": false,
@@ -17437,7 +17677,7 @@
     },
     {
       "packageName": "knip",
-      "version": "6.48.0",
+      "version": "6.49.0",
       "license": "ISC",
       "riskLevel": "allowed",
       "directRuntime": false,
@@ -17799,7 +18039,7 @@
     },
     {
       "packageName": "lucide-react",
-      "version": "1.80.0",
+      "version": "1.82.0",
       "license": "ISC",
       "riskLevel": "allowed",
       "directRuntime": false,
@@ -18845,7 +19085,7 @@
     },
     {
       "packageName": "oxc-parser",
-      "version": "0.156.0",
+      "version": "0.160.0",
       "license": "MIT",
       "riskLevel": "allowed",
       "directRuntime": false,
@@ -18981,6 +19221,16 @@
       "directRuntime": false,
       "directDev": false,
       "lockfileDev": false,
+      "lockfileOptional": false
+    },
+    {
+      "packageName": "parse-standard-args",
+      "version": "0.3.0",
+      "license": "MIT",
+      "riskLevel": "allowed",
+      "directRuntime": false,
+      "directDev": false,
+      "lockfileDev": true,
       "lockfileOptional": false
     },
     {
@@ -19415,7 +19665,7 @@
     },
     {
       "packageName": "postcss",
-      "version": "8.5.33",
+      "version": "8.5.34",
       "license": "MIT",
       "riskLevel": "allowed",
       "directRuntime": false,
@@ -20850,7 +21100,7 @@
     },
     {
       "packageName": "source-map-js",
-      "version": "1.2.2",
+      "version": "1.2.4",
       "license": "BSD-3-Clause",
       "riskLevel": "allowed",
       "directRuntime": false,
@@ -21432,7 +21682,7 @@
     },
     {
       "packageName": "tar",
-      "version": "7.5.23",
+      "version": "7.5.24",
       "license": "BlueOak-1.0.0",
       "riskLevel": "allowed",
       "directRuntime": true,
@@ -22044,7 +22294,7 @@
     },
     {
       "packageName": "unbash",
-      "version": "6.0.4",
+      "version": "6.0.5",
       "license": "ISC",
       "riskLevel": "allowed",
       "directRuntime": false,
@@ -22144,7 +22394,7 @@
     },
     {
       "packageName": "unpdf",
-      "version": "2.2.2",
+      "version": "2.2.3",
       "license": "MIT",
       "riskLevel": "allowed",
       "directRuntime": true,
@@ -22345,7 +22595,7 @@
     },
     {
       "packageName": "verkit",
-      "version": "0.3.2",
+      "version": "0.5.0",
       "license": "MIT",
       "riskLevel": "allowed",
       "directRuntime": false,
