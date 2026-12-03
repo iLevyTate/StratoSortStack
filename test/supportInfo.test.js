@@ -94,14 +94,11 @@ describe('supportInfo', () => {
     expect(text).toContain('Whisper: Ready · ggml-base.en.bin');
   });
 
-  test('buildCommercialInquiryMailtoUrl targets sales with a pre-filled subject and seat prompt', () => {
-    const { buildCommercialInquiryMailtoUrl, SALES_EMAIL } = require('../src/shared/supportInfo');
-    const url = buildCommercialInquiryMailtoUrl({ appVersion: '4.2.0' });
-    expect(url.startsWith(`mailto:${SALES_EMAIL}?`)).toBe(true);
-    const params = new URLSearchParams(url.slice(url.indexOf('?') + 1));
-    expect(params.get('subject')).toMatch(/commercial license/i);
-    expect(params.get('subject')).toContain('v4.2.0');
-    expect(params.get('body')).toMatch(/seats/i);
-    expect(params.get('body')).toMatch(/organization/i);
+  test('commercial license points at the HTTPS buy page and states a price', () => {
+    const { COMMERCIAL_LICENSE_URL, COMMERCIAL_PRICE } = require('../src/shared/supportInfo');
+    const url = new URL(COMMERCIAL_LICENSE_URL);
+    expect(url.protocol).toBe('https:');
+    expect(url.hostname).toBe('stratosort.com');
+    expect(COMMERCIAL_PRICE).toMatch(/^\$\d+ per seat per year$/);
   });
 });

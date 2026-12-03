@@ -20,8 +20,11 @@
  */
 
 const SUPPORT_EMAIL = 'contact@kennedyappliedsciences.com';
-// Commercial licensing is email-only (docs/COMMERCIAL.md); same mailbox today.
-const SALES_EMAIL = 'contact@kennedyappliedsciences.com';
+// Commercial licenses are bought on the website's buy page (checkout by
+// Paddle); docs/COMMERCIAL.md links the same place. The price is shown in the
+// License card, so keep it in step with the site and that doc.
+const COMMERCIAL_PRICE = '$79 per seat per year';
+const COMMERCIAL_LICENSE_URL = 'https://stratosort.com/buy.html';
 
 /**
  * @param {string} [platform]
@@ -123,31 +126,10 @@ function buildSupportMailtoUrl(info = {}) {
   return `mailto:${SUPPORT_EMAIL}?subject=${subject}&body=${body}`;
 }
 
-/**
- * Pre-filled purchase inquiry mirroring the checklist in docs/COMMERCIAL.md.
- * @param {RuntimeInfo} [info]
- * @returns {string}
- */
-function buildCommercialInquiryMailtoUrl(info = {}) {
-  const versionLabel = info?.appVersion ? ` v${info.appVersion}` : '';
-  const subject = encodeURIComponent(`StratoSort Stack commercial license inquiry${versionLabel}`);
-  const body = encodeURIComponent(
-    [
-      'Please send a quote for a commercial license.',
-      '',
-      '- Organization name:',
-      '- Number of seats:',
-      '- License for: packaged app / source / both',
-      ''
-    ].join('\n')
-  );
-  return `mailto:${SALES_EMAIL}?subject=${subject}&body=${body}`;
-}
-
 module.exports = {
   SUPPORT_EMAIL,
-  SALES_EMAIL,
-  buildCommercialInquiryMailtoUrl,
+  COMMERCIAL_PRICE,
+  COMMERCIAL_LICENSE_URL,
   formatPlatform,
   describeWhisperStack,
   buildSupportReportBody,

@@ -4,7 +4,7 @@ import Button from '../ui/Button';
 import StatusBadge from '../ui/StatusBadge';
 import SettingsCard from './SettingsCard';
 import { Text } from '../ui/Typography';
-import { buildCommercialInquiryMailtoUrl } from '../../../shared/supportInfo';
+import { COMMERCIAL_LICENSE_URL, COMMERCIAL_PRICE } from '../../../shared/supportInfo';
 import {
   activateLicense,
   deactivateLicense,
@@ -123,16 +123,17 @@ function LicenseSection() {
       {snapshot.state !== 'licensed' && (
         <div className="mt-3 flex flex-wrap items-center gap-compact">
           <Text as="span" variant="tiny" className="text-system-gray-500">
-            Need a commercial license? Purchase is by email; keys are delivered offline.
+            Commercial use is {COMMERCIAL_PRICE}. Your key arrives by email and is checked on this
+            device.
           </Text>
           <Button
             variant="subtle"
             size="xs"
             onClick={() => {
               try {
-                window.open(buildCommercialInquiryMailtoUrl(), '_blank', 'noopener,noreferrer');
+                window.open(COMMERCIAL_LICENSE_URL, '_blank', 'noopener,noreferrer');
               } catch {
-                // Blocked window.open is non-fatal; the address is in docs/COMMERCIAL.md.
+                // Blocked window.open is non-fatal; docs/COMMERCIAL.md links the same page.
               }
             }}
           >

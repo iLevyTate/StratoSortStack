@@ -7,22 +7,35 @@ StratoSort Stack is free for **personal and other noncommercial** use under the
 not a permitted noncommercial purpose under that license) requires a separate paid license from
 Kennedy Applied Sciences, Inc.
 
-## What you get
+## Price
 
-A signed offline license key (`SSORT1-…`) that this app verifies on-device. No account server. Keys
-can include an update window (`maintenanceUntil`) and seat count.
+**$79 per seat per year**, billed yearly. Buy one seat for each person who uses StratoSort Stack for
+commercial work.
 
 ## How to buy
 
-Email **contact@kennedyappliedsciences.com** with:
+Buy on the [buy page](https://stratosort.com/buy.html) and choose the number of seats at checkout.
+Our order process is conducted by our online reseller Paddle.com, which is the merchant of record
+for all orders and handles sales tax, VAT and invoices. After payment we email you a signed license
+key for your organization. Refunds follow the [refund policy](https://stratosort.com/refund.html).
 
-- Organization name
-- Number of seats
-- Whether you need a commercial license to the source, the packaged app, or both
+For purchase orders, a license to the source rather than the packaged app, or other terms, email
+**contact@kennedyappliedsciences.com**.
+
+## What you get
+
+A signed offline license key (`SSORT1-…`) that this app verifies on-device. No account server. The
+key records your organization, its seat count and its update window (`maintenanceUntil`).
+
+## What a year covers
+
+Each year's key covers every version released during that year. Renewing extends the update window
+to newer versions. If you stop renewing, the versions released while your license was active stay
+covered.
 
 ## In the app
 
 There is no trial and no locked feature. The app runs the same with or without a key; the free build
 is not a license for commercial use. Commercial users paste a purchased `SSORT1-…` key into Settings
-→ License, which then shows who it is licensed to and the update window. The same screen has a **Buy
-a commercial license** button that opens the email above.
+→ License, which then shows who it is licensed to and the update window. The same screen shows the
+price and has a **Buy a commercial license** button that opens the buy page above.

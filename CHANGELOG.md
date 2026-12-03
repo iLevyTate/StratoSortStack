@@ -12,6 +12,13 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Changed
+
+- **Commercial license price and checkout.** Settings → License now shows the price ($79 per seat
+  per year) and **Buy a commercial license** opens the buy page at stratosort.com, where checkout is
+  handled by Paddle, instead of a pre-filled email. `docs/COMMERCIAL.md` lists the price, what a
+  year covers and how keys are delivered.
+
 ## [5.4.1] - 2026-11-18
 
 ### Added

@@ -1228,7 +1228,10 @@ function createMainWindow() {
       // "Open download page" action on the ai.vc-runtime-missing banner (or
       // by "Install now" when this build has no bundled installer).
       'learn.microsoft.com',
-      'huggingface.co'
+      'huggingface.co',
+      // Price and checkout (buy.html), opened from "Buy a commercial license" in
+      // Settings → License.
+      'stratosort.com'
     ];
     try {
       const parsed = new URL(url);

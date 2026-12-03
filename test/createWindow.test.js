@@ -1010,6 +1010,21 @@ describe('createWindow', () => {
       // sub.github.com should NOT match github.com
       handlerConfig({ url: 'https://sub.github.com/phish' });
       expect(shell.openExternal).not.toHaveBeenCalled();
+
+      // stratosort.com.evil.com should NOT match stratosort.com
+      handlerConfig({ url: 'https://stratosort.com.evil.com/buy.html' });
+      expect(shell.openExternal).not.toHaveBeenCalled();
+    });
+
+    test('opens the buy page for "Buy a commercial license"', () => {
+      const shell = require('electron').shell;
+      shell.openExternal.mockClear();
+
+      const win = createMainWindow();
+      const handlerConfig = win.webContents.setWindowOpenHandler.mock.calls[0][0];
+
+      handlerConfig({ url: 'https://stratosort.com/buy.html' });
+      expect(shell.openExternal).toHaveBeenCalledWith('https://stratosort.com/buy.html');
     });
 
     test('still allows exact allowed hosts', () => {

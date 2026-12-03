@@ -119,15 +119,17 @@ describe('LicenseSection', () => {
     expect(screen.getByText(/verified entirely on this device/)).toBeInTheDocument();
   });
 
-  // Purchase is email-only (docs/COMMERCIAL.md). The app must offer that
-  // route wherever it asks for a key, or "enter a commercial key" is a dead end.
+  // Purchase is on the website's buy page (docs/COMMERCIAL.md). The app
+  // must offer that route wherever it asks for a key, or "enter a commercial
+  // key" is a dead end.
   test.each(['free', 'notCovered'])('%s state offers a way to buy a commercial license', (name) => {
     const openSpy = jest.spyOn(window, 'open').mockImplementation(() => null);
     try {
       renderSection(SNAPSHOTS[name]);
       fireEvent.click(screen.getByRole('button', { name: 'Buy a commercial license' }));
       expect(openSpy).toHaveBeenCalledTimes(1);
-      expect(openSpy.mock.calls[0][0]).toMatch(/^mailto:contact@kennedyappliedsciences\.com\?/);
+      expect(openSpy.mock.calls[0][0]).toBe('https://stratosort.com/buy.html');
+      expect(screen.getByText(/\$79 per seat per year/)).toBeInTheDocument();
     } finally {
       openSpy.mockRestore();
     }
