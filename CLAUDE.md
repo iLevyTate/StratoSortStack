@@ -251,3 +251,8 @@ contributors and reviewers can find the intent without `git blame`-archaeology.
 files do not exist in the repo. The natural-language invocations the table
 promised would silently no-op. If/when those rule files are written, restore
 the table from git history. -->
+
+## Commits and pull requests
+
+Do not add AI attribution to commits or pull requests: no `Co-Authored-By` or `Claude-Session`
+trailers in commit messages, and no "Generated with Claude Code" line in pull request descriptions.
