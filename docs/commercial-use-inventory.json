@@ -1,12 +1,12 @@
 {
-  "generatedAt": "2026-12-08T07:48:50.473Z",
+  "generatedAt": "2026-12-08T07:56:06.071Z",
   "projectLicense": {
     "riskLevel": "allowed",
     "reason": "Project license is PolyForm Noncommercial 1.0.0 for personal/noncommercial use. Commercial rights are sold separately; third-party dependency obligations remain governed by their own licenses.",
     "detectedLicense": "PolyForm Noncommercial 1.0.0 (commercial license sold separately)"
   },
   "dependencySummary": {
-    "allowed": 2275,
+    "allowed": 2260,
     "review_required": 31,
     "high_risk": 0,
     "unknown": 0
@@ -5861,18 +5861,8 @@
     },
     {
       "packageName": "@electron/asar",
-      "version": "3.4.1",
+      "version": "4.3.4",
       "license": "MIT",
-      "riskLevel": "allowed",
-      "directRuntime": false,
-      "directDev": false,
-      "lockfileDev": true,
-      "lockfileOptional": false
-    },
-    {
-      "packageName": "@electron/asar/node_modules/minimatch",
-      "version": "3.1.5",
-      "license": "ISC",
       "riskLevel": "allowed",
       "directRuntime": false,
       "directDev": false,
@@ -6041,27 +6031,7 @@
     },
     {
       "packageName": "@electron/universal",
-      "version": "2.0.3",
-      "license": "MIT",
-      "riskLevel": "allowed",
-      "directRuntime": false,
-      "directDev": false,
-      "lockfileDev": true,
-      "lockfileOptional": false
-    },
-    {
-      "packageName": "@electron/universal/node_modules/fs-extra",
-      "version": "11.4.1",
-      "license": "MIT",
-      "riskLevel": "allowed",
-      "directRuntime": false,
-      "directDev": false,
-      "lockfileDev": true,
-      "lockfileOptional": false
-    },
-    {
-      "packageName": "@electron/universal/node_modules/jsonfile",
-      "version": "6.2.1",
+      "version": "3.0.6",
       "license": "MIT",
       "riskLevel": "allowed",
       "directRuntime": false,
@@ -7013,16 +6983,6 @@
       "packageName": "@jest/reporters/node_modules/chalk",
       "version": "4.1.2",
       "license": "MIT",
-      "riskLevel": "allowed",
-      "directRuntime": false,
-      "directDev": false,
-      "lockfileDev": true,
-      "lockfileOptional": false
-    },
-    {
-      "packageName": "@jest/reporters/node_modules/glob",
-      "version": "14.0.8",
-      "license": "BlueOak-1.0.0",
       "riskLevel": "allowed",
       "directRuntime": false,
       "directDev": false,
@@ -12765,16 +12725,6 @@
       "bundledRenderer": true
     },
     {
-      "packageName": "commander",
-      "version": "5.1.0",
-      "license": "MIT",
-      "riskLevel": "allowed",
-      "directRuntime": false,
-      "directDev": false,
-      "lockfileDev": true,
-      "lockfileOptional": false
-    },
-    {
       "packageName": "compare-version",
       "version": "0.1.2",
       "license": "MIT",
@@ -13432,26 +13382,6 @@
       "directRuntime": false,
       "directDev": false,
       "lockfileDev": false,
-      "lockfileOptional": false
-    },
-    {
-      "packageName": "dir-compare",
-      "version": "4.2.0",
-      "license": "MIT",
-      "riskLevel": "allowed",
-      "directRuntime": false,
-      "directDev": false,
-      "lockfileDev": true,
-      "lockfileOptional": false
-    },
-    {
-      "packageName": "dir-compare/node_modules/minimatch",
-      "version": "3.1.5",
-      "license": "ISC",
-      "riskLevel": "allowed",
-      "directRuntime": false,
-      "directDev": false,
-      "lockfileDev": true,
       "lockfileOptional": false
     },
     {
@@ -14985,16 +14915,6 @@
       "lockfileOptional": false
     },
     {
-      "packageName": "fs.realpath",
-      "version": "1.0.0",
-      "license": "ISC",
-      "riskLevel": "allowed",
-      "directRuntime": false,
-      "directDev": false,
-      "lockfileDev": true,
-      "lockfileOptional": false
-    },
-    {
       "packageName": "function-bind",
       "version": "1.1.2",
       "license": "MIT",
@@ -15129,8 +15049,8 @@
     },
     {
       "packageName": "glob",
-      "version": "7.2.3",
-      "license": "ISC",
+      "version": "14.0.8",
+      "license": "BlueOak-1.0.0",
       "riskLevel": "allowed",
       "directRuntime": false,
       "directDev": false,
@@ -15151,16 +15071,6 @@
       "packageName": "glob-to-regex.js",
       "version": "1.3.1",
       "license": "Apache-2.0",
-      "riskLevel": "allowed",
-      "directRuntime": false,
-      "directDev": false,
-      "lockfileDev": true,
-      "lockfileOptional": false
-    },
-    {
-      "packageName": "glob/node_modules/minimatch",
-      "version": "3.1.5",
-      "license": "ISC",
       "riskLevel": "allowed",
       "directRuntime": false,
       "directDev": false,
@@ -15696,16 +15606,6 @@
       "packageName": "indent-string",
       "version": "4.0.0",
       "license": "MIT",
-      "riskLevel": "allowed",
-      "directRuntime": false,
-      "directDev": false,
-      "lockfileDev": true,
-      "lockfileOptional": false
-    },
-    {
-      "packageName": "inflight",
-      "version": "1.0.6",
-      "license": "ISC",
       "riskLevel": "allowed",
       "directRuntime": false,
       "directDev": false,
@@ -16723,16 +16623,6 @@
       "lockfileOptional": false
     },
     {
-      "packageName": "jest-config/node_modules/glob",
-      "version": "14.0.8",
-      "license": "BlueOak-1.0.0",
-      "riskLevel": "allowed",
-      "directRuntime": false,
-      "directDev": false,
-      "lockfileDev": true,
-      "lockfileOptional": false
-    },
-    {
       "packageName": "jest-config/node_modules/pretty-format",
       "version": "30.5.1",
       "license": "MIT",
@@ -17196,16 +17086,6 @@
       "packageName": "jest-runtime/node_modules/chalk",
       "version": "4.1.2",
       "license": "MIT",
-      "riskLevel": "allowed",
-      "directRuntime": false,
-      "directDev": false,
-      "lockfileDev": true,
-      "lockfileOptional": false
-    },
-    {
-      "packageName": "jest-runtime/node_modules/glob",
-      "version": "14.0.8",
-      "license": "BlueOak-1.0.0",
       "riskLevel": "allowed",
       "directRuntime": false,
       "directDev": false,
@@ -19334,16 +19214,6 @@
       "lockfileOptional": false
     },
     {
-      "packageName": "path-is-absolute",
-      "version": "1.0.1",
-      "license": "MIT",
-      "riskLevel": "allowed",
-      "directRuntime": false,
-      "directDev": false,
-      "lockfileDev": true,
-      "lockfileOptional": false
-    },
-    {
       "packageName": "path-key",
       "version": "3.1.1",
       "license": "MIT",
@@ -20570,16 +20440,6 @@
       "riskLevel": "allowed",
       "directRuntime": false,
       "directDev": true,
-      "lockfileDev": true,
-      "lockfileOptional": false
-    },
-    {
-      "packageName": "rimraf/node_modules/glob",
-      "version": "14.0.8",
-      "license": "BlueOak-1.0.0",
-      "riskLevel": "allowed",
-      "directRuntime": false,
-      "directDev": false,
       "lockfileDev": true,
       "lockfileOptional": false
     },
@@ -21834,16 +21694,6 @@
       "packageName": "test-exclude",
       "version": "7.0.2",
       "license": "ISC",
-      "riskLevel": "allowed",
-      "directRuntime": false,
-      "directDev": false,
-      "lockfileDev": true,
-      "lockfileOptional": false
-    },
-    {
-      "packageName": "test-exclude/node_modules/glob",
-      "version": "14.0.8",
-      "license": "BlueOak-1.0.0",
       "riskLevel": "allowed",
       "directRuntime": false,
       "directDev": false,
