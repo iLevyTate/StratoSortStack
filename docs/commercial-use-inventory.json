@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-08T07:03:57.563Z",
+  "generatedAt": "2026-12-08T07:48:50.473Z",
   "projectLicense": {
     "riskLevel": "allowed",
     "reason": "Project license is PolyForm Noncommercial 1.0.0 for personal/noncommercial use. Commercial rights are sold separately; third-party dependency obligations remain governed by their own licenses.",
@@ -21732,7 +21732,7 @@
     },
     {
       "packageName": "terser",
-      "version": "5.51.2",
+      "version": "5.51.4",
       "license": "BSD-2-Clause",
       "riskLevel": "allowed",
       "directRuntime": false,
