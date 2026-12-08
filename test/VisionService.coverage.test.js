@@ -57,7 +57,7 @@ jest.mock('child_process', () => ({
 }));
 
 jest.mock('adm-zip', () => jest.fn());
-jest.mock('tar', () => ({ x: jest.fn() }));
+jest.mock('tar', () => ({ extract: jest.fn() }));
 
 const fs = require('fs');
 const { VisionService, _resetRuntimeCache } = require('../src/main/services/VisionService');

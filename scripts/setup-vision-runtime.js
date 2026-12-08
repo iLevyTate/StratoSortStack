@@ -443,7 +443,7 @@ async function extractArchive(archivePath, extractDir, archiveType) {
 
   if (archiveType === 'tar.gz') {
     const tar = require('tar');
-    await tar.x({
+    await tar.extract({
       file: archivePath,
       cwd: resolvedDir,
       filter: (entryPath) => {

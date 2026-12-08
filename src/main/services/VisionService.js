@@ -805,7 +805,7 @@ async function extractArchive(
     // tar's `filter` runs per entry; rejecting the entry with `false` skips it
     // but still lets the archive "succeed" silently. For security we want to
     // hard-abort, so we throw from inside the filter — tar will propagate it.
-    await tar.x({
+    await tar.extract({
       file: archivePath,
       cwd: resolvedDestination,
       filter: (entryPath) => {
