@@ -14,6 +14,12 @@ jest.mock('zod', () => {
   throw new Error('Module not found');
 });
 
+// These error cases exercise the minimal IPC fallback when the richer
+// analysis factory is unavailable. Its own suite covers the rich result.
+jest.mock('../src/main/analysis/fallbackUtils', () => ({
+  createFallbackAnalysis: undefined
+}));
+
 // Mock logger
 jest.mock('../src/shared/logger', () => {
   const logger = {
