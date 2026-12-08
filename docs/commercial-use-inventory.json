@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-01T07:57:51.131Z",
+  "generatedAt": "2026-12-08T07:03:57.563Z",
   "projectLicense": {
     "riskLevel": "allowed",
     "reason": "Project license is PolyForm Noncommercial 1.0.0 for personal/noncommercial use. Commercial rights are sold separately; third-party dependency obligations remain governed by their own licenses.",
@@ -6696,7 +6696,7 @@
       "riskLevel": "allowed",
       "directRuntime": false,
       "directDev": false,
-      "lockfileDev": false,
+      "lockfileDev": true,
       "lockfileOptional": false
     },
     {
@@ -7021,7 +7021,7 @@
     },
     {
       "packageName": "@jest/reporters/node_modules/glob",
-      "version": "14.0.3",
+      "version": "14.0.8",
       "license": "BlueOak-1.0.0",
       "riskLevel": "allowed",
       "directRuntime": false,
@@ -11581,9 +11581,29 @@
       "lockfileOptional": false
     },
     {
+      "packageName": "app-builder-lib/node_modules/tar",
+      "version": "7.5.24",
+      "license": "BlueOak-1.0.0",
+      "riskLevel": "allowed",
+      "directRuntime": false,
+      "directDev": false,
+      "lockfileDev": true,
+      "lockfileOptional": false
+    },
+    {
       "packageName": "app-builder-lib/node_modules/which",
       "version": "5.0.0",
       "license": "ISC",
+      "riskLevel": "allowed",
+      "directRuntime": false,
+      "directDev": false,
+      "lockfileDev": true,
+      "lockfileOptional": false
+    },
+    {
+      "packageName": "app-builder-lib/node_modules/yallist",
+      "version": "5.0.0",
+      "license": "BlueOak-1.0.0",
       "riskLevel": "allowed",
       "directRuntime": false,
       "directDev": false,
@@ -12454,7 +12474,7 @@
       "riskLevel": "allowed",
       "directRuntime": false,
       "directDev": false,
-      "lockfileDev": false,
+      "lockfileDev": true,
       "lockfileOptional": false
     },
     {
@@ -12600,17 +12620,7 @@
     },
     {
       "packageName": "cmake-js",
-      "version": "8.0.0",
-      "license": "MIT",
-      "riskLevel": "allowed",
-      "directRuntime": false,
-      "directDev": false,
-      "lockfileDev": false,
-      "lockfileOptional": false
-    },
-    {
-      "packageName": "cmake-js/node_modules/fs-extra",
-      "version": "11.3.3",
+      "version": "9.0.0",
       "license": "MIT",
       "riskLevel": "allowed",
       "directRuntime": false,
@@ -12629,18 +12639,8 @@
       "lockfileOptional": false
     },
     {
-      "packageName": "cmake-js/node_modules/jsonfile",
-      "version": "6.2.0",
-      "license": "MIT",
-      "riskLevel": "allowed",
-      "directRuntime": false,
-      "directDev": false,
-      "lockfileDev": false,
-      "lockfileOptional": false
-    },
-    {
       "packageName": "cmake-js/node_modules/semver",
-      "version": "7.7.4",
+      "version": "7.8.6",
       "license": "ISC",
       "riskLevel": "allowed",
       "directRuntime": false,
@@ -12650,7 +12650,7 @@
     },
     {
       "packageName": "cmake-js/node_modules/which",
-      "version": "6.0.1",
+      "version": "7.0.0",
       "license": "ISC",
       "riskLevel": "allowed",
       "directRuntime": false,
@@ -16724,7 +16724,7 @@
     },
     {
       "packageName": "jest-config/node_modules/glob",
-      "version": "14.0.3",
+      "version": "14.0.8",
       "license": "BlueOak-1.0.0",
       "riskLevel": "allowed",
       "directRuntime": false,
@@ -17204,7 +17204,7 @@
     },
     {
       "packageName": "jest-runtime/node_modules/glob",
-      "version": "14.0.3",
+      "version": "14.0.8",
       "license": "BlueOak-1.0.0",
       "riskLevel": "allowed",
       "directRuntime": false,
@@ -18281,7 +18281,7 @@
     },
     {
       "packageName": "minimatch",
-      "version": "11.0.9",
+      "version": "11.0.11",
       "license": "BlueOak-1.0.0",
       "riskLevel": "allowed",
       "directRuntime": true,
@@ -18326,7 +18326,17 @@
       "riskLevel": "allowed",
       "directRuntime": false,
       "directDev": false,
-      "lockfileDev": false,
+      "lockfileDev": true,
+      "lockfileOptional": false
+    },
+    {
+      "packageName": "minizlib",
+      "version": "3.1.0",
+      "license": "MIT",
+      "riskLevel": "allowed",
+      "directRuntime": false,
+      "directDev": false,
+      "lockfileDev": true,
       "lockfileOptional": false
     },
     {
@@ -18533,7 +18543,7 @@
     },
     {
       "packageName": "node-api-headers",
-      "version": "1.8.0",
+      "version": "1.9.0",
       "license": "MIT",
       "riskLevel": "allowed",
       "directRuntime": false,
@@ -18622,9 +18632,29 @@
       "lockfileOptional": false
     },
     {
+      "packageName": "node-gyp/node_modules/tar",
+      "version": "7.5.24",
+      "license": "BlueOak-1.0.0",
+      "riskLevel": "allowed",
+      "directRuntime": false,
+      "directDev": false,
+      "lockfileDev": true,
+      "lockfileOptional": false
+    },
+    {
       "packageName": "node-gyp/node_modules/which",
       "version": "6.0.1",
       "license": "ISC",
+      "riskLevel": "allowed",
+      "directRuntime": false,
+      "directDev": false,
+      "lockfileDev": true,
+      "lockfileOptional": false
+    },
+    {
+      "packageName": "node-gyp/node_modules/yallist",
+      "version": "5.0.0",
+      "license": "BlueOak-1.0.0",
       "riskLevel": "allowed",
       "directRuntime": false,
       "directDev": false,
@@ -20545,7 +20575,7 @@
     },
     {
       "packageName": "rimraf/node_modules/glob",
-      "version": "14.0.3",
+      "version": "14.0.8",
       "license": "BlueOak-1.0.0",
       "riskLevel": "allowed",
       "directRuntime": false,
@@ -21682,30 +21712,10 @@
     },
     {
       "packageName": "tar",
-      "version": "7.5.24",
+      "version": "8.1.5",
       "license": "BlueOak-1.0.0",
       "riskLevel": "allowed",
       "directRuntime": true,
-      "directDev": false,
-      "lockfileDev": false,
-      "lockfileOptional": false
-    },
-    {
-      "packageName": "tar/node_modules/minizlib",
-      "version": "3.1.0",
-      "license": "MIT",
-      "riskLevel": "allowed",
-      "directRuntime": false,
-      "directDev": false,
-      "lockfileDev": false,
-      "lockfileOptional": false
-    },
-    {
-      "packageName": "tar/node_modules/yallist",
-      "version": "5.0.0",
-      "license": "BlueOak-1.0.0",
-      "riskLevel": "allowed",
-      "directRuntime": false,
       "directDev": false,
       "lockfileDev": false,
       "lockfileOptional": false
@@ -21832,7 +21842,7 @@
     },
     {
       "packageName": "test-exclude/node_modules/glob",
-      "version": "14.0.3",
+      "version": "14.0.8",
       "license": "BlueOak-1.0.0",
       "riskLevel": "allowed",
       "directRuntime": false,
@@ -22490,16 +22500,6 @@
       "directRuntime": false,
       "directDev": true,
       "lockfileDev": true,
-      "lockfileOptional": false
-    },
-    {
-      "packageName": "url-join",
-      "version": "4.0.1",
-      "license": "MIT",
-      "riskLevel": "allowed",
-      "directRuntime": false,
-      "directDev": false,
-      "lockfileDev": false,
       "lockfileOptional": false
     },
     {
