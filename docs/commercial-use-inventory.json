@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-09T07:14:48.714Z",
+  "generatedAt": "2026-12-09T07:37:57.607Z",
   "projectLicense": {
     "riskLevel": "allowed",
     "reason": "Project license is PolyForm Noncommercial 1.0.0 for personal/noncommercial use. Commercial rights are sold separately; third-party dependency obligations remain governed by their own licenses.",
@@ -22516,7 +22516,7 @@
     },
     {
       "packageName": "ws",
-      "version": "8.21.0",
+      "version": "8.23.1",
       "license": "MIT",
       "riskLevel": "allowed",
       "directRuntime": false,
