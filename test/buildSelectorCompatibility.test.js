@@ -34,3 +34,20 @@ test('the production renderer keeps its shell stylesheet and separates additiona
   expect(stylesheet.options.filename({ chunk: { name: 'flow-vendor' } })).toBe('styles.[id].css');
   expect(stylesheet.options.chunkFilename).toBe('styles.[id].css');
 });
+
+test('production PostCSS minifies without retaining stylesheet comments', () => {
+  const program = String.raw`
+    const assert = require('node:assert/strict');
+    const postcss = require('postcss');
+    const cssnano = require('cssnano');
+    const config = require('./postcss.config');
+    const css = '/*! important comment */ .number { color: #ffffff; } /* ordinary comment */';
+    const result = postcss([cssnano(config.plugins.cssnano)]).process(css, { from: undefined });
+    assert.equal(result.css, '.number{color:#fff}');
+  `;
+
+  execFileSync(process.execPath, ['-e', program], {
+    cwd: path.resolve(__dirname, '..'),
+    env: { ...process.env, NODE_ENV: 'production' }
+  });
+});
