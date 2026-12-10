@@ -1,12 +1,12 @@
 {
-  "generatedAt": "2026-12-09T07:37:57.607Z",
+  "generatedAt": "2026-12-10T07:15:36.563Z",
   "projectLicense": {
     "riskLevel": "allowed",
     "reason": "Project license is PolyForm Noncommercial 1.0.0 for personal/noncommercial use. Commercial rights are sold separately; third-party dependency obligations remain governed by their own licenses.",
     "detectedLicense": "PolyForm Noncommercial 1.0.0 (commercial license sold separately)"
   },
   "dependencySummary": {
-    "allowed": 2229,
+    "allowed": 2228,
     "review_required": 31,
     "high_risk": 0,
     "unknown": 0
@@ -5560,7 +5560,7 @@
     },
     {
       "packageName": "@colordx/core",
-      "version": "7.3.0",
+      "version": "7.5.0",
       "license": "MIT",
       "riskLevel": "allowed",
       "directRuntime": false,
@@ -5831,7 +5831,7 @@
     },
     {
       "packageName": "@emnapi/core",
-      "version": "1.11.2",
+      "version": "2.0.0-beta.3",
       "license": "MIT",
       "riskLevel": "allowed",
       "directRuntime": false,
@@ -5841,7 +5841,7 @@
     },
     {
       "packageName": "@emnapi/runtime",
-      "version": "1.11.2",
+      "version": "2.0.0-beta.3",
       "license": "MIT",
       "riskLevel": "allowed",
       "directRuntime": false,
@@ -5851,7 +5851,7 @@
     },
     {
       "packageName": "@emnapi/wasi-threads",
-      "version": "1.2.2",
+      "version": "2.2.0",
       "license": "MIT",
       "riskLevel": "allowed",
       "directRuntime": false,
@@ -7681,7 +7681,7 @@
     },
     {
       "packageName": "@napi-rs/wasm-runtime",
-      "version": "1.2.3",
+      "version": "1.2.7",
       "license": "MIT",
       "riskLevel": "allowed",
       "directRuntime": false,
@@ -8081,7 +8081,7 @@
     },
     {
       "packageName": "@oxc-resolver/binding-android-arm-eabi",
-      "version": "11.24.2",
+      "version": "11.25.0",
       "license": "MIT",
       "riskLevel": "allowed",
       "directRuntime": false,
@@ -8091,7 +8091,7 @@
     },
     {
       "packageName": "@oxc-resolver/binding-android-arm64",
-      "version": "11.24.2",
+      "version": "11.25.0",
       "license": "MIT",
       "riskLevel": "allowed",
       "directRuntime": false,
@@ -8101,7 +8101,7 @@
     },
     {
       "packageName": "@oxc-resolver/binding-darwin-arm64",
-      "version": "11.24.2",
+      "version": "11.25.0",
       "license": "MIT",
       "riskLevel": "allowed",
       "directRuntime": false,
@@ -8111,7 +8111,7 @@
     },
     {
       "packageName": "@oxc-resolver/binding-darwin-x64",
-      "version": "11.24.2",
+      "version": "11.25.0",
       "license": "MIT",
       "riskLevel": "allowed",
       "directRuntime": false,
@@ -8121,7 +8121,7 @@
     },
     {
       "packageName": "@oxc-resolver/binding-freebsd-x64",
-      "version": "11.24.2",
+      "version": "11.25.0",
       "license": "MIT",
       "riskLevel": "allowed",
       "directRuntime": false,
@@ -8131,7 +8131,7 @@
     },
     {
       "packageName": "@oxc-resolver/binding-linux-arm-gnueabihf",
-      "version": "11.24.2",
+      "version": "11.25.0",
       "license": "MIT",
       "riskLevel": "allowed",
       "directRuntime": false,
@@ -8141,7 +8141,7 @@
     },
     {
       "packageName": "@oxc-resolver/binding-linux-arm-musleabihf",
-      "version": "11.24.2",
+      "version": "11.25.0",
       "license": "MIT",
       "riskLevel": "allowed",
       "directRuntime": false,
@@ -8151,7 +8151,7 @@
     },
     {
       "packageName": "@oxc-resolver/binding-linux-arm64-gnu",
-      "version": "11.24.2",
+      "version": "11.25.0",
       "license": "MIT",
       "riskLevel": "allowed",
       "directRuntime": false,
@@ -8161,7 +8161,7 @@
     },
     {
       "packageName": "@oxc-resolver/binding-linux-arm64-musl",
-      "version": "11.24.2",
+      "version": "11.25.0",
       "license": "MIT",
       "riskLevel": "allowed",
       "directRuntime": false,
@@ -8171,7 +8171,7 @@
     },
     {
       "packageName": "@oxc-resolver/binding-linux-ppc64-gnu",
-      "version": "11.24.2",
+      "version": "11.25.0",
       "license": "MIT",
       "riskLevel": "allowed",
       "directRuntime": false,
@@ -8181,7 +8181,7 @@
     },
     {
       "packageName": "@oxc-resolver/binding-linux-riscv64-gnu",
-      "version": "11.24.2",
+      "version": "11.25.0",
       "license": "MIT",
       "riskLevel": "allowed",
       "directRuntime": false,
@@ -8191,7 +8191,7 @@
     },
     {
       "packageName": "@oxc-resolver/binding-linux-riscv64-musl",
-      "version": "11.24.2",
+      "version": "11.25.0",
       "license": "MIT",
       "riskLevel": "allowed",
       "directRuntime": false,
@@ -8201,7 +8201,7 @@
     },
     {
       "packageName": "@oxc-resolver/binding-linux-s390x-gnu",
-      "version": "11.24.2",
+      "version": "11.25.0",
       "license": "MIT",
       "riskLevel": "allowed",
       "directRuntime": false,
@@ -8211,7 +8211,7 @@
     },
     {
       "packageName": "@oxc-resolver/binding-linux-x64-gnu",
-      "version": "11.24.2",
+      "version": "11.25.0",
       "license": "MIT",
       "riskLevel": "allowed",
       "directRuntime": false,
@@ -8221,7 +8221,7 @@
     },
     {
       "packageName": "@oxc-resolver/binding-linux-x64-musl",
-      "version": "11.24.2",
+      "version": "11.25.0",
       "license": "MIT",
       "riskLevel": "allowed",
       "directRuntime": false,
@@ -8231,7 +8231,7 @@
     },
     {
       "packageName": "@oxc-resolver/binding-openharmony-arm64",
-      "version": "11.24.2",
+      "version": "11.25.0",
       "license": "MIT",
       "riskLevel": "allowed",
       "directRuntime": false,
@@ -8241,7 +8241,7 @@
     },
     {
       "packageName": "@oxc-resolver/binding-wasm32-wasi",
-      "version": "11.24.2",
+      "version": "11.25.0",
       "license": "MIT",
       "riskLevel": "allowed",
       "directRuntime": false,
@@ -8251,7 +8251,7 @@
     },
     {
       "packageName": "@oxc-resolver/binding-win32-arm64-msvc",
-      "version": "11.24.2",
+      "version": "11.25.0",
       "license": "MIT",
       "riskLevel": "allowed",
       "directRuntime": false,
@@ -8261,7 +8261,7 @@
     },
     {
       "packageName": "@oxc-resolver/binding-win32-x64-msvc",
-      "version": "11.24.2",
+      "version": "11.25.0",
       "license": "MIT",
       "riskLevel": "allowed",
       "directRuntime": false,
@@ -9892,7 +9892,7 @@
     },
     {
       "packageName": "@tybys/wasm-util",
-      "version": "0.10.3",
+      "version": "0.10.5",
       "license": "MIT",
       "riskLevel": "allowed",
       "directRuntime": false,
@@ -12044,18 +12044,8 @@
       "lockfileOptional": false
     },
     {
-      "packageName": "caniuse-api",
-      "version": "4.0.0",
-      "license": "MIT",
-      "riskLevel": "allowed",
-      "directRuntime": false,
-      "directDev": false,
-      "lockfileDev": true,
-      "lockfileOptional": false
-    },
-    {
       "packageName": "caniuse-lite",
-      "version": "1.0.30001828",
+      "version": "1.0.30001830",
       "license": "CC-BY-4.0",
       "riskLevel": "allowed",
       "directRuntime": false,
@@ -12636,7 +12626,7 @@
     },
     {
       "packageName": "css-what",
-      "version": "6.2.2",
+      "version": "8.1.0",
       "license": "BSD-2-Clause",
       "riskLevel": "allowed",
       "directRuntime": false,
@@ -12666,7 +12656,7 @@
     },
     {
       "packageName": "cssnano",
-      "version": "9.9.0",
+      "version": "10.0.1",
       "license": "MIT",
       "riskLevel": "allowed",
       "directRuntime": false,
@@ -12676,7 +12666,7 @@
     },
     {
       "packageName": "cssnano/node_modules/@csstools/css-tokenizer",
-      "version": "4.0.2",
+      "version": "4.0.3",
       "license": "MIT",
       "riskLevel": "allowed",
       "directRuntime": false,
@@ -14595,7 +14585,7 @@
     },
     {
       "packageName": "framer-motion",
-      "version": "14.14.0",
+      "version": "15.0.1",
       "license": "MIT",
       "riskLevel": "allowed",
       "directRuntime": false,
@@ -17287,7 +17277,7 @@
     },
     {
       "packageName": "knip",
-      "version": "6.52.0",
+      "version": "6.53.0",
       "license": "ISC",
       "riskLevel": "allowed",
       "directRuntime": false,
@@ -17507,7 +17497,7 @@
     },
     {
       "packageName": "lint-staged",
-      "version": "17.6.3",
+      "version": "17.7.0",
       "license": "MIT",
       "riskLevel": "allowed",
       "directRuntime": false,
@@ -18041,7 +18031,7 @@
     },
     {
       "packageName": "motion-dom",
-      "version": "14.14.0",
+      "version": "15.0.1",
       "license": "MIT",
       "riskLevel": "allowed",
       "directRuntime": false,
@@ -18052,7 +18042,7 @@
     },
     {
       "packageName": "motion-utils",
-      "version": "14.7.0",
+      "version": "15.0.0",
       "license": "MIT",
       "riskLevel": "allowed",
       "directRuntime": false,
@@ -18695,7 +18685,7 @@
     },
     {
       "packageName": "oxc-resolver",
-      "version": "11.24.2",
+      "version": "11.25.0",
       "license": "MIT",
       "riskLevel": "allowed",
       "directRuntime": false,
@@ -19265,7 +19255,7 @@
     },
     {
       "packageName": "postcss-calc",
-      "version": "11.2.3",
+      "version": "11.3.0",
       "license": "MIT",
       "riskLevel": "allowed",
       "directRuntime": false,
@@ -19275,7 +19265,7 @@
     },
     {
       "packageName": "postcss-calc/node_modules/@csstools/css-tokenizer",
-      "version": "4.0.2",
+      "version": "4.0.3",
       "license": "MIT",
       "riskLevel": "allowed",
       "directRuntime": false,
