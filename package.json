@@ -317,7 +317,7 @@
     "jest-environment-jsdom": "^30.5.2",
     "knip": "^6.53.0",
     "lint-staged": "^17.7.0",
-    "lucide-react": "^1.88.0",
+    "lucide-react": "^1.89.0",
     "memfs": "^4.80.1",
     "mini-css-extract-plugin": "^2.10.2",
     "os-browserify": "^0.3.0",
@@ -346,7 +346,7 @@
     "util": "^0.12.5",
     "webpack": "^5.113.0",
     "webpack-bundle-analyzer": "^5.4.3",
-    "webpack-cli": "^7.3.2",
+    "webpack-cli": "^7.3.3",
     "webpack-merge": "^6.0.1"
   }
 }
