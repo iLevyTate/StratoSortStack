@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-10T07:15:36.563Z",
+  "generatedAt": "2026-12-11T07:05:09.163Z",
   "projectLicense": {
     "riskLevel": "allowed",
     "reason": "Project license is PolyForm Noncommercial 1.0.0 for personal/noncommercial use. Commercial rights are sold separately; third-party dependency obligations remain governed by their own licenses.",
@@ -12656,7 +12656,7 @@
     },
     {
       "packageName": "cssnano",
-      "version": "10.0.1",
+      "version": "10.0.2",
       "license": "MIT",
       "riskLevel": "allowed",
       "directRuntime": false,
@@ -19773,7 +19773,7 @@
     },
     {
       "packageName": "react-window",
-      "version": "2.5.4",
+      "version": "2.5.5",
       "license": "MIT",
       "riskLevel": "allowed",
       "directRuntime": false,
@@ -22245,7 +22245,7 @@
     },
     {
       "packageName": "webpack-cli",
-      "version": "7.3.1",
+      "version": "7.3.2",
       "license": "MIT",
       "riskLevel": "allowed",
       "directRuntime": false,
