@@ -270,3 +270,19 @@ describe('modelRegistry', () => {
     });
   });
 });
+
+describe('labelsCanAbstain', () => {
+  const { labelsCanAbstain } = require('../src/shared/modelRegistry');
+
+  test('is true only for text models measured to answer "Uncategorized"', () => {
+    expect(labelsCanAbstain('Qwen2.5-7B-Instruct-Q4_K_M.gguf')).toBe(true);
+    expect(labelsCanAbstain('qwen2.5-7b-instruct-q4_k_m.gguf')).toBe(true);
+    expect(labelsCanAbstain('Llama-3.2-3B-Instruct-Q4_K_M.gguf')).toBe(false);
+  });
+
+  test('is false for unknown, missing and non-text models', () => {
+    expect(labelsCanAbstain('some-cloud-model')).toBe(false);
+    expect(labelsCanAbstain(undefined)).toBe(false);
+    expect(labelsCanAbstain('nomic-embed-text-v1.5-Q8_0.gguf')).toBe(false);
+  });
+});

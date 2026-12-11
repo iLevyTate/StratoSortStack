@@ -11,6 +11,12 @@
  *     rule points there
  *   - content: what the file contains matches it at CONFIDENT_CONTENT_SCORE
  *     or more, and no other folder comes within AMBIGUOUS_MARGIN
+ *   - agreement: the analysis model labeled the file with this folder, the
+ *     content's best match is this folder, and the model is one that answers
+ *     "Uncategorized" when nothing fits (modelRegistry labelsCanAbstain).
+ *     A whole document scores well under CONFIDENT_CONTENT_SCORE against a
+ *     short folder description even when the folder is right, so the content
+ *     score alone sends clear matches to review
  *   - name: the folder claims the file's extension, is named outright by the
  *     file's type, or (in the routing modes that rank by the analysis label)
  *     is named outright by that label or by the file's vendor, organization,
@@ -33,6 +39,7 @@ const {
 } = require('../../../shared/categoryFolderMatching');
 const { isFallbackAnalysis } = require('../../../shared/analysisProvenance');
 const { normalizePathForIndex } = require('../../../shared/pathSanitization');
+const { labelsCanAbstain } = require('../../../shared/modelRegistry');
 const { getFileTypeCategory } = require('../autoOrganize/fileTypeUtils');
 
 /**
@@ -63,6 +70,7 @@ const NAME_ONLY_MAX_CONFIDENCE = 0.7;
 const ROUTING_BASIS = Object.freeze({
   LEARNED: 'learned',
   CONTENT: 'content_match',
+  AGREEMENT: 'label_agreement',
   NAME: 'name_match',
   NEEDS_REVIEW: 'needs_review'
 });
@@ -253,6 +261,30 @@ function findNameMatch(file, smartFolders, { useLabels = true } = {}) {
 }
 
 /**
+ * The folder the analysis model's own label names, when that label is evidence:
+ * the model can answer "Uncategorized" (so naming a folder means something) and
+ * the analysis is not a filename guess. An embedding override replaced the
+ * label with the content's folder, so read the model's original one.
+ *
+ * @param {any} file
+ * @param {any[]} smartFolders
+ * @returns {any|null} smart folder record
+ */
+function findTrustedLabelFolder(file, smartFolders) {
+  const analysis = file?.analysis && typeof file.analysis === 'object' ? file.analysis : {};
+  if (!labelsCanAbstain(analysis.model) || isFallbackAnalysis(analysis)) return null;
+  const label =
+    analysis.categorySource === 'embedding_override'
+      ? analysis.llmOriginalCategory
+      : analysis.category;
+  if (typeof label !== 'string' || !label.trim()) return null;
+  const folders = (Array.isArray(smartFolders) ? smartFolders : []).filter(
+    (f) => f?.name && !f.isDefault && !isDefaultCategoryName(f.name)
+  );
+  return findSmartFolderNamedByLabel(label, folders);
+}
+
+/**
  * @param {any} candidate
  * @param {Set<string>} learnedKeys
  * @returns {boolean}
@@ -370,6 +402,11 @@ function decideRouting({
     : null;
   if (contentBest && isContentConfident(contentBest)) {
     return route(contentBest, ROUTING_BASIS.CONTENT);
+  }
+
+  const labelFolder = findTrustedLabelFolder(file, smartFolders);
+  if (contentBest && labelFolder && isSameFolder(contentBest, labelFolder)) {
+    return route(contentBest, ROUTING_BASIS.AGREEMENT);
   }
 
   if (nameMatch) {

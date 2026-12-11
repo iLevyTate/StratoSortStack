@@ -67,7 +67,12 @@ const {
   generateExplanation,
   explainReview
 } = require('./suggestionRanker');
-const { decideRouting, CONFIDENT_CONTENT_SCORE, AMBIGUOUS_MARGIN } = require('./routingDecision');
+const {
+  decideRouting,
+  CONFIDENT_CONTENT_SCORE,
+  AMBIGUOUS_MARGIN,
+  ROUTING_BASIS
+} = require('./routingDecision');
 
 const {
   calculateFolderFitScore,
@@ -997,6 +1002,9 @@ class OrganizationSuggestionServiceCore {
         // The label path in LLM routing keeps its own explanation.
         if (decision.nameMatch && primary.method !== 'llm_category') {
           primary = { ...primary, nameMatch: decision.nameMatch };
+        }
+        if (decision.basis === ROUTING_BASIS.AGREEMENT) {
+          primary = { ...primary, labelAgreement: true };
         }
         const routed = primary;
         rankedSuggestions = [

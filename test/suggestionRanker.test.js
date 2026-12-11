@@ -410,3 +410,15 @@ describe('capSuggestionConfidence', () => {
     });
   });
 });
+
+describe('generateExplanation for a label that agrees with the content', () => {
+  const {
+    generateExplanation: explain
+  } = require('../src/main/services/organization/suggestionRanker');
+
+  test('names both signals that point to the folder', () => {
+    expect(
+      explain({ folder: 'Finance', source: 'semantic', labelAgreement: true }, { name: 'q2.txt' })
+    ).toBe('The analysis and the file\'s meaning both point to "Finance"');
+  });
+});
