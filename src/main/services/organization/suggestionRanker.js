@@ -159,6 +159,11 @@ function generateExplanation(suggestion, file) {
     return explainReview(suggestion.review);
   }
 
+  // Routed because the analysis label and the content agree (routingDecision.js).
+  if (suggestion.labelAgreement) {
+    return `The analysis and the file's meaning both point to "${suggestion.folder}"`;
+  }
+
   // Routed because the file names the folder outright.
   if (suggestion.nameMatch) {
     const { kind, field, value } = suggestion.nameMatch;

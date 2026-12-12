@@ -17,11 +17,26 @@
  * --topic=library records search + graph lessons into tour-raw/library.
  * --topic=studio records settings, models, and naming into tour-raw/studio.
  * The default topic keeps the highlight capture in tour-raw/.
+ *
+ * STRATOSORT_TOUR_CAPTURE=screen records the real window with the Windows
+ * desktop grabber (ddagrab) at 2560×1440, 60 fps, into tour-raw/app.mkv instead
+ * of Playwright's 25 fps VP8 page video. It needs a visible window, so it
+ * implies headed: leave the screen alone while it runs.
+ *
+ * STRATOSORT_TOUR_LIBRARY_DIR=<dir> analyzes every file in <dir> off camera,
+ * after the organize beat, so Knowledge OS search, graph and Atlas have a real
+ * library behind them. Only point it at files that are fine to show.
+ *
+ * STRATOSORT_TOUR_ROUTING=<auto|embedding|hybrid|llm> sets the Smart Folder
+ * routing setting before the take (Settings > Smart Folder routing).
+ *
+ * STRATOSORT_TOUR_THEME=<primary|light|dark> picks the app color theme
+ * (Settings > Appearance) before the capture starts.
  */
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
-const { execSync, spawnSync } = require('child_process');
+const { execSync, spawn, spawnSync } = require('child_process');
 
 const {
   launchApp,
@@ -35,7 +50,12 @@ const { NavigationPage } = require('../test/e2e/helpers/pageObjects');
 const { PHASES } = require('../test/e2e/helpers/testFixtures');
 const { waitForLoadedTextModel } = require('../test/e2e/helpers/liveLlm');
 
-const TOUR_HEADED = process.env.STRATOSORT_TOUR_HEADED === '1';
+const SCREEN_CAPTURE = process.env.STRATOSORT_TOUR_CAPTURE === 'screen';
+const TOUR_HEADED = process.env.STRATOSORT_TOUR_HEADED === '1' || SCREEN_CAPTURE;
+const LIBRARY_DIR = process.env.STRATOSORT_TOUR_LIBRARY_DIR || '';
+const ROUTING_MODE = process.env.STRATOSORT_TOUR_ROUTING || '';
+const THEME = process.env.STRATOSORT_TOUR_THEME || '';
+const THEME_LABELS = { primary: 'Primary', light: 'Light', dark: 'Dark' };
 const ANALYSIS_WAIT_MS = 50 * 60 * 1000;
 const EMBEDDING_WAIT_MS = 5 * 60 * 1000;
 const KOS_WAIT_MS = 3 * 60 * 1000;
@@ -83,11 +103,19 @@ const DEMO_FOLDERS = [
 
 // Record at the how-to output aspect so nothing is cropped or padded later.
 const CAPTURE = { width: 1440, height: 810 };
+// Screen capture size in physical pixels. The page is zoomed so its CSS
+// viewport stays CAPTURE: same layout and cut timings, 1.78× the pixels.
+const SCREEN = { width: 2560, height: 1440, fps: 60 };
 
 // Knowledge OS beats phrased the way a person would actually ask.
 const SEARCH_QUERY = 'how warming affects wildlife';
 const CHAT_QUESTION = 'Summarize the arctic sea ice report in two sentences.';
 const CHAT_WAIT_MS = 4 * 60 * 1000;
+// A small local model sometimes answers with no sources, runs to its token limit
+// or returns raw JSON. Ask again in a new chat rather than film that.
+const CHAT_ATTEMPTS = 3;
+const FAILED_CHAT_REPLY =
+  /didn't find any documents|Response cut short|^s*[{[]|"(?:text|answer|citations)"s*:/im;
 
 const DEMO_FILES = [
   { rel: path.join('finance', 'annual-budget-forecast-2026.txt'), folder: 'Finance' },
@@ -154,6 +182,22 @@ function prepareWorkspace() {
     };
   });
 
+  // Kept out of the demo inbox: the Discover beat counts exactly the six demo files.
+  const extraDir = LIBRARY_DIR
+    ? fs.mkdtempSync(path.join(os.tmpdir(), 'stratosort-tour-extra-'))
+    : '';
+  const extraFiles = LIBRARY_DIR
+    ? fs
+        .readdirSync(LIBRARY_DIR, { withFileTypes: true })
+        .filter((entry) => entry.isFile())
+        .map((entry) => {
+          const dest = path.join(extraDir, entry.name);
+          fs.copyFileSync(path.join(LIBRARY_DIR, entry.name), dest);
+          return { path: dest, name: entry.name };
+        })
+    : [];
+  if (LIBRARY_DIR) console.log(`[tour] ${extraFiles.length} library files from ${LIBRARY_DIR}`);
+
   const folders = DEMO_FOLDERS.map((entry) => {
     const folderPath = path.join(libraryDir, entry.name);
     fs.mkdirSync(folderPath, { recursive: true });
@@ -189,7 +233,16 @@ function prepareWorkspace() {
       2
     )
   );
-  return { inboxDir, libraryDir, userDataDir, files, folders, modelsLinked };
+  return {
+    inboxDir,
+    libraryDir,
+    userDataDir,
+    extraDir,
+    files,
+    extraFiles,
+    folders,
+    modelsLinked
+  };
 }
 
 function linkHostModels(userDataDir) {
@@ -231,7 +284,13 @@ function unlinkHostModels(userDataDir) {
 function cleanupWorkspace(workspace) {
   if (!workspace) return;
   unlinkHostModels(workspace.userDataDir);
-  for (const dir of [workspace.inboxDir, workspace.libraryDir, workspace.userDataDir]) {
+  const dirs = [
+    workspace.inboxDir,
+    workspace.libraryDir,
+    workspace.userDataDir,
+    workspace.extraDir
+  ];
+  for (const dir of dirs.filter(Boolean)) {
     try {
       fs.rmSync(dir, { recursive: true, force: true, maxRetries: 2, retryDelay: 200 });
     } catch {
@@ -268,15 +327,21 @@ function nowSec() {
 /**
  * Clapperboard. Neither the Electron spawn time nor the page's timeOrigin is
  * where Playwright's video actually starts, so flash a white frame at a known
- * clock time and let finalize find it in the footage.
+ * clock time and let finalize find it in the footage. Black comes first so the
+ * dark→white edge exists in the light theme too, whose UI is already bright.
  */
 async function clapper(window) {
   await window.evaluate(() => {
     const flash = document.createElement('div');
     flash.id = 'stratosort-tour-clapper';
     flash.style.cssText =
-      'position:fixed;inset:0;background:#fff;z-index:2147483647;pointer-events:none;';
+      'position:fixed;inset:0;background:#000;z-index:2147483647;pointer-events:none;';
     document.body.appendChild(flash);
+  });
+  await hold(window, 300);
+  await window.evaluate(() => {
+    const flash = document.getElementById('stratosort-tour-clapper');
+    if (flash) flash.style.background = '#fff';
   });
   clapAt = nowSec();
   await hold(window, 320);
@@ -317,6 +382,116 @@ function findClapperFrame(video, maxSeconds = 120) {
     previousDark = luma < 120;
   }
   return null;
+}
+
+/**
+ * Size the window so its content is SCREEN physical pixels, pin it on top in the
+ * corner of the work area, and zoom the page back to the CAPTURE viewport.
+ * Returns the content's top-left in the monitor's physical pixels.
+ */
+async function placeWindowForScreenCapture(app) {
+  return evaluateInMain(
+    app,
+    ({ BrowserWindow, screen }, { width, height, cssWidth }) => {
+      const win = BrowserWindow.getAllWindows().find((candidate) => {
+        try {
+          return !String(candidate.webContents.getURL() || '').startsWith('devtools:');
+        } catch {
+          return true;
+        }
+      });
+      if (!win) return null;
+      const display = screen.getPrimaryDisplay();
+      const sf = display.scaleFactor;
+      // One spare logical pixel each way so rounding never pulls the frame edge in.
+      const w = Math.ceil(width / sf) + 1;
+      const h = Math.ceil(height / sf) + 1;
+      win.setAlwaysOnTop(true, 'screen-saver');
+      win.setContentBounds({
+        x: display.workArea.x + 16,
+        y: display.workArea.y + 16,
+        width: w,
+        height: h
+      });
+      win.webContents.setZoomFactor(w / cssWidth);
+      win.show();
+      win.focus();
+      const bounds = win.getContentBounds();
+      return {
+        x: Math.ceil((bounds.x - display.bounds.x) * sf),
+        y: Math.ceil((bounds.y - display.bounds.y) * sf),
+        fits:
+          (bounds.x - display.bounds.x) * sf + width <= display.size.width * sf &&
+          (bounds.y - display.bounds.y) * sf + height <= display.size.height * sf
+      };
+    },
+    { width: SCREEN.width, height: SCREEN.height, cssWidth: CAPTURE.width }
+  );
+}
+
+/** @type {import('child_process').ChildProcess | null} */
+let screenRecorder = null;
+
+/**
+ * Desktop Duplication frames stay on the GPU into Quick Sync (about 60 fps at
+ * 1440p on a hybrid laptop). NVENC cannot open the iGPU's D3D11 frames, so its
+ * fallback reads them back first, which tops out nearer 45 fps.
+ */
+async function startScreenCapture(region) {
+  fs.mkdirSync(VIDEO_DIR, { recursive: true });
+  const out = path.join(VIDEO_DIR, 'app.mkv');
+  const grab =
+    `ddagrab=output_idx=0:framerate=${SCREEN.fps}:draw_mouse=0` +
+    `:offset_x=${region.x}:offset_y=${region.y}:video_size=${SCREEN.width}x${SCREEN.height}`;
+  const gop = ['-g', String(SCREEN.fps * 2)];
+  const encoders = [
+    [`${grab},hwmap=derive_device=qsv,format=qsv`, ['-c:v', 'h264_qsv', '-global_quality', '12']],
+    [
+      `${grab},hwdownload,format=bgra`,
+      ['-c:v', 'h264_nvenc', '-preset', 'p5', '-rc', 'constqp', '-qp', '12']
+    ]
+  ];
+  for (const [graph, codec] of encoders) {
+    const child = spawn(
+      'ffmpeg',
+      ['-hide_banner', '-loglevel', 'error', '-y', '-filter_complex', graph, ...codec, ...gop, out],
+      { stdio: ['pipe', 'ignore', 'pipe'] }
+    );
+    let stderr = '';
+    child.stderr?.on('data', (chunk) => {
+      stderr += chunk;
+    });
+    const exited = await new Promise((resolve) => {
+      const timer = setTimeout(() => resolve(false), 3000);
+      child.once('exit', () => {
+        clearTimeout(timer);
+        resolve(true);
+      });
+    });
+    if (!exited) {
+      screenRecorder = child;
+      console.log(
+        `[tour] screen capture ${codec[1]} ${SCREEN.width}x${SCREEN.height}@${SCREEN.fps} → app.mkv`
+      );
+      return true;
+    }
+    console.warn(`[tour] ${codec[1]} capture failed: ${stderr.trim().slice(-300)}`);
+  }
+  return false;
+}
+
+async function stopScreenCapture() {
+  const child = screenRecorder;
+  if (!child) return;
+  screenRecorder = null;
+  const done = new Promise((resolve) => child.once('exit', resolve));
+  child.stdin?.write('q');
+  child.stdin?.end();
+  const finished = await Promise.race([
+    done.then(() => true),
+    new Promise((resolve) => setTimeout(() => resolve(false), 20000))
+  ]);
+  if (!finished) child.kill();
 }
 
 async function installTourPointer(window) {
@@ -387,6 +562,14 @@ async function markAction(window, id, { ok = true } = {}) {
   );
 }
 
+/** Drop earlier marks for id, so the composer cuts on the next one (it takes the first). */
+function unmarkAction(id) {
+  for (let i = tourActions.length - 1; i >= 0; i -= 1) {
+    if (tourActions[i].id === id) tourActions.splice(i, 1);
+  }
+  persistActions();
+}
+
 async function movePointer(window, locator, steps = 32) {
   await locator.waitFor({ state: 'visible', timeout: 15000 });
   await locator.scrollIntoViewIfNeeded().catch(() => {});
@@ -416,6 +599,9 @@ async function moveAndClick(window, locator, id) {
 }
 
 async function shot(window, name) {
+  // A Playwright screenshot re-renders the page at its unzoomed size for a few
+  // frames, which the desktop grabber records as a shrunken window.
+  if (SCREEN_CAPTURE) return null;
   const file = path.join(STILLS_DIR, `${name}.png`);
   await window.screenshot({ path: file, animations: 'disabled' });
   console.log(`[tour] still ${name}`);
@@ -675,6 +861,43 @@ async function quietNotifications(window) {
     .catch(() => {});
 }
 
+/** The Smart Folder routing setting for the take, when STRATOSORT_TOUR_ROUTING names one. */
+async function applyRoutingMode(window) {
+  if (!ROUTING_MODE) return;
+  await window.evaluate(
+    (mode) => window.electronAPI?.settings?.update?.('smartFolderRoutingMode', mode),
+    ROUTING_MODE
+  );
+  console.log(`[tour] smart folder routing=${ROUTING_MODE}`);
+}
+
+/**
+ * The app color theme for the take, when STRATOSORT_TOUR_THEME names one. Set
+ * through Settings > Appearance before the capture starts, so the panel is
+ * never on camera.
+ */
+async function applyTheme(window) {
+  if (!THEME) return;
+  const label = THEME_LABELS[THEME];
+  if (!label) throw new Error(`[tour] unknown STRATOSORT_TOUR_THEME "${THEME}"`);
+  const nav = new NavigationPage(window);
+  if (!(await nav.openSettings())) throw new Error('[tour] settings did not open');
+  const expandAll = window.locator('button[aria-label="Expand all settings sections"]').first();
+  if (await expandAll.isVisible().catch(() => false)) await expandAll.click();
+  const button = window
+    .getByRole('group', { name: 'App color theme' })
+    .getByRole('button', { name: label });
+  await button.click({ timeout: 10_000 });
+  await window.waitForFunction(
+    (theme) => document.documentElement.getAttribute('data-theme') === theme,
+    THEME,
+    { timeout: 5000 }
+  );
+  await window.keyboard.press('Escape').catch(() => {});
+  await hold(window, 400);
+  console.log(`[tour] theme=${THEME}`);
+}
+
 /** A reused profile can still be showing old analysis toasts (a .zip at 70%, and so on). */
 async function dismissLeftoverNotices(window) {
   for (let i = 0; i < 6; i += 1) {
@@ -685,8 +908,8 @@ async function dismissLeftoverNotices(window) {
   }
 }
 
-async function waitForIndexedFiles(window, minCount) {
-  const deadline = Date.now() + EMBEDDING_WAIT_MS;
+async function waitForIndexedFiles(window, minCount, timeoutMs = EMBEDDING_WAIT_MS) {
+  const deadline = Date.now() + timeoutMs;
   let last = -1;
   while (Date.now() < deadline) {
     const files = await window.evaluate(async () => {
@@ -707,6 +930,33 @@ async function waitForIndexedFiles(window, minCount) {
   }
   console.warn('[tour] embedding index still short of', minCount);
   return false;
+}
+
+/**
+ * Off-camera: drop the extra library on Discover and wait until it is embedded.
+ * No marks are recorded here, so no cut can land on this footage.
+ */
+async function loadExtraLibrary(window, nav, workspace) {
+  const { extraFiles, files } = workspace;
+  if (extraFiles.length === 0) return;
+  await nav.goToPhase(PHASES.DISCOVER).catch(() => {});
+  await hold(window, 800);
+  await dropDemoFiles(window, extraFiles);
+  // A big batch first offers to try a small sample; the library needs every file.
+  const analyzeAll = window.getByRole('button', { name: /^Analyze all \d+ files$/i });
+  if (
+    await analyzeAll
+      .waitFor({ state: 'visible', timeout: 8000 })
+      .then(() => true)
+      .catch(() => false)
+  ) {
+    await analyzeAll.click();
+  }
+  // A file or two may fail to analyze; the library still makes the point.
+  const need = files.length + Math.floor(extraFiles.length * 0.9);
+  const indexed = await waitForIndexedFiles(window, need, ANALYSIS_WAIT_MS);
+  console.log(`[tour] extra library indexed=${indexed}`);
+  await dismissLeftoverNotices(window);
 }
 
 async function openKnowledgeOs(window) {
@@ -743,6 +993,12 @@ async function populateSearch(window) {
   await moveTo(window, field.first());
   await typeVisible(field.first(), SEARCH_QUERY, 48);
   await hold(window, 400);
+  // Close the recent-search dropdown, which otherwise covers the results and
+  // their View in Graph button. Tab closes it; Escape could close the dialog.
+  await field
+    .first()
+    .press('Tab')
+    .catch(() => {});
   const result = window.locator('.search-result-item').first();
   const appeared = await result
     .waitFor({ state: 'visible', timeout: KOS_WAIT_MS })
@@ -793,6 +1049,37 @@ async function populateChat(window) {
       await markAction(window, 'chat-persona', { ok: false });
     }
   }
+  for (let attempt = 1; attempt <= CHAT_ATTEMPTS; attempt += 1) {
+    if (attempt > 1) {
+      unmarkAction('chat-send');
+      await window
+        .getByRole('button', { name: /New chat/i })
+        .first()
+        .click({ timeout: 5000 })
+        .catch(() => {});
+      await hold(window, 800);
+    }
+    const reply = await askChat(window, input);
+    if (reply === 'none') break;
+    if (reply === 'failed') {
+      console.warn(`[tour] chat reply ${attempt}/${CHAT_ATTEMPTS} failed; asking in a new chat`);
+      continue;
+    }
+    const transcript = window.getByRole('log', { name: 'Chat transcript' });
+    await moveTo(window, transcript, 'chat');
+    await hold(window, 2500);
+    return true;
+  }
+  console.warn('[tour] chat never answered; beat will be left out of the cuts');
+  await markAction(window, 'chat', { ok: false });
+  return false;
+}
+
+/**
+ * Ask CHAT_QUESTION and wait for the streamed answer: 'ready', 'failed' (a reply
+ * the tour should not show) or 'none' (no answer before CHAT_WAIT_MS).
+ */
+async function askChat(window, input) {
   await moveTo(window, input);
   await typeVisible(input, CHAT_QUESTION, 42);
   const send = window.getByRole('button', { name: 'Send message' });
@@ -836,18 +1123,40 @@ async function populateChat(window) {
       .replace(/\s+/g, ' ')
       .trim();
     if (!hasError && stripped.length > 80) {
-      console.log('[tour] chat reply ready');
-      const transcript = window.getByRole('log', { name: 'Chat transcript' });
-      await moveTo(window, transcript, 'chat');
-      // Let the answer finish streaming on camera.
+      // Let the answer finish streaming before judging it.
       await hold(window, 3500);
-      return true;
+      const final = await window
+        .getByRole('log', { name: 'Chat transcript' })
+        .innerText()
+        .catch(() => '');
+      const answer = String(final).split(CHAT_QUESTION).pop() || '';
+      if (FAILED_CHAT_REPLY.test(answer.replace(/^s*ASSISTANTs*/i, ''))) return 'failed';
+      console.log('[tour] chat reply ready');
+      return 'ready';
     }
     await hold(window, 1000);
   }
-  console.warn('[tour] chat never answered; beat will be left out of the cuts');
-  await markAction(window, 'chat', { ok: false });
-  return false;
+  return 'none';
+}
+
+/**
+ * First node from `start` whose centre is not under the stats strip, a minimap or a
+ * panel. With a real library the layout puts nodes behind those, and a forced click
+ * there lands on whatever covers it (the Near-dupes chip opens the dedupe dialog).
+ */
+async function clickableNode(nodes, count, start = 0) {
+  for (let i = start; i < count; i += 1) {
+    const node = nodes.nth(i);
+    const onTop = await node
+      .evaluate((el) => {
+        const box = el.getBoundingClientRect();
+        const hit = document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2);
+        return Boolean(hit && el.contains(hit));
+      })
+      .catch(() => false);
+    if (onTop) return node;
+  }
+  return null;
 }
 
 async function populateGraph(window) {
@@ -912,7 +1221,7 @@ async function populateGraph(window) {
     await markAction(window, 'relate-zoom-in', { ok: false });
   }
 
-  const node = nodes.first();
+  const node = (await clickableNode(nodes, count)) || nodes.first();
   await movePointer(window, node).catch(() => {});
   await markAction(window, 'relate');
   await node.click({ timeout: 5000, force: true }).catch((err) => {
@@ -939,8 +1248,8 @@ async function populateGraph(window) {
     await markAction(window, 'relate-zoom-out', { ok: false });
   }
 
-  const second = nodes.nth(Math.min(count - 1, 2));
-  if (count > 1 && (await second.isVisible().catch(() => false))) {
+  const second = await clickableNode(nodes, count, Math.min(count - 1, 2));
+  if (second) {
     await movePointer(window, second).catch(() => {});
     await markAction(window, 'relate-2');
     await second.click({ timeout: 5000, force: true }).catch((err) => {
@@ -968,11 +1277,20 @@ async function showAtlas(window) {
     await markAction(window, 'atlas', { ok: false });
     return false;
   }
+  // A dialog left open by the graph (dedupe, node details) would swallow the tab click.
+  const resolveDialog = window.getByRole('dialog').filter({ hasText: /Resolve duplicates/i });
+  if (await resolveDialog.isVisible().catch(() => false)) {
+    await window.keyboard.press('Escape').catch(() => {});
+    await hold(window, 400);
+  }
   if (!(await clickTab(window, 'Atlas'))) return false;
+  // Let the tab mount so "Projecting…" is on screen before the wait below reads it.
+  await hold(window, 1500);
   const projecting = window.getByText(/Projecting your library/i);
   const empty = window.getByText(/No embedded documents yet/i);
   const smallLibrary = window.getByText(/more meaningful as you analyze more files/i);
-  const deadline = Date.now() + 25000;
+  // A first UMAP fit over a real library can take a minute or more.
+  const deadline = Date.now() + 120000;
   while (Date.now() < deadline && (await projecting.isVisible().catch(() => false))) {
     await hold(window, 500);
   }
@@ -1034,7 +1352,16 @@ async function reviewOneFile(window) {
   const current = String(await combo.innerText().catch(() => ''))
     .replace(/\s+/g, ' ')
     .trim();
-  const target = /nature/i.test(current) ? 'Research' : 'Nature';
+  // Show the folder menu, then keep the folder the model chose. Picking another
+  // one would put a demo file in the wrong folder on camera.
+  const target = DEMO_FOLDERS.map((f) => f.name).find((name) =>
+    new RegExp(`\\b${name}\\b`, 'i').test(current)
+  );
+  if (!target) {
+    console.warn(`[tour] category "${current}" is not a demo folder; skipping the menu`);
+    await markAction(window, 'organize-category', { ok: false });
+    return false;
+  }
   await moveAndClick(window, combo, 'organize-category');
   const option = window.getByRole('option', { name: new RegExp(`^${target}\\b`, 'i') }).first();
   const opened = await option
@@ -1406,12 +1733,14 @@ async function run() {
     STRATOSORT_FORCE_SOFTWARE_GPU: '0',
     ELECTRON_DISABLE_GPU: '0'
   };
+  // Compose prefers app.mkv, so a capture from the other mode must not linger.
+  fs.rmSync(path.join(VIDEO_DIR, SCREEN_CAPTURE ? 'app.webm' : 'app.mkv'), { force: true });
   let launched;
   try {
     launched = await launchApp({
       headed: TOUR_HEADED,
       userDataDir: workspace.userDataDir,
-      recordVideo: { dir: VIDEO_DIR, size: { ...CAPTURE } },
+      ...(SCREEN_CAPTURE ? {} : { recordVideo: { dir: VIDEO_DIR, size: { ...CAPTURE } } }),
       env
     });
   } catch (err) {
@@ -1433,12 +1762,29 @@ async function run() {
     window = await preferAppWindow(app, window);
     window.setDefaultTimeout(60_000);
     await quietNotifications(window);
+    await applyRoutingMode(window);
+    await applyTheme(window);
     await dismissLeftoverNotices(window);
     await installTourPointer(window);
+    if (SCREEN_CAPTURE) {
+      const region = await placeWindowForScreenCapture(app);
+      if (!region?.fits) {
+        throw new Error(
+          `[tour] a ${SCREEN.width}x${SCREEN.height} window does not fit this display (${JSON.stringify(region)})`
+        );
+      }
+      await hold(window, 1200);
+      if (!(await startScreenCapture(region)))
+        throw new Error('[tour] screen capture did not start');
+      // Quick Sync takes a moment to reach full rate; flash once it has.
+      await hold(window, 2500);
+    }
     await clapper(window);
     await evaluateInMain(
       app,
-      ({ BrowserWindow }, { headed, width, height }) => {
+      ({ BrowserWindow }, { headed, width, height, placed }) => {
+        // Screen capture already sized and zoomed the window before recording.
+        if (placed) return true;
         const wins = BrowserWindow.getAllWindows().filter((win) => {
           try {
             return !String(win.webContents.getURL() || '').startsWith('devtools:');
@@ -1462,13 +1808,14 @@ async function run() {
         }
         return true;
       },
-      { headed: TOUR_HEADED, ...CAPTURE }
+      { headed: TOUR_HEADED, ...CAPTURE, placed: SCREEN_CAPTURE }
     );
     await hold(window, 600);
     await installTourPointer(window);
     await captureModelWizard(window);
     await installTourPointer(window);
     await quietNotifications(window);
+    await applyRoutingMode(window);
     await dismissLeftoverNotices(window);
 
     const nav = new NavigationPage(window);
@@ -1626,6 +1973,7 @@ async function run() {
         console.warn('[tour] Organize move control not ready; skipping move.');
       }
 
+      await loadExtraLibrary(window, nav, workspace);
       const indexed = await waitForIndexedFiles(window, Math.max(3, workspace.files.length - 2));
       console.log(`[tour] knowledge OS index ready=${indexed}`);
       await openKnowledgeOs(window);
@@ -1678,12 +2026,14 @@ async function run() {
   } finally {
     persistActions();
     console.log(`[tour] wrote ${tourActions.length} mouse actions`);
+    await stopScreenCapture();
     await Promise.race([closeApp(app), new Promise((resolve) => setTimeout(resolve, 30000))]);
     await new Promise((resolve) => setTimeout(resolve, 2500));
     try {
-      const capture = finalizeCapturedVideo();
+      const capturePath = path.join(VIDEO_DIR, SCREEN_CAPTURE ? 'app.mkv' : 'app.webm');
+      const capture = SCREEN_CAPTURE ? fs.existsSync(capturePath) : finalizeCapturedVideo();
       if (capture && clapAt >= 0) {
-        const flashAt = findClapperFrame(path.join(VIDEO_DIR, 'app.webm'));
+        const flashAt = findClapperFrame(capturePath);
         if (flashAt === null) {
           console.warn('[tour] clapper flash not found in footage; videoOffset left at 0');
         } else {

@@ -6,12 +6,14 @@
  *   npm run tour:compose            (--short | --howto to build one)
  *
  * Reads:
- *   docs/walkthrough-assets/tour-raw/app.webm
+ *   docs/walkthrough-assets/tour-raw/app.mkv (screen capture) or app.webm (Playwright)
  *   docs/walkthrough-assets/tour-raw/actions.json
  *
  * Writes:
- *   docs/walkthrough-assets/how-to-use.mp4               (1920×1080)
+ *   docs/walkthrough-assets/how-to-use.mp4               (1920×1080, 2560×1440 from a 1440p capture)
  *   docs/walkthrough-assets/shorts/stratosort-short.mp4  (1080×1920, whole UI over a blurred fill)
+ *
+ * --music=<file> (or STRATOSORT_TOUR_MUSIC) lays a soundtrack under every output.
  *
  * The edit is built like a screen-recording director would cut it:
  *   - scenes, each one step of using the product, hard-cut inside and crossfaded between
@@ -31,7 +33,13 @@ const RAW_DIR = path.join(OUT_DIR, 'tour-raw');
 const SHORT_DIR = path.join(OUT_DIR, 'shorts');
 const LOGO = path.join(ROOT, 'assets', 'stratosort-logo.png');
 
-const FPS = 25;
+// Follows the capture: 60 for a screen capture, 25 for Playwright's page video.
+let FPS = 25;
+// Background music for every output, faded under the end card. --music=<file> or the env var.
+const MUSIC =
+  process.argv.find((arg) => arg.startsWith('--music='))?.slice('--music='.length) ||
+  process.env.STRATOSORT_TOUR_MUSIC ||
+  '';
 // Lessons still dissolve between steps. The how-to and the short cut hard:
 // a dissolve of two different screens reads as a mistake.
 const SCENE_XFADE = 0.35;
@@ -378,6 +386,7 @@ function lessonOutput(key, scenes) {
     size: [1920, 1080],
     zoomScale: 0.75,
     minScenes: 3,
+    highQuality: true,
     dest: () => path.join(OUT_DIR, 'lessons', `${key}.mp4`),
     frame: howToFilter,
     caption: lessonCaption,
@@ -448,7 +457,7 @@ function probeVideo(file) {
       '-select_streams',
       'v:0',
       '-show_entries',
-      'stream=width,height',
+      'stream=width,height,r_frame_rate',
       '-show_entries',
       'format=duration',
       '-of',
@@ -461,9 +470,11 @@ function probeVideo(file) {
     throw new Error(`ffprobe failed for ${file}`);
   }
   const info = JSON.parse(probe.stdout);
+  const [rateNum, rateDen] = String(info.streams?.[0]?.r_frame_rate || '0/1').split('/');
   return {
     width: Number(info.streams?.[0]?.width || 0),
     height: Number(info.streams?.[0]?.height || 0),
+    fps: Number(rateNum) / (Number(rateDen) || 1),
     duration: Number(info.format?.duration || 0)
   };
 }
@@ -480,7 +491,19 @@ function ffPath(file) {
 const even = (n) => Math.max(2, Math.floor(n / 2) * 2);
 const num = (n) => Number(n.toFixed(4)).toString();
 
-const X264 = ['-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-preset', 'fast', '-crf', '18'];
+// Standard HD video: limited range, BT.709. The desktop capture is full range (see extractClip),
+// and the tag keeps YouTube and LinkedIn from guessing when they re-encode.
+const BT709 = [
+  '-color_range',
+  'tv',
+  '-colorspace',
+  'bt709',
+  '-color_primaries',
+  'bt709',
+  '-color_trc',
+  'bt709'
+];
+const X264 = ['-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-preset', 'fast', '-crf', '18', ...BT709];
 // Near-lossless, but still H.264 High profile. CRF 0 (true lossless) makes x264 emit the
 // High 4:4:4 Predictive profile, which Chrome, Firefox and Safari cannot decode, so the published
 // tour and Short would not play in a browser or on the docs site.
@@ -494,10 +517,21 @@ const X264_HIGH_QUALITY = [
   '-preset',
   'slow',
   '-crf',
-  '12'
+  '12',
+  ...BT709
 ];
 
+// A clip is encoded three times before the final pass (cut, rough concat, caption), so the
+// high-quality outputs keep those steps lossless and spend the loss once, at the end.
+const X264_LOSSLESS = ['-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-preset', 'veryfast', '-qp', '0'];
+
+/** Encoder for intermediate files. */
 function videoEncode(output) {
+  return output?.highQuality ? X264_LOSSLESS : X264;
+}
+
+/** Encoder for the published file. */
+function finalEncode(output) {
   return output?.highQuality ? X264_HIGH_QUALITY : X264;
 }
 
@@ -505,11 +539,12 @@ function videoEncode(output) {
 // Capture
 
 function loadCapture(rawDir = RAW_DIR) {
-  const video = path.join(rawDir, 'app.webm');
+  const screen = path.join(rawDir, 'app.mkv');
+  const video = fs.existsSync(screen) ? screen : path.join(rawDir, 'app.webm');
   const actionsFile = path.join(rawDir, 'actions.json');
   if (!fs.existsSync(video) || !fs.existsSync(actionsFile)) {
     throw new Error(
-      'No live tour capture. Run `npm run tour:record` first (writes tour-raw/app.webm + actions.json).'
+      'No live tour capture. Run `npm run tour:record` first (writes tour-raw/app.webm or app.mkv + actions.json).'
     );
   }
   const payload = JSON.parse(fs.readFileSync(actionsFile, 'utf8'));
@@ -545,21 +580,29 @@ function findAction(actions, id) {
  * the real UI rectangle from the recorded viewport so no output shows padding
  * or loses the bottom action bar.
  */
-function contentRect(meta, actions) {
+function contentRect(meta, actions, video) {
+  // Windows 11 draws its 2px accent border over the top of a focused frameless window,
+  // and the screen capture sees it. Playwright's page video does not.
+  const y = video.endsWith('.mkv') ? 2 : 0;
   const sample = actions.find((entry) => entry.viewportWidth > 0 && entry.viewportHeight > 0);
   if (!sample) {
-    return { w: even(meta.width), h: even(meta.height), scale: 1 };
+    return { w: even(meta.width), h: even(meta.height - y), y, scale: 1 };
   }
   const scale = Math.min(meta.width / sample.viewportWidth, meta.height / sample.viewportHeight);
   return {
     w: even(Math.min(meta.width, sample.viewportWidth * scale)),
-    h: even(Math.min(meta.height, sample.viewportHeight * scale)),
+    h: even(Math.min(meta.height, sample.viewportHeight * scale) - y),
+    y,
     scale
   };
 }
 
-/** VP8 GOPs in this capture exceed 12s. Early cuts need a long preroll or they snap to t=0. */
-function seekPreroll(start) {
+/**
+ * VP8 GOPs in Playwright's capture exceed 12s. Early cuts need a long preroll or they snap
+ * to t=0. The screen capture has a keyframe every 2s.
+ */
+function seekPreroll(start, video) {
+  if (video.endsWith('.mkv')) return 4;
   return start < 120 ? 48 : 8;
 }
 
@@ -635,8 +678,11 @@ function keyframeExpr(keys, pick, T) {
  * zoompan truncates its pan to whole input pixels, so a slow move on the 1440-wide
  * capture steps by a visible pixel or two every frame. Sampling a 4× lanczos
  * enlargement makes that step a quarter-pixel and keeps the magnified UI sharp.
+ * A 2560-wide capture needs only 2× for the same step, at a quarter of the cost.
  */
-const CAMERA_SUPERSAMPLE = 4;
+function cameraSupersample(rect) {
+  return rect.w >= 2400 ? 2 : 4;
+}
 
 /**
  * Resolve camera keyframes into a zoompan filter, or null for a static wide shot.
@@ -649,7 +695,7 @@ function cameraFilter(cut, action, rect, duration, zoomScale) {
   const keys = cut.cam.map((key) => {
     if (Number.isFinite(key.z)) z = 1 + (key.z - 1) * zoomScale;
     if (key.focus === 'action' && action) {
-      focus = [action.x * rect.scale, action.y * rect.scale];
+      focus = [action.x * rect.scale, action.y * rect.scale - rect.y];
     } else if (Array.isArray(key.focus)) {
       focus = [key.focus[0] * rect.w, key.focus[1] * rect.h];
     }
@@ -663,11 +709,12 @@ function cameraFilter(cut, action, rect, duration, zoomScale) {
   if (keys.every((key) => key.z === 1)) return null;
 
   const T = `(on/${FPS})`;
+  const supersample = cameraSupersample(rect);
   const zoom = keyframeExpr(keys, (key) => key.z, T);
-  const cx = keyframeExpr(keys, (key) => key.cx * CAMERA_SUPERSAMPLE, T);
-  const cy = keyframeExpr(keys, (key) => key.cy * CAMERA_SUPERSAMPLE, T);
-  const sw = rect.w * CAMERA_SUPERSAMPLE;
-  const sh = rect.h * CAMERA_SUPERSAMPLE;
+  const cx = keyframeExpr(keys, (key) => key.cx * supersample, T);
+  const cy = keyframeExpr(keys, (key) => key.cy * supersample, T);
+  const sw = rect.w * supersample;
+  const sh = rect.h * supersample;
   // zoompan renders the native frame from the enlarged source, so it is
   // downscaling (sharp) and its whole-pixel pan is a quarter-pixel here.
   return [
@@ -684,25 +731,42 @@ function cameraFilter(cut, action, rect, duration, zoomScale) {
 // ---------------------------------------------------------------------------
 // Framing
 
-/** Whole UI centered on 9:16; the blurred fill is the UI body, not the navbar. */
+/**
+ * Landscape outputs follow the capture up to 1440p; the Short stays 1080×1920.
+ * `k` scales every layout number written for 1920×1080.
+ */
+function scaleOutput(output, meta) {
+  const landscape = output.size[0] > output.size[1];
+  const k = landscape && meta.height >= 1440 ? 4 / 3 : 1;
+  if (k === 1) return { ...output, k };
+  const outro = Object.fromEntries(
+    Object.entries(output.outro).map(([name, size]) => [name, Math.round(size * k)])
+  );
+  return { ...output, k, size: output.size.map((n) => even(n * k)), outro };
+}
+
+/** Whole UI centered on 9:16; the blurred fill is the UI body, not the navbar (top 96 of 810). */
 function shortLetterboxFilter() {
   return [
     '[ui]split[srcbg][srcfg]',
-    `[srcbg]crop=iw:ih-96:0:96,scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920,${BLUR_BG}[bg]`,
-    '[srcfg]scale=1080:-2[fg]',
+    `[srcbg]crop=iw:ih*714/810:0:ih*96/810,scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920,${BLUR_BG}[bg]`,
+    '[srcfg]scale=1080:-2:flags=lanczos[fg]',
     '[bg][fg]overlay=(W-w)/2:(H-h)/2,format=yuv420p'
   ].join(';');
 }
 
 /** UI on top, an ink bar underneath for the step title so nothing in the product is covered. */
-function howToFilter() {
-  const stageH = 1080 - 84;
+function howToFilter(ctx) {
+  const [w, h] = ctx.output.size;
+  const stageH = even(h - 84 * ctx.output.k);
   return [
     '[ui]split[srcbg][srcfg]',
-    `[srcbg]scale=1920:${stageH}:force_original_aspect_ratio=increase,crop=1920:${stageH},${BLUR_BG}[bg]`,
-    `[srcfg]scale=1920:${stageH}:force_original_aspect_ratio=decrease,scale=trunc(iw/2)*2:trunc(ih/2)*2,eq=contrast=1.02:saturation=1.01[fg]`,
+    `[srcbg]scale=${w}:${stageH}:force_original_aspect_ratio=increase,crop=${w}:${stageH},${BLUR_BG}[bg]`,
+    // No eq here: its contrast pivots on mid-gray and its saturation pulls near-grays green,
+    // which turned the dark theme's #14171a surfaces olive and crushed them.
+    `[srcfg]scale=${w}:${stageH}:force_original_aspect_ratio=decrease:flags=lanczos,scale=trunc(iw/2)*2:trunc(ih/2)*2[fg]`,
     '[bg][fg]overlay=(W-w)/2:(H-h)/2[stage]',
-    `[stage]pad=1920:1080:0:0:color=${INK},format=yuv420p`
+    `[stage]pad=${w}:${h}:0:0:color=${INK},format=yuv420p`
   ].join(';');
 }
 
@@ -710,7 +774,7 @@ function extractClip(ctx, cut, name) {
   const { workDir, video, actions, meta, rect, output } = ctx;
   const { start, real, speed, duration } = clipWindow(cut, actions, meta.duration);
   const action = cut.from ? null : findAction(actions, cut.id);
-  const coarse = Math.max(0, start - seekPreroll(start));
+  const coarse = Math.max(0, start - seekPreroll(start, video));
   const fine = start - coarse;
   const camera = cameraFilter(cut, action, rect, duration, output.zoomScale);
 
@@ -718,10 +782,13 @@ function extractClip(ctx, cut, name) {
     `trim=start=${num(fine)}:duration=${num(real)}`,
     `setpts=(PTS-STARTPTS)/${num(speed)}`,
     `fps=${FPS}`,
-    `crop=${rect.w}:${rect.h}:0:0`
+    `crop=${rect.w}:${rect.h}:0:${rect.y}`,
+    // The desktop grabber records full range (0-255); the cards and captions are limited
+    // (16-235). Convert so the UI and the end card share black and white levels.
+    'scale=in_range=auto:out_range=limited,format=yuv420p'
   ];
   if (camera) source.push(camera);
-  const graph = `[0:v]${source.join(',')}[ui];${output.frame()}`;
+  const graph = `[0:v]${source.join(',')}[ui];${output.frame(ctx)}`;
 
   console.log(
     `[media] ${name} ${cut.id} @ ${start.toFixed(2)} +${real.toFixed(2)}s` +
@@ -862,25 +929,27 @@ function shortCaption(ctx, scene, index, sceneDuration) {
 
 /** Lessons: the step title sits in the top corner so it does not cover zoom controls, previews, or the Close button. */
 function lessonCaption(ctx, scene, index, sceneDuration) {
+  const { k } = ctx.output;
   return drawText(ctx, `${index + 1}  ·  ${scene.title}`, {
     font: ctx.fonts.bold,
-    size: 36,
+    size: Math.round(36 * k),
     color: 'white',
-    x: 36,
-    y: 86,
+    x: Math.round(36 * k),
+    y: Math.round(86 * k),
     alpha: fadeAlpha(sceneDuration, 2.6),
-    box: { color: `${INK}@0.78`, pad: 14 }
+    box: { color: `${INK}@0.78`, pad: Math.round(14 * k) }
   });
 }
 
 /** Tour: the step title sits in the ink bar under the picture. */
 function howToCaption(ctx, scene, index, sceneDuration) {
+  const { k, size } = ctx.output;
   return drawText(ctx, `${index + 1}   ${scene.title}`, {
     font: ctx.fonts.bold,
-    size: 32,
+    size: Math.round(32 * k),
     color: 'white',
     x: '(w-text_w)/2',
-    y: '1080-42-th/2',
+    y: `${size[1]}-${Math.round(42 * k)}-th/2`,
     alpha: alignedAlpha(sceneDuration)
   });
 }
@@ -969,6 +1038,23 @@ function buildOutro(ctx) {
   return out;
 }
 
+/**
+ * The track from its first beat, padded if the video outlasts it, eased out across the
+ * end card and normalized to the -16 LUFS that web players expect.
+ */
+function musicFilter(total) {
+  const fadeOut = Math.min(OUTRO_SECONDS, total / 4);
+  return [
+    'apad',
+    `atrim=0:${num(total)}`,
+    'asetpts=PTS-STARTPTS',
+    'afade=t=in:st=0:d=0.3',
+    `afade=t=out:st=${num(total - fadeOut)}:d=${num(fadeOut)}:curve=qsin`,
+    'loudnorm=I=-16:TP=-1.5:LRA=11',
+    'aresample=48000'
+  ].join(',');
+}
+
 /** Hard-cut the story. Dissolve only into the end card, then fade the whole piece out. */
 function assemble(ctx, sceneFiles, dest) {
   const inputs = [...sceneFiles, buildOutro(ctx)];
@@ -976,7 +1062,7 @@ function assemble(ctx, sceneFiles, dest) {
   const storyFade = ctx.output.storyFade ?? SCENE_XFADE;
   const outroFade = ctx.output.outroFade ?? storyFade;
   const [w, h] = ctx.output.size;
-  const encode = videoEncode(ctx.output);
+  const encode = finalEncode(ctx.output);
   const storyCount = inputs.length - 1;
   const chain = [];
   let storyLabel = '[0:v]';
@@ -1012,20 +1098,19 @@ function assemble(ctx, sceneFiles, dest) {
   chain.push(
     `[joined]fade=t=in:st=0:d=0.25,fade=t=out:st=${num(elapsed - 0.5)}:d=0.5,format=yuv420p[v]`
   );
+  if (MUSIC) chain.push(`[${inputs.length}:a]${musicFilter(elapsed)}[a]`);
 
   const args = ['-y'];
   inputs.forEach((file) => args.push('-i', file));
+  if (MUSIC) args.push('-i', MUSIC);
+  else args.push('-f', 'lavfi', '-i', 'anullsrc=channel_layout=stereo:sample_rate=48000');
   args.push(
-    '-f',
-    'lavfi',
-    '-i',
-    'anullsrc=channel_layout=stereo:sample_rate=48000',
     '-filter_complex',
     chain.join(';'),
     '-map',
     '[v]',
     '-map',
-    `${inputs.length}:a`,
+    MUSIC ? '[a]' : `${inputs.length}:a`,
     '-t',
     num(elapsed),
     ...encode,
@@ -1046,7 +1131,7 @@ function assemble(ctx, sceneFiles, dest) {
 }
 
 function composeOutput(base, key) {
-  const output = OUTPUTS[key];
+  const output = scaleOutput(OUTPUTS[key], base.meta);
   const ctx = { ...base, key, output };
   const scenes = usableScenes(output.scenes, ctx.actions);
   if (scenes.length < (output.minScenes || 4)) {
@@ -1080,10 +1165,11 @@ function parseOnly() {
 function composeKeys(rawDir, keys) {
   const { video, actions, videoOffset, meta } = loadCapture(rawDir);
   const workDir = fs.mkdtempSync(path.join(os.tmpdir(), 'stratosort-media-'));
-  const rect = contentRect(meta, actions);
+  const rect = contentRect(meta, actions, video);
   const fonts = resolveFonts();
+  FPS = meta.fps >= 50 ? 60 : 25;
   console.log(
-    `[media] live capture ${meta.width}x${meta.height} ${meta.duration.toFixed(1)}s, ${actions.length} mouse actions, ui ${rect.w}x${rect.h}, clock offset ${videoOffset}s`
+    `[media] live capture ${meta.width}x${meta.height}@${FPS} ${meta.duration.toFixed(1)}s, ${actions.length} mouse actions, ui ${rect.w}x${rect.h}, clock offset ${videoOffset}s`
   );
   const base = { workDir, video, actions, meta, rect, fonts };
   keys.forEach((key) => composeOutput(base, key));
