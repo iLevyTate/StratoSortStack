@@ -45,6 +45,13 @@ jest.mock('../src/main/services/modelPathResolver', () => ({
   }))
 }));
 
+// Without an injected memory manager the service lazily requires LlamaService.
+// Loading the real module inside a test takes about a second on an idle
+// machine and far longer on a loaded one, which ate the test timeout.
+jest.mock('../src/main/services/LlamaService', () => ({
+  getInstance: jest.fn(() => null)
+}));
+
 const mockFsStat = jest.fn();
 const mockFsMkdir = jest.fn(async () => undefined);
 const mockFsLstat = jest.fn();
