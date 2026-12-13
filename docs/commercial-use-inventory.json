@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-13T07:03:17.224Z",
+  "generatedAt": "2026-12-13T08:32:57.726Z",
   "projectLicense": {
     "riskLevel": "allowed",
     "reason": "Project license is PolyForm Noncommercial 1.0.0 for personal/noncommercial use. Commercial rights are sold separately; third-party dependency obligations remain governed by their own licenses.",
@@ -12045,7 +12045,7 @@
     },
     {
       "packageName": "caniuse-lite",
-      "version": "1.0.30001830",
+      "version": "1.0.30001832",
       "license": "CC-BY-4.0",
       "riskLevel": "allowed",
       "directRuntime": false,
@@ -12656,7 +12656,7 @@
     },
     {
       "packageName": "cssnano",
-      "version": "10.0.2",
+      "version": "10.1.0",
       "license": "MIT",
       "riskLevel": "allowed",
       "directRuntime": false,
@@ -13287,7 +13287,7 @@
     },
     {
       "packageName": "electron",
-      "version": "45.6.2",
+      "version": "45.7.0",
       "license": "MIT",
       "riskLevel": "allowed",
       "directRuntime": false,
@@ -17277,7 +17277,7 @@
     },
     {
       "packageName": "knip",
-      "version": "6.54.0",
+      "version": "6.55.0",
       "license": "ISC",
       "riskLevel": "allowed",
       "directRuntime": false,
@@ -21252,7 +21252,7 @@
     },
     {
       "packageName": "tar",
-      "version": "8.1.5",
+      "version": "8.1.7",
       "license": "BlueOak-1.0.0",
       "riskLevel": "allowed",
       "directRuntime": true,
