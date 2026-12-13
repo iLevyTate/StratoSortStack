@@ -71,25 +71,17 @@ async function hashArchiveEntries(archive) {
     return entries;
   }
   if (archive.archiveType === 'tar.gz') {
-    /** @type {Promise<void>[]} */
-    const pending = [];
     await tar.t({
       file: archive.archivePath,
-      onReadEntry: (/** @type {any} */ entry) => {
+      // tar awaits this before reading the next entry, and the body must be
+      // consumed by then. Streamed: a runtime binary is tens of megabytes.
+      onEntry: async (/** @type {any} */ entry) => {
         if (entry.type !== 'File') return;
         const hash = crypto.createHash('sha256');
-        pending.push(
-          new Promise((resolve) => {
-            entry.on('data', (/** @type {Buffer} */ chunk) => hash.update(chunk));
-            entry.on('end', () => {
-              entries.set(entry.path, hash.digest('hex'));
-              resolve();
-            });
-          })
-        );
+        for await (const chunk of entry.body) hash.update(chunk);
+        entries.set(entry.path, hash.digest('hex'));
       }
     });
-    await Promise.all(pending);
     return entries;
   }
   throw new Error(`unsupported archive type: ${archive.archiveType}`);
