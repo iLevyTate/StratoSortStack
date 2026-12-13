@@ -151,7 +151,17 @@ module.exports = (env, argv) => {
         resourceRegExp: /^(async_hooks|crypto|perf_hooks)$/
       }),
       // FIX: Only extract CSS in production mode (dev uses style-loader for HMR)
-      ...(isProduction ? [new MiniCssExtractPlugin({ filename: 'styles.css' })] : []),
+      ...(isProduction
+        ? [
+            new MiniCssExtractPlugin({
+              // Keep the renderer shell's timed asset stable. CSS pulled into
+              // other initial or lazy chunks needs a separate output name.
+              filename: ({ chunk }) =>
+                chunk.name === 'renderer' ? 'styles.css' : 'styles.[id].css',
+              chunkFilename: 'styles.[id].css'
+            })
+          ]
+        : []),
       // FIX: Use isDevServer variable for consistency
       ...(isDevServer ? [new ReactRefreshWebpackPlugin({ overlay: false })] : []),
       ...(isAnalyze ? [new BundleAnalyzerPlugin({ analyzerMode: 'static' })] : [])

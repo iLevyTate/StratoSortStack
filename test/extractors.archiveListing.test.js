@@ -10,6 +10,11 @@ const fs = require('fs');
 const zlib = require('zlib');
 const tar = require('tar');
 
+// jsdom does not expose the Web Streams API provided by the Node runtime.
+const { ReadableStream, WritableStream } = require('node:stream/web');
+global.ReadableStream ??= ReadableStream;
+global.WritableStream ??= WritableStream;
+
 const { logger } = require('./mocks/logger');
 const {
   describeArchive,
@@ -41,12 +46,12 @@ function writeSourceFiles(names) {
 /**
  * Build a real tar (or tgz) in memfs.
  * @param {string} file destination path
- * @param {string[]} entries names passed to tar.c (relative to cwd)
+ * @param {string[]} entries names passed to tar.createSync (relative to cwd)
  * @param {{ gzip?: boolean, files?: string[] }} [opts] files defaults to entries
  */
 function buildTar(file, entries, opts = {}) {
   const cwd = writeSourceFiles(opts.files || entries);
-  tar.c({ sync: true, file, cwd, gzip: opts.gzip === true }, entries);
+  tar.createSync({ file, cwd, gzip: opts.gzip === true, fs }, entries);
   return file;
 }
 
@@ -93,7 +98,7 @@ function junkBytes(length) {
 
 /**
  * Hand-build a single POSIX ustar header block so tests can forge fields that
- * tar.c would never write (control characters, impossible sizes).
+ * tar.createSync would never write (control characters, impossible sizes).
  * @param {string} name entry path (Latin-1, < 100 bytes)
  * @param {number} size declared body size in bytes
  * @param {'0' | '5'} [type] '0' = regular file, '5' = directory
@@ -202,6 +207,20 @@ describe('describeArchive - tar', () => {
 
     expect(result.summary).toBe('TAR archive with 1 entry');
     expect(result.entryNames).toEqual(['only.txt']);
+  });
+
+  test('continues listing after a file body spans multiple read chunks', async () => {
+    const files = ['large.bin', 'after.txt'];
+    const cwd = writeSourceFiles(files);
+    fs.writeFileSync(`${cwd}/large.bin`, Buffer.alloc(768 * 1024, 0x20));
+    const file = `${FIXTURES}/multichunk.tar`;
+    tar.createSync({ file, cwd, fs }, files);
+
+    const result = await describeArchive(file);
+
+    expect(result.entryNames).toEqual(files);
+    expect(result.totalEntries).toBe(2);
+    expect(result.truncated).toBe(false);
   });
 
   test('caps entry names at maxEntries but still counts every entry when cheap', async () => {

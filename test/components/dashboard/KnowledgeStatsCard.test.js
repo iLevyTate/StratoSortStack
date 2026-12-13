@@ -2,11 +2,19 @@
  * @jest-environment jsdom
  */
 import React from 'react';
-import { act, render, screen, waitFor } from '@testing-library/react';
+import { act, render, screen } from '@testing-library/react';
 import KnowledgeStatsCard from '../../../src/renderer/components/dashboard/KnowledgeStatsCard';
 
 // formatBytes(5.5 * 1024 * 1024 * 1024) → "5.50 GB"
 // (value=5.5, precision=2 because value<10, output `${5.5.toFixed(2)} GB`)
+
+// Resolve the mocked IPC call inside React's act boundary. These cases do
+// not exercise retry timers and should not depend on a polling deadline.
+async function renderWithStats() {
+  await act(async () => {
+    render(<KnowledgeStatsCard />);
+  });
+}
 
 describe('KnowledgeStatsCard', () => {
   beforeEach(() => {
@@ -25,8 +33,8 @@ describe('KnowledgeStatsCard', () => {
   });
 
   test('renders years covered, items, storage, and categories from statistics', async () => {
-    render(<KnowledgeStatsCard />);
-    await waitFor(() => expect(screen.getByText(/2016 to 2026/)).toBeTruthy());
+    await renderWithStats();
+    expect(screen.getByText(/2016 to 2026/)).toBeTruthy();
     expect(screen.getByText(/10 years/i)).toBeTruthy();
     expect(screen.getByText('1,234')).toBeTruthy();
     // formatBytes uses value.toFixed(2) for values < 10 → "5.50 GB"
@@ -43,10 +51,8 @@ describe('KnowledgeStatsCard', () => {
       newestContentDate: null,
       isEmpty: true
     });
-    render(<KnowledgeStatsCard />);
-    await waitFor(() =>
-      expect(screen.getByText(/analyze files to build your knowledge layer/i)).toBeTruthy()
-    );
+    await renderWithStats();
+    expect(screen.getByText(/analyze files to build your knowledge layer/i)).toBeTruthy();
   });
 
   test('shows the UNAVAILABLE state when IPC degrades to a bare success envelope [F-164]', async () => {
@@ -104,15 +110,15 @@ describe('KnowledgeStatsCard', () => {
       newestContentDate: '2026-11-16',
       isEmpty: false
     });
-    render(<KnowledgeStatsCard />);
-    await waitFor(() => expect(screen.getByText('2026')).toBeTruthy());
+    await renderWithStats();
+    expect(screen.getByText('2026')).toBeTruthy();
     expect(screen.queryByText(/2026 to 2026/)).toBeNull();
   });
 
   test('shows the unavailable state instead of loading forever when the API returns nothing', async () => {
     window.electronAPI.analysisHistory.getStatistics.mockResolvedValueOnce(undefined);
-    render(<KnowledgeStatsCard />);
-    await waitFor(() => expect(screen.getByText(/knowledge stats unavailable/i)).toBeTruthy());
+    await renderWithStats();
+    expect(screen.getByText(/knowledge stats unavailable/i)).toBeTruthy();
   });
 
   test('falls back to analyzed-at span when no content dates exist', async () => {
@@ -127,7 +133,7 @@ describe('KnowledgeStatsCard', () => {
       newestAnalysis: '2026-07-01T12:00:00.000Z',
       isEmpty: false
     });
-    render(<KnowledgeStatsCard />);
-    await waitFor(() => expect(screen.getByText(/2025 to 2026/)).toBeTruthy());
+    await renderWithStats();
+    expect(screen.getByText(/2025 to 2026/)).toBeTruthy();
   });
 });

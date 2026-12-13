@@ -66,6 +66,14 @@ do on your behalf.
 - **Release builds:** a tagged Windows release now fails instead of publishing unsigned installers
   when the signing credentials are missing.
 
+## [5.4.2] - 2026-12-09
+
+### Security
+
+- Update cross-spawn to 7.1.2 in the packaged runtime.
+- Update Electron to 45.6.1 and move the installer toolchain to tar 8.1.5.
+- Patch the build and test WebSocket dependency.
+
 ## [5.4.1] - 2026-11-18
 
 ### Added
@@ -1860,7 +1868,8 @@ notes.
 Note: versions before 5.0.0 were released from predecessor repositories whose tags are not part of
 this repository's history, so they are listed without links.
 
-[Unreleased]: https://github.com/iLevyTate/StratoSortStack/compare/v5.4.1...HEAD
+[Unreleased]: https://github.com/iLevyTate/StratoSortStack/compare/v5.4.2...HEAD
+[5.4.2]: https://github.com/iLevyTate/StratoSortStack/compare/v5.4.1...v5.4.2
 [5.4.1]: https://github.com/iLevyTate/StratoSortStack/compare/v5.4.0...v5.4.1
 [5.4.0]: https://github.com/iLevyTate/StratoSortStack/compare/v5.3.1...v5.4.0
 [5.3.1]: https://github.com/iLevyTate/StratoSortStack/compare/v5.3.0...v5.3.1

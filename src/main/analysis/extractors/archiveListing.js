@@ -51,8 +51,6 @@ const GZIP_HEADER_READ_BYTES = 128 * 1024;
 const SNIFF_BYTES = 512;
 const MAX_ENTRY_NAME_CHARS = 512;
 const MAX_SUMMARY_CHARS = 20000;
-// The tar parser emits synchronously; the timer only guards against a hang.
-const PARSER_SETTLE_TIMEOUT_MS = 5000;
 
 const GZIP_MAGIC = [0x1f, 0x8b];
 const GZIP_CM_DEFLATE = 0x08;
@@ -225,76 +223,53 @@ async function listTarEntries(filePath, format, limits) {
   let badArchive = false;
   let stopped = false;
   let ratioExceeded = false;
-  let settled = false;
   /** @type {Error | null} */
   let failure = null;
 
-  const parser = new tar.Parser({
-    strict: false,
-    maxDecompressionRatio: ratioLimit,
-    /** @param {import('tar').ReadEntry} entry */
-    onReadEntry: (entry) => {
+  const handle = await fs.promises.open(filePath, 'r');
+  let bytesFed = 0;
+  /** @type {Error | null} */
+  let readFailure = null;
+  async function* chunks() {
+    while (bytesFed < byteLimit) {
+      const chunk = Buffer.alloc(Math.min(READ_CHUNK_BYTES, byteLimit - bytesFed));
+      try {
+        const { bytesRead } = await handle.read(chunk, 0, chunk.length, bytesFed);
+        if (bytesRead === 0) break;
+        bytesFed += bytesRead;
+        yield chunk.subarray(0, bytesRead);
+      } catch (err) {
+        readFailure = toError(err);
+        throw readFailure;
+      }
+    }
+  }
+
+  try {
+    for await (const entry of tar.entries(chunks(), {
+      strict: false,
+      maxDecompressionRatio: ratioLimit,
+      onwarn: (code) => {
+        if (code === 'TAR_BAD_ARCHIVE') badArchive = true;
+        else if (code === 'TAR_ENTRY_INVALID') invalidEntries += 1;
+      }
+    })) {
       totalEntries += 1;
       if (entryNames.length < entryLimit) {
         entryNames.push(formatEntryName(entry));
       }
-      // Drain the body so the parser can advance; contents are discarded.
-      entry.resume();
-    },
-    /** @param {string} code */
-    onwarn: (code) => {
-      if (code === 'TAR_BAD_ARCHIVE') badArchive = true;
-      else if (code === 'TAR_ENTRY_INVALID') invalidEntries += 1;
-    }
-  });
-  parser.on('error', (/** @type {unknown} */ err) => {
-    settled = true;
-    if (stopped || ratioExceeded || failure) return;
-    const error = toError(err);
-    if (DECOMPRESSION_RATIO_ERROR.test(error.message)) ratioExceeded = true;
-    else failure = error;
-  });
-  parser.on('end', () => {
-    settled = true;
-  });
-
-  const handle = await fs.promises.open(filePath, 'r');
-  let bytesFed = 0;
-  try {
-    while (bytesFed < byteLimit && !failure && !ratioExceeded) {
-      const want = Math.min(READ_CHUNK_BYTES, byteLimit - bytesFed);
-      // Fresh buffer per chunk: the parser may retain a slice across writes.
-      const chunk = Buffer.alloc(want);
-      const { bytesRead } = await handle.read(chunk, 0, want, bytesFed);
-      if (bytesRead === 0) break;
-      bytesFed += bytesRead;
-      try {
-        parser.write(bytesRead === want ? chunk : chunk.subarray(0, bytesRead));
-      } catch (err) {
-        failure = toError(err);
-        break;
-      }
-      // Stop early only while unread bytes remain: once the whole file has been
-      // fed, finishing the parse is free and yields an exact count.
       if (!countAll && entryNames.length >= entryLimit && bytesFed < fileSize) {
         stopped = true;
         break;
       }
     }
+  } catch (err) {
+    if (readFailure) throw readFailure;
+    const error = toError(err);
+    if (DECOMPRESSION_RATIO_ERROR.test(error.message)) ratioExceeded = true;
+    else failure = error;
   } finally {
     await handle.close();
-  }
-
-  if (stopped) {
-    // Stops the parser; the resulting TAR_ABORT error is expected.
-    safeAbort(parser);
-  } else if (!failure && !ratioExceeded) {
-    try {
-      parser.end();
-    } catch (err) {
-      failure = toError(err);
-    }
-    await waitForParserSettle(parser, () => settled);
   }
 
   const damaged = failure !== null || badArchive || invalidEntries > 0;
@@ -431,40 +406,6 @@ async function readHeadBytes(filePath, maxBytes) {
     return buffer.subarray(0, total);
   } finally {
     await handle.close();
-  }
-}
-
-/**
- * Resolve once the parser has emitted `end` or `error`, or after a safety
- * timeout. The parser normally settles synchronously inside `end()`.
- *
- * @param {import('tar').Parser} parser
- * @param {() => boolean} isSettled
- * @returns {Promise<void>}
- */
-function waitForParserSettle(parser, isSettled) {
-  if (isSettled()) return Promise.resolve();
-  return new Promise((resolve) => {
-    /** @type {ReturnType<typeof setTimeout> | null} */
-    let timer = null;
-    const finish = () => {
-      if (timer) clearTimeout(timer);
-      parser.removeListener('end', finish);
-      parser.removeListener('error', finish);
-      resolve();
-    };
-    timer = setTimeout(finish, PARSER_SETTLE_TIMEOUT_MS);
-    parser.once('end', finish);
-    parser.once('error', finish);
-  });
-}
-
-/** @param {import('tar').Parser} parser */
-function safeAbort(parser) {
-  try {
-    parser.abort(new Error('archive listing stopped at entry cap'));
-  } catch {
-    // The abort error is surfaced via the 'error' listener; nothing else to do.
   }
 }
 

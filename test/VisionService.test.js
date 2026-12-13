@@ -74,7 +74,7 @@ jest.mock('../src/main/utils/systemMemory', () => ({
 
 // Mock adm-zip and tar (not needed in unit tests)
 jest.mock('adm-zip', () => jest.fn());
-jest.mock('tar', () => ({ x: jest.fn() }));
+jest.mock('tar', () => ({ extract: jest.fn() }));
 jest.mock('../src/main/services/visionRuntimeIntegrity', () => ({
   verifyExtractedRuntime: jest.fn(async () => ({ ok: true }))
 }));
