@@ -853,6 +853,7 @@ ${truncated}
             textContent,
             fileDate,
             provider: inferenceProviderId,
+            model: reportedModel,
             logger,
             source: 'documentLlm'
           });

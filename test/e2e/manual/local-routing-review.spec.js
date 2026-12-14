@@ -20,6 +20,7 @@
  * Run (Windows, from the repo root, after `npm run build`):
  *   $env:STRATOSORT_E2E_ROUTING_REVIEW='1'
  *   $env:STRATOSORT_E2E_MODELS_DIR="$env:APPDATA\StratoSort Stack\models"
+ *   $env:STRATOSORT_E2E_TEXT_MODEL='Qwen2.5-7B-Instruct-Q4_K_M.gguf'  # optional
  *   npx playwright test test/e2e/manual/local-routing-review.spec.js --retries=0
  */
 
@@ -36,7 +37,18 @@ const {
 } = require('../helpers/liveLlm');
 
 const ENABLED = process.env.STRATOSORT_E2E_ROUTING_REVIEW === '1';
-const REPORT_DIR = path.join(__dirname, '..', '..', '..', 'test-results', 'local-routing-review');
+// Text model to analyze with (a .gguf name from STRATOSORT_E2E_MODELS_DIR);
+// unset keeps the hardware default.
+const TEXT_MODEL = process.env.STRATOSORT_E2E_TEXT_MODEL || '';
+const REPORT_DIR = path.join(
+  __dirname,
+  '..',
+  '..',
+  '..',
+  'test-results',
+  'local-routing-review',
+  ...(TEXT_MODEL ? [path.basename(TEXT_MODEL, '.gguf')] : [])
+);
 
 const SITE = 'https://example-prompts.com';
 const GSC_FOLDER = 'excel GSc';
@@ -268,8 +280,12 @@ function summarizeEntry(entry) {
     score: toUnit(entry?.confidence) ?? toUnit(entry?.suggestion?.confidence),
     needsReview,
     reason: entry?.routingDecision?.reason || entry?.suggestion?.review?.reason || null,
+    basis: entry?.routingDecision?.basis || null,
     closest: best?.folder || null,
     closestScore: toUnit(best?.score),
+    // The file's own text against the folders, without the model's summary.
+    textBest: entry?.routingDecision?.textBest || null,
+    textRunnerUp: entry?.routingDecision?.textRunnerUp || null,
     // Where the scores came from: the file's stored vector ('semantic_vector_db')
     // or a summary built at ranking time.
     method: entry?.suggestion?.method || entry?.suggestion?.source || null,
@@ -366,11 +382,16 @@ async function askChat(window, query, timeoutMs = 240_000) {
 
 function renderMarkdown(report) {
   const lines = [`# Local routing review (${report.startedAt})`, ''];
-  lines.push(`Text model: ${report.textModel || 'unknown'}`, '');
+  lines.push(`Text model: ${report.textModel || 'unknown'}`);
+  const engine = report.engine || {};
+  const onCpu = engine.cpuFallbackTypes?.length ? engine.cpuFallbackTypes.join(', ') : 'none';
+  lines.push(`Inference backend: ${engine.gpuBackend || 'unknown'}. On the CPU: ${onCpu}.`, '');
   lines.push('## Analysis', '', '| File | Label | Seconds |', '| --- | --- | --- |');
   for (const f of report.files) {
     lines.push(`| ${f.name} | ${f.category || f.error || '-'} | ${(f.ms / 1000).toFixed(1)} |`);
   }
+  const recorded = [...new Set(report.files.map((f) => f.model).filter(Boolean))];
+  lines.push('', `Model recorded on the analyses: ${recorded.join(', ') || 'none'}`);
   if (report.filesAfter?.length) {
     lines.push('', '## Analysis with the full description in place', '');
     lines.push('| File | Label | Seconds |', '| --- | --- | --- |');
@@ -381,20 +402,32 @@ function renderMarkdown(report) {
   for (const c of report.conditions) {
     lines.push('', `## "${GSC_FOLDER}" described: ${c.key}`, '');
     lines.push(`Description: ${c.description || '(none)'}`, '');
-    lines.push('| File | Expected | Goes to | Score | Card says | Held | Closest | Method |');
-    lines.push('| --- | --- | --- | --- | --- | --- | --- | --- |');
+    lines.push(
+      '| File | Expected | Goes to | Score | Card says | Held | Basis | Closest | Text alone | Method |'
+    );
+    lines.push('| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |');
     for (const row of c.rows) {
       const score = typeof row.score === 'number' ? `${Math.round(row.score * 100)}%` : '-';
       const closest = row.closest
         ? `${row.closest} ${Math.round((row.closestScore || 0) * 100)}%`
         : '-';
+      const textAlone = row.textBest
+        ? [row.textBest, row.textRunnerUp]
+            .filter(Boolean)
+            .map((t) => `${t.folder} ${Math.round(t.score * 100)}%`)
+            .join(', ')
+        : '-';
       lines.push(
         `| ${row.name} | ${row.expected} | ${row.needsReview ? '(held)' : row.folder || '-'} | ` +
           `${score} | ${row.needsReview ? 'held' : matchWords(row.score)} | ` +
-          `${row.needsReview ? 'yes' : 'no'} | ${closest} | ${[row.method, ...(row.altMethods || [])].filter(Boolean).join(', ') || '-'} |`
+          `${row.needsReview ? 'yes' : 'no'} | ${row.basis || '-'} | ${closest} | ${textAlone} |${[row.method, ...(row.altMethods || [])].filter(Boolean).join(', ') || '-'} |`
       );
     }
-    lines.push('', `Correct: ${c.correct}/${c.rows.length}. Held: ${c.held}.`);
+    const agreed = c.rows.filter((r) => r.basis === 'label_agreement').length;
+    lines.push(
+      '',
+      `Correct: ${c.correct}/${c.rows.length}. Held: ${c.held}. Label agreement: ${agreed}.`
+    );
     lines.push(`Bar offer: ${c.barOffer || 'none'}.`);
   }
   if (report.chat) {
@@ -421,6 +454,7 @@ async function analyzeAll(window, corpus, log) {
       name: file.name,
       ms: Date.now() - started,
       category: file.analysis?.category || null,
+      model: file.analysis?.model || null,
       error: res.ok ? (file.analysis?.error ?? null) : res.error
     });
     console.log(`[routing-review] analyzed ${file.name} in ${Date.now() - started} ms`);
@@ -463,7 +497,9 @@ function summarizeCondition(key, description, analyzedAfter, corpus, ranked, set
     rankError: ranked.error,
     settledMs,
     rows,
-    correct: rows.filter((r) => !r.needsReview && r.folder === r.expected).length,
+    correct: rows.filter(
+      (r) => !r.needsReview && String(r.expected).split(' or ').includes(r.folder)
+    ).length,
     held: held.length,
     barOffer:
       offerFolder && offerCount >= 2 && offerFolder !== 'Uncategorized'
@@ -474,6 +510,48 @@ function summarizeCondition(key, description, analyzedAfter, corpus, ranked, set
     `[routing-review] ${key}: correct ${condition.correct}/${rows.length}, held ${held.length}`
   );
   return condition;
+}
+
+// The product tour's documents and folders: page-long reports against folder
+// descriptions that are a list of keywords.
+const TOUR_DEMO_DIR = path.join(
+  __dirname,
+  '..',
+  '..',
+  '..',
+  'docs',
+  'walkthrough-assets',
+  'demo-files'
+);
+const TOUR_FOLDERS = [
+  { name: 'Finance', description: 'Budgets, forecasts, portfolio, invoices, financial' },
+  {
+    name: 'Research',
+    description: 'Research papers, science, biotech, clinical trials, machine learning, biology'
+  },
+  {
+    name: 'Nature',
+    description: 'Environment, climate, wildlife, ecology, oceans, coral, reefs, arctic'
+  }
+];
+// demo-files subfolder -> the folder its documents belong in. The "mixed" ones
+// span two subjects, so either of the folders listed for them is right.
+const TOUR_EXPECTED = { finance: 'Finance', research: 'Research', nature: 'Nature', mixed: null };
+const TOUR_MIXED_EXPECTED = {
+  'ai-semiconductor-industry-analysis.txt': 'Finance or Research',
+  'amazon-deforestation-economic-impact.txt': 'Nature or Finance'
+};
+
+async function buildTourCorpus(dir) {
+  const files = [];
+  for (const [sub, expected] of Object.entries(TOUR_EXPECTED)) {
+    for (const name of (await fs.readdir(path.join(TOUR_DEMO_DIR, sub))).sort()) {
+      const dest = path.join(dir, name);
+      await fs.copyFile(path.join(TOUR_DEMO_DIR, sub, name), dest);
+      files.push({ path: dest, name, expected: expected || TOUR_MIXED_EXPECTED[name] || '' });
+    }
+  }
+  return files;
 }
 
 test.describe('Local routing review (real models)', () => {
@@ -492,8 +570,19 @@ test.describe('Local routing review (real models)', () => {
     test.setTimeout(45 * 60_000);
     const report = { startedAt: new Date().toISOString(), files: [], conditions: [] };
 
-    ({ app, window } = await launchApp({ localModels: true }));
+    // The e2e default (STRATOSORT_FORCE_SOFTWARE_GPU=1) also puts inference on
+    // the CPU; run the models on the GPU as an installed app does.
+    ({ app, window } = await launchApp({
+      localModels: true,
+      env: { STRATOSORT_FORCE_SOFTWARE_GPU: '0' }
+    }));
     await waitForAppReady(window);
+    if (TEXT_MODEL) {
+      await window.evaluate(
+        async (name) => window.electronAPI.settings.update('textModel', name),
+        TEXT_MODEL
+      );
+    }
     const modelReady = await waitForLoadedTextModel(window);
     test.skip(
       !modelReady,
@@ -525,6 +614,18 @@ test.describe('Local routing review (real models)', () => {
     // what editing a folder does for files already analyzed.
     const analyzed = await analyzeAll(window, corpus, report.files);
     expect(analyzed.length, 'at least one file analyzed').toBeGreaterThan(0);
+    // After the first analysis the models are loaded, so this is the backend
+    // that did the work.
+    report.engine = await window.evaluate(async () => {
+      const health = (await window.electronAPI.llama.testConnection())?.llamaHealth || {};
+      return {
+        gpuBackend: health.gpuBackend || null,
+        usingCPUFallback: Boolean(health.usingCPUFallback),
+        cpuFallbackTypes: health.cpuFallbackTypes || [],
+        gpuSelection: health.gpuSelection || null
+      };
+    });
+    console.log(`[routing-review] engine: ${JSON.stringify(report.engine)}`);
 
     let previous = null;
     for (const condition of GSC_DESCRIPTIONS) {
@@ -575,5 +676,78 @@ test.describe('Local routing review (real models)', () => {
     await fs.writeFile(path.join(REPORT_DIR, 'report.json'), JSON.stringify(report, null, 2));
     await fs.writeFile(path.join(REPORT_DIR, 'report.md'), renderMarkdown(report));
     console.log(`[routing-review] report: ${path.join(REPORT_DIR, 'report.md')}`);
+  });
+
+  test('tour documents with the local model', async () => {
+    test.setTimeout(30 * 60_000);
+    const report = { startedAt: new Date().toISOString(), files: [], conditions: [] };
+    ({ app, window } = await launchApp({
+      localModels: true,
+      env: { STRATOSORT_FORCE_SOFTWARE_GPU: '0' }
+    }));
+    await waitForAppReady(window);
+    if (TEXT_MODEL) {
+      await window.evaluate(
+        async (name) => window.electronAPI.settings.update('textModel', name),
+        TEXT_MODEL
+      );
+    }
+    const modelReady = await waitForLoadedTextModel(window);
+    test.skip(
+      !modelReady,
+      'No text model: set STRATOSORT_E2E_MODELS_DIR to a folder of .gguf models.'
+    );
+    report.textModel = await window.evaluate(
+      async () => (await window.electronAPI.settings.get())?.textModel || null
+    );
+
+    workDir = await createTempDir('stratosort-routing-review-tour-');
+    const inbox = path.join(workDir, 'inbox');
+    await fs.mkdir(inbox, { recursive: true });
+    const corpus = await buildTourCorpus(inbox);
+    for (const folder of TOUR_FOLDERS) {
+      const added = await window.evaluate(async (f) => window.electronAPI.smartFolders.add(f), {
+        ...folder,
+        path: path.join(workDir, 'library', folder.name)
+      });
+      expect(added?.success, `add ${folder.name}: ${JSON.stringify(added)}`).toBe(true);
+    }
+
+    const analyzed = await analyzeAll(window, corpus, report.files);
+    expect(analyzed.length, 'at least one file analyzed').toBeGreaterThan(0);
+    report.engine = await window.evaluate(async () => {
+      const health = (await window.electronAPI.llama.testConnection())?.llamaHealth || {};
+      return {
+        gpuBackend: health.gpuBackend || null,
+        usingCPUFallback: Boolean(health.usingCPUFallback),
+        cpuFallbackTypes: health.cpuFallbackTypes || [],
+        gpuSelection: health.gpuSelection || null
+      };
+    });
+
+    // Rank until the chunk vectors are in (they are embedded after analysis),
+    // then time the ranking itself.
+    let ranked = await rank(window, analyzed);
+    const waitStart = Date.now();
+    const hasText = (r) => [...r.byPath.values()].filter((v) => v.textBest).length;
+    while (hasText(ranked) < analyzed.length && Date.now() - waitStart < 120_000) {
+      await new Promise((r) => setTimeout(r, 5000));
+      ranked = await rank(window, analyzed);
+    }
+    const rankMs = [];
+    for (let i = 0; i < 5; i += 1) {
+      const started = Date.now();
+      ranked = await rank(window, analyzed);
+      rankMs.push(Date.now() - started);
+    }
+    report.rankMs = rankMs;
+    report.conditions.push(
+      summarizeCondition('tour', 'keyword lists', false, corpus, ranked, Date.now() - waitStart)
+    );
+
+    await fs.mkdir(REPORT_DIR, { recursive: true });
+    await fs.writeFile(path.join(REPORT_DIR, 'tour-report.json'), JSON.stringify(report, null, 2));
+    console.log(`[routing-review] tour rank ms: ${JSON.stringify(rankMs)}`);
+    console.log(`[routing-review] report: ${path.join(REPORT_DIR, 'tour-report.json')}`);
   });
 });
