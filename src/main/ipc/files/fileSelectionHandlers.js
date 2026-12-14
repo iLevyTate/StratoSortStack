@@ -66,10 +66,17 @@ function normalizeInputPath(value) {
  * (processed out-of-process via ffmpeg/Whisper) from being rejected against
  * the comparatively small document cap.
  *
+ * Archives have no ceiling: analysis reads a zip's central directory only,
+ * tar/gz listing stops at its own cap and returns a summary, and rar/7z/bz2
+ * are never opened. A 386 MB zip of print files costs what a 1 MB one does.
+ *
  * @param {string} ext - Lowercased file extension including the leading dot.
  * @returns {number} Maximum accepted size in bytes.
  */
 function resolveMaxSizeForExtension(ext) {
+  if (SUPPORTED_ARCHIVE_EXTENSIONS.includes(ext)) {
+    return Number.POSITIVE_INFINITY;
+  }
   if (SUPPORTED_IMAGE_EXTENSIONS.includes(ext)) {
     return FILE_SIZE_LIMITS.MAX_IMAGE_FILE_SIZE;
   }

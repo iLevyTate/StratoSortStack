@@ -576,9 +576,17 @@ class OrganizationSuggestionServiceCore {
     const labelCandidate =
       analysis.smartFolder || analysis.folder || analysis.category || analysis.type;
 
+    // Only a model writes a purpose worth matching. An archive's purpose is
+    // its listing summary ("ZIP archive with 5 entries") and a fallback's is
+    // a status line ("content extraction failed"): matched by token overlap,
+    // either can pull a file into a folder named Archive or Word.
+    const purposeIsModelWritten =
+      !isFallbackAnalysis(analysis) && analysis.extractionMethod !== 'archive';
+
     let rawCategory = labelCandidate;
     if (
       (typeof rawCategory !== 'string' || !rawCategory.trim() || isGeneric(rawCategory)) &&
+      purposeIsModelWritten &&
       typeof analysis.purpose === 'string' &&
       analysis.purpose.trim()
     ) {

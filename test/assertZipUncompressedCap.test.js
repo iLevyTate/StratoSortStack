@@ -23,6 +23,7 @@ jest.mock('../src/main/analysis/analysisLimits', () => ({
 
 const {
   assertZipUncompressedCap,
+  listZipEntryNames,
   extractTextFromDocxRaw,
   extractTextFromPptxRaw,
   MAX_ZIP_UNCOMPRESSED_TOTAL
@@ -207,6 +208,68 @@ describe('assertZipUncompressedCap', () => {
     await expect(
       assertZipUncompressedCap(path.join(fixtureDir, 'does-not-exist.docx'), 'DOCX')
     ).resolves.toBeUndefined();
+  });
+
+  // Archive routing reads entry names this way so a zip too large for adm-zip
+  // (which loads the whole file) can still be filed by what it holds.
+  describe('listZipEntryNames', () => {
+    test('lists a real deflated archive in directory order', async () => {
+      const zip = new AdmZip();
+      zip.addFile('parts/grip.stl', Buffer.from('solid grip'));
+      zip.addFile('parts/mount.stl', Buffer.from('solid mount'));
+      zip.addFile('README.txt', Buffer.from('print at 0.2mm'));
+      const filePath = await writeFixture(zip.toBuffer());
+
+      await expect(listZipEntryNames(filePath)).resolves.toEqual({
+        names: ['parts/grip.stl', 'parts/mount.stl', 'README.txt'],
+        totalEntries: 3
+      });
+    });
+
+    test('needs only the directory: entries may declare gigabytes that are not on disk', async () => {
+      const bytes = buildZip([
+        { name: 'bruma_body.stl', declaredSize: 3 * 1024 * 1024 * 1024 },
+        { name: 'bruma_lid.stl', declaredSize: 6 * 1024 * 1024 * 1024 }
+      ]);
+      const filePath = await writeFixture(bytes);
+
+      const { names, totalEntries } = await listZipEntryNames(filePath);
+      expect(names).toEqual(['bruma_body.stl', 'bruma_lid.stl']);
+      expect(totalEntries).toBe(2);
+    });
+
+    test('stops at maxEntries and still reports the full count', async () => {
+      const bytes = buildZip(
+        Array.from({ length: 12 }, (_unused, i) => ({ name: `profile-${i}.json` }))
+      );
+      const filePath = await writeFixture(bytes);
+
+      const { names, totalEntries } = await listZipEntryNames(filePath, 5);
+      expect(names).toHaveLength(5);
+      expect(totalEntries).toBe(12);
+    });
+
+    // A photo export with 54,956 entries has a 6 MB directory, past the 4 MB
+    // guard the size scan uses. Listing needs only the first names.
+    test('lists the start of a directory larger than the read limit', async () => {
+      const bytes = buildZip(
+        Array.from({ length: 40 }, (_unused, i) => ({ name: `IMG_${1000 + i}.jpg` }))
+      );
+      const filePath = await writeFixture(bytes);
+
+      const { names, totalEntries } = await listZipEntryNames(filePath, 1000, {
+        maxDirectoryBytes: 300
+      });
+      expect(totalEntries).toBe(40);
+      expect(names.length).toBeGreaterThan(0);
+      expect(names.length).toBeLessThan(40);
+      expect(names[0]).toBe('IMG_1000.jpg');
+    });
+
+    test('rejects a file that is not a zip', async () => {
+      const filePath = await writeFixture(Buffer.from('this is not a zip archive at all'));
+      await expect(listZipEntryNames(filePath)).rejects.toThrow(/end-of-central-directory/);
+    });
   });
 
   describe('extractor integration', () => {

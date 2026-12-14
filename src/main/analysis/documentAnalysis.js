@@ -45,6 +45,7 @@ const {
   extractPlainTextFromXml,
   extractPlainTextFromHtml,
   readTextFileWithEncoding,
+  listZipEntryNames,
   TEXT_TRUNCATION_MARKER
 } = require('./documentExtractors');
 const { analyzeTextWithLlama, normalizeCategoryToSmartFolders } = require('./documentLlm');
@@ -338,6 +339,9 @@ async function analyzeDocumentFile(filePath, smartFolders = [], options = {}) {
     const result = await analyzeDocumentStages(filePath, smartFolders, options, timing);
     outcome = result?.error || result?.isFallback || result?._isFallback ? 'fallback' : 'ok';
     return result;
+  } catch (error) {
+    if (isCancellationError(error)) outcome = 'cancelled';
+    throw error;
   } finally {
     logger.info('[ANALYSIS-TIMING]', {
       ext: path.extname(String(filePath || '')).toLowerCase(),
@@ -913,14 +917,28 @@ async function analyzeDocumentStages(filePath, smartFolders = [], options = {}, 
 
       // File an archive by what it holds: a zip of .stl parts belongs with
       // 3D prints, not under the generic 'archive' (which only ever reached
-      // Uncategorized). Taken only when the entries' dominant type lands on
-      // one of the user's own folders.
-      const contentFolder = archiveInfo.dominantExtension
-        ? findSmartFolderName(
-            getIntelligentCategory(fileName, `.${archiveInfo.dominantExtension}`, smartFolders),
-            smartFolders
-          )
+      // Uncategorized). Taken only when the entries land on one of the user's
+      // own folders: the dominant entry type, then a folder vote that sets
+      // preview images and readmes aside, and only then the archive's name.
+      // The name goes last: a shoe-model zip called "..._Complete_Project"
+      // went to Work on the word "Project" while its .step files said 3D print.
+      const dominantExt = archiveInfo.dominantExtension
+        ? `.${archiveInfo.dominantExtension}`
         : null;
+      const contentFolder =
+        (dominantExt
+          ? findSmartFolderName(
+              getIntelligentCategory(dominantExt, dominantExt, smartFolders),
+              smartFolders
+            )
+          : null) ||
+        archiveFolderVote(archiveEntryNames.get(archiveInfo) || [], smartFolders) ||
+        (dominantExt
+          ? findSmartFolderName(
+              getIntelligentCategory(fileName, dominantExt, smartFolders),
+              smartFolders
+            )
+          : null);
       const category = contentFolder || normalizeCategoryToSmartFolders('archive', smartFolders);
 
       return {
@@ -1304,7 +1322,16 @@ async function extractCadOrDesignText(filePath, fileExtension) {
   }
 }
 
-// Best-effort archive metadata extraction: ZIP via adm-zip, tar/tgz/gz via the
+// Entry names an archive listing read, kept beside its result for the folder
+// vote without widening the persisted analysis shape.
+/** @type {WeakMap<object, string[]>} */
+const archiveEntryNames = new WeakMap();
+// Names read for the folder vote. Keywords still come from the first 50.
+const ARCHIVE_VOTE_MAX_ENTRIES = 1000;
+const ARCHIVE_KEYWORD_ENTRIES = 50;
+
+// Best-effort archive metadata extraction: ZIP from its central directory
+// (adm-zip under the size cap when that cannot be read), tar/tgz/gz via the
 // tar package and the gzip header; rar/7z/bz2 have no permissively licensed
 // reader and get a bare summary.
 /** @param {string} filePath */
@@ -1319,6 +1346,7 @@ async function tryExtractArchiveMetadata(filePath) {
       if (listing) {
         info.keywords = deriveKeywordsFromFilenames(listing.entryNames);
         info.dominantExtension = dominantEntryExtension(listing.entryNames);
+        archiveEntryNames.set(info, listing.entryNames);
         info.summary = listing.summary;
         if (typeof listing.totalEntries === 'number') info.totalEntries = listing.totalEntries;
         info.processedEntries = listing.entryNames.length;
@@ -1331,6 +1359,24 @@ async function tryExtractArchiveMetadata(filePath) {
     logger.debug('[ARCHIVE] tar/gzip listing unavailable', { error: listingError?.message });
   }
   if (ext === '.zip') {
+    // The central directory alone names every entry, so a zip of any size
+    // lists in a few reads. adm-zip loads the whole file: it stays the
+    // fallback for a container the directory reader rejects.
+    try {
+      const { names, totalEntries } = await listZipEntryNames(filePath, ARCHIVE_VOTE_MAX_ENTRIES);
+      const sampled = names.slice(0, ARCHIVE_KEYWORD_ENTRIES);
+      info.keywords = deriveKeywordsFromFilenames(sampled);
+      info.dominantExtension = dominantEntryExtension(sampled);
+      archiveEntryNames.set(info, names);
+      info.totalEntries = totalEntries;
+      info.processedEntries = sampled.length;
+      info.summary = `ZIP archive with ${totalEntries} entries`;
+      return info;
+    } catch (directoryError) {
+      logger.debug('[ARCHIVE] Zip directory listing failed, trying adm-zip', {
+        error: directoryError?.message
+      });
+    }
     try {
       const stat = await fs.stat(filePath);
       if (stat.size > LIMITS.MAX_FILE_SIZE) {
@@ -1341,10 +1387,14 @@ async function tryExtractArchiveMetadata(filePath) {
       const zip = new AdmZip(filePath);
       const allEntries = zip.getEntries();
       const totalEntries = allEntries.length;
-      const sampledEntries = allEntries.slice(0, 50);
+      const sampledEntries = allEntries.slice(0, ARCHIVE_KEYWORD_ENTRIES);
       const names = sampledEntries.map((/** @type {any} */ e) => e.entryName);
       info.keywords = deriveKeywordsFromFilenames(names);
       info.dominantExtension = dominantEntryExtension(names);
+      archiveEntryNames.set(
+        info,
+        allEntries.slice(0, ARCHIVE_VOTE_MAX_ENTRIES).map((/** @type {any} */ e) => e.entryName)
+      );
       info.totalEntries = totalEntries;
       info.processedEntries = sampledEntries.length;
       info.summary = `ZIP archive with ${totalEntries} entries`;
@@ -1389,6 +1439,76 @@ function dominantEntryExtension(names) {
     }
   }
   return best && bestCount * 2 >= files ? best : null;
+}
+
+// Entries that come with the content rather than being it: preview renders,
+// readmes, licences, printed instructions. A model download ships five photos
+// and a licence beside one .stl; counting those made the .stl a minority.
+const ARCHIVE_COMPANION_EXTENSIONS = new Set([
+  'jpg',
+  'jpeg',
+  'png',
+  'gif',
+  'webp',
+  'bmp',
+  'heic',
+  'txt',
+  'md',
+  'pdf',
+  'html',
+  'htm',
+  'url'
+]);
+// Share of the non-companion entries the winning folder must hold. A model
+// archive with its scripts and settings (27 of 82 in one real download)
+// passes; a code repository with one test fixture .stl (1 of 8) does not.
+const ARCHIVE_VOTE_MIN_SHARE = 0.25;
+
+/**
+ * The user's folder that most of an archive's content entries belong to, by
+ * the same extension rules a loose file of each type is filed by. Null when
+ * no folder holds ARCHIVE_VOTE_MIN_SHARE of them.
+ * @param {string[]} names
+ * @param {any[]} smartFolders
+ * @returns {string|null}
+ */
+function archiveFolderVote(names, smartFolders) {
+  if (!Array.isArray(smartFolders) || smartFolders.length === 0) return null;
+  /** @type {Map<string, string|null>} */
+  const folderByExtension = new Map();
+  /** @type {Map<string, number>} */
+  const votes = new Map();
+  let contentEntries = 0;
+  for (const name of names) {
+    const base = String(name).split(/[\\/]/).pop() || '';
+    const dot = base.lastIndexOf('.');
+    if (dot <= 0 || dot === base.length - 1) continue; // folder or no extension
+    const ext = base.slice(dot + 1).toLowerCase();
+    if (ARCHIVE_COMPANION_EXTENSIONS.has(ext)) continue;
+    contentEntries += 1;
+    if (!folderByExtension.has(ext)) {
+      // The bare extension as the name: a real entry name ("model_file.stl")
+      // carries words that match folder descriptions on their own.
+      folderByExtension.set(
+        ext,
+        findSmartFolderName(
+          getIntelligentCategory(`.${ext}`, `.${ext}`, smartFolders),
+          smartFolders
+        )
+      );
+    }
+    const folder = folderByExtension.get(ext);
+    if (folder) votes.set(folder, (votes.get(folder) || 0) + 1);
+  }
+  let best = null;
+  let bestCount = 0;
+  for (const [folder, count] of votes) {
+    if (count > bestCount) {
+      best = folder;
+      bestCount = count;
+    }
+  }
+  return best && bestCount >= contentEntries * ARCHIVE_VOTE_MIN_SHARE ? best : null;
 }
 
 /**
