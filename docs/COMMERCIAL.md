@@ -53,8 +53,8 @@ There is no trial lock: the free download is the full app. An evaluation is not 
 so an organization that wants to test StratoSort on its business documents before buying needs our
 written permission first. Email us and we will grant it on these terms:
 
-- One evaluation per organization, for 30 days from the date of our email
-- One person, on one computer
+- One evaluation per person per organization, for 30 days from the date of our email
+- One computer per evaluation
 - Test documents only; no client work or production use during the evaluation
 - After 30 days, buy a license or stop using it for the organization’s work
 
