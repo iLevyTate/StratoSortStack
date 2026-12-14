@@ -42,4 +42,18 @@ describe('embeddingSummary', () => {
     expect(fromHistory).toEqual(live);
     expect(fromHistory).toContain('lease renewal rent');
   });
+
+  // The snippet took the whole remaining budget and the joining newline put
+  // the result one character over, so every long document was reported (and
+  // logged) as truncated.
+  test('a long document fills the budget exactly instead of overflowing it by the separator', () => {
+    const charBudget = Math.floor(512 * 3.5);
+    const result = buildEmbeddingSummary(
+      { summary: 'Summary' },
+      'x'.repeat(charBudget * 2),
+      '.pdf',
+      'document'
+    );
+    expect(result.length).toBe(charBudget);
+  });
 });

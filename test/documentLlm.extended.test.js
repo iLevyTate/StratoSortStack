@@ -358,6 +358,25 @@ describe('documentLlm – extended', () => {
     expect(result.confidence).toBe(0);
   });
 
+  // A user pressing Stop mid-inference was logged at WARN as "LLM inference
+  // failed or timed out", so every cancelled batch read as an engine fault.
+  test('a cancelled inference is logged as cancelled, not as a failure', async () => {
+    const { logger: mockLogger } = require('../src/shared/logger');
+    mockLogger.warn.mockClear();
+    mockLogger.info.mockClear();
+
+    const cancelled = Object.assign(new Error('Document analysis for doc.pdf was cancelled'), {
+      code: 'OPERATION_CANCELLED'
+    });
+    mockLlamaService.generateText.mockRejectedValue(cancelled);
+
+    await expect(analyzeTextWithLlama('Text', 'doc.pdf', [])).rejects.toBe(cancelled);
+
+    const messages = (/** @type {jest.Mock} */ fn) => fn.mock.calls.map(([msg]) => String(msg));
+    expect(messages(mockLogger.warn).some((m) => /failed or timed out/.test(m))).toBe(false);
+    expect(messages(mockLogger.info).some((m) => /LLM inference cancelled/.test(m))).toBe(true);
+  });
+
   test('outer-catch result is stamped with failureMode and a logger.error breadcrumb', async () => {
     // Regression guard for documentLlm.js outer catch (lines 760-778).
     // Without these two signals, an AbortError / GPU OOM / native llama-cpp
