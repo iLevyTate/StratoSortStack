@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-13T08:32:57.726Z",
+  "generatedAt": "2026-12-14T07:08:42.608Z",
   "projectLicense": {
     "riskLevel": "allowed",
     "reason": "Project license is PolyForm Noncommercial 1.0.0 for personal/noncommercial use. Commercial rights are sold separately; third-party dependency obligations remain governed by their own licenses.",
@@ -21934,7 +21934,7 @@
     },
     {
       "packageName": "unpdf",
-      "version": "2.2.3",
+      "version": "3.0.0",
       "license": "MIT",
       "riskLevel": "allowed",
       "directRuntime": true,
