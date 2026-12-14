@@ -445,5 +445,7 @@ Personal and other noncommercial use is free under
 There is no trial, nothing expires, and no feature needs a key.
 
 Commercial use (a company’s business, a paid product or service, or any use that is not a permitted
-noncommercial purpose) needs a paid license. See [Commercial licensing](COMMERCIAL.md) or email
-contact@kennedyappliedsciences.com.
+noncommercial purpose) needs a paid license: $99 per seat, paid once, with 12 months of updates.
+Charities, schools, public health and research organizations, and government use it free under the
+license. To test it on business documents before buying, ask for a free 30-day evaluation. See
+[Commercial licensing](COMMERCIAL.md) or email contact@kennedyappliedsciences.com.

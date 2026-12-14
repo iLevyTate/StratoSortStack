@@ -166,9 +166,11 @@ and [Getting Started](docs/GETTING_STARTED.md) for the rest.
 ## License
 
 Free for personal and other noncommercial use under the
-[PolyForm Noncommercial License 1.0.0](LICENSE). Commercial use needs a paid license from Kennedy
-Applied Sciences, Inc.; see [Commercial Licensing](docs/COMMERCIAL.md). Third-party components keep
-their own licenses ([Third-Party Notices](docs/THIRD_PARTY_NOTICES.md)).
+[PolyForm Noncommercial License 1.0.0](LICENSE), which also covers charities, schools, public health
+and research organizations, and government. Commercial use needs a paid license from Kennedy Applied
+Sciences, Inc.: $99 per seat, paid once, with 12 months of updates and a free 30-day evaluation on
+request. See [Commercial Licensing](docs/COMMERCIAL.md). Third-party components keep their own
+licenses ([Third-Party Notices](docs/THIRD_PARTY_NOTICES.md)).
 
 StratoSort Stack succeeds the original [StratoSort](https://github.com/iLevyTate/elstratosort) and
 was inspired by [llama-fs](https://github.com/iyaja/llama-fs),
