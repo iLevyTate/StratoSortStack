@@ -5731,6 +5731,46 @@ class OramaVectorService extends EventEmitter {
   }
 
   /**
+   * Smart Folders ranked against a file's own text: the mean of its stored
+   * chunk vectors, which are embedded from the extracted text alone. The file
+   * vector also embeds the analysis model's summary and keywords, so its
+   * folder ranking repeats the model's label; this one cannot. Embeds nothing.
+   *
+   * @param {string} fileId
+   * @param {number} [topK]
+   * @returns {Promise<any[]>} as queryFoldersByEmbedding; empty when the file
+   *   has no chunk vectors (short text, images, chunking off)
+   */
+  async queryFoldersByFileText(fileId, topK = 5) {
+    await this.initialize();
+    try {
+      const hits = await this._collectExactFileChunkHits(fileId, 'folders-by-file-text');
+      const store = this._chunkVectorStore();
+      /** @type {number[] | null} */
+      let sum = null;
+      for (const hit of hits) {
+        const vector = store.get(hit?.document?.id || hit?.id);
+        if (!Array.isArray(vector) || vector.length === 0) continue;
+        if (!sum) sum = new Array(vector.length).fill(0);
+        if (vector.length !== sum.length) continue;
+        for (let i = 0; i < vector.length; i += 1) sum[i] += vector[i];
+      }
+      if (!sum) return [];
+      const norm = Math.sqrt(sum.reduce((total, value) => total + value * value, 0));
+      if (!(norm > 0)) return [];
+      return await this.queryFoldersByEmbedding(
+        sum.map((value) => value / norm),
+        topK
+      );
+    } catch (error) {
+      logger.debug('[OramaVectorService] Folder query by file text failed:', {
+        error: /** @type {any} */ (error)?.message
+      });
+      return [];
+    }
+  }
+
+  /**
    * Delete all chunk rows associated with a parent file embedding id.
    *
    * @param {string} fileId - Parent id prefix (file, image, or path variant as stored in `fileId`)

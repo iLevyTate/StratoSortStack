@@ -67,7 +67,13 @@ const {
   generateExplanation,
   explainReview
 } = require('./suggestionRanker');
-const { decideRouting, CONFIDENT_CONTENT_SCORE, AMBIGUOUS_MARGIN } = require('./routingDecision');
+const {
+  decideRouting,
+  CONFIDENT_CONTENT_SCORE,
+  AMBIGUOUS_MARGIN,
+  ROUTING_BASIS
+} = require('./routingDecision');
+const { labelsCanAbstain } = require('../../../shared/modelRegistry');
 
 const {
   calculateFolderFitScore,
@@ -981,12 +987,17 @@ class OrganizationSuggestionServiceCore {
       // "could be enhanced" for this file is an idea, never a destination, and
       // a file no folder fits confidently needs review: it goes to the default
       // folder, or stays unassigned when there is none.
+      // Only a label that counts as evidence is checked against the text.
+      const textMatches = labelsCanAbstain(normalizedFile.analysis?.model)
+        ? await this.getTextFolderMatches(normalizedFile, smartFolders)
+        : [];
       const decision = decideRouting({
         file: normalizedFile,
         ranked: rankedSuggestions,
         sourceSuggestions: normalizedSuggestions,
         patternMatches,
         smartFolders,
+        textMatches,
         // The label names a folder only in the modes that rank by it.
         useLabels: shouldIncludeLlmCategory
       });
@@ -997,6 +1008,9 @@ class OrganizationSuggestionServiceCore {
         // The label path in LLM routing keeps its own explanation.
         if (decision.nameMatch && primary.method !== 'llm_category') {
           primary = { ...primary, nameMatch: decision.nameMatch };
+        }
+        if (decision.basis === ROUTING_BASIS.AGREEMENT) {
+          primary = { ...primary, labelAgreement: true };
         }
         const routed = primary;
         rankedSuggestions = [
@@ -1084,6 +1098,8 @@ class OrganizationSuggestionServiceCore {
           folder: primary?.folder || null,
           best: decision.best,
           runnerUp: decision.runnerUp,
+          textBest: decision.textBest,
+          textRunnerUp: decision.textRunnerUp,
           nameMatch: decision.nameMatch,
           confidentScore: CONFIDENT_CONTENT_SCORE,
           ambiguousMargin: AMBIGUOUS_MARGIN
@@ -1612,6 +1628,49 @@ class OrganizationSuggestionServiceCore {
       return suggestions;
     } catch (error) {
       logger.warn('[OrganizationSuggestionService] Semantic matching failed:', error);
+      return [];
+    }
+  }
+
+  /**
+   * Smart Folders ranked against the file's own text, best first, from the
+   * chunk vectors already stored for it (OramaVectorService
+   * .queryFoldersByFileText). Empty when the file has none.
+   *
+   * @param {any} file
+   * @param {any[]} smartFolders
+   * @returns {Promise<{ folder: string, path: string, folderId?: string, score: number }[]>}
+   */
+  async getTextFolderMatches(file, smartFolders) {
+    if (typeof this.vectorDb?.queryFoldersByFileText !== 'function') return [];
+    try {
+      const matches = await this.vectorDb.queryFoldersByFileText(
+        getSemanticFileId(file.path),
+        this.config.topKSemanticMatches
+      );
+      const ranked = [];
+      for (const match of Array.isArray(matches) ? matches : []) {
+        const meta = match?.metadata || {};
+        const matchPath = meta.path || meta.folderPath || '';
+        const smartFolder = smartFolders.find(
+          (/** @type {any} */ f) =>
+            f?.id === match.id ||
+            (matchPath && f?.path === matchPath) ||
+            f?.name === meta.folderName
+        );
+        if (!smartFolder) continue;
+        ranked.push({
+          folder: smartFolder.name,
+          path: smartFolder.path,
+          folderId: smartFolder.id,
+          score: Number(match.score || 0)
+        });
+      }
+      return ranked.sort((a, b) => b.score - a.score);
+    } catch (error) {
+      logger.debug('[OrganizationSuggestionService] Text folder matching failed:', {
+        error: /** @type {any} */ (error)?.message
+      });
       return [];
     }
   }

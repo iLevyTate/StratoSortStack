@@ -42,7 +42,7 @@ const QuantizationLevel = {
 const HF_BASE_URL = 'https://huggingface.co';
 
 /**
- * @typedef {{ type: string, displayName: string, description: string, dimensions: number|null, contextLength: number, size: number, quantization: string, url: string, checksum: string, recommended: boolean, requiresGpu: boolean, minRam: number, clipModel?: { name: string, url: string, size: number, checksum: string } }} ModelEntry
+ * @typedef {{ type: string, displayName: string, description: string, dimensions: number|null, contextLength: number, size: number, quantization: string, url: string, checksum: string, recommended: boolean, requiresGpu: boolean, minRam: number, labelsCanAbstain?: boolean, clipModel?: { name: string, url: string, size: number, checksum: string } }} ModelEntry
  */
 
 /**
@@ -140,7 +140,13 @@ const MODEL_CATALOG = /** @type {Record<string, ModelEntry>} */ ({
     checksum: '65b8fcd92af6b4fefa935c625d1ac27ea29dcb6ee14589c55a8f115ceaaa1423',
     recommended: true,
     requiresGpu: true,
-    minRam: 8192
+    minRam: 8192,
+    // Answers "Uncategorized" when a document fits no Smart Folder, so its folder
+    // label is evidence (routingDecision.js). Measured 2026-12-02: 19 of 19
+    // off-topic documents and 6 of 6 matching ones labeled correctly; Llama 3.2
+    // 3B labeled all 19 off-topic documents with a folder. Set this on another
+    // model only after the same measurement.
+    labelsCanAbstain: true
   },
 
   'Mistral-7B-Instruct-v0.3-Q4_K_M.gguf': {
@@ -236,6 +242,18 @@ function getModel(modelName) {
     if (key.toLowerCase() === lower) return value;
   }
   return null;
+}
+
+/**
+ * True when the text model answers "Uncategorized" for a file that fits no
+ * Smart Folder, so the folder it does name is evidence. Unknown models and
+ * models that always name a folder are false.
+ * @param {string|null|undefined} modelName - Model filename
+ * @returns {boolean}
+ */
+function labelsCanAbstain(modelName) {
+  const model = getModel(modelName || '');
+  return Boolean(model && model.type === ModelType.TEXT && model.labelsCanAbstain === true);
 }
 
 /**
@@ -336,6 +354,7 @@ module.exports = {
   MODEL_CATALOG,
   getAllModels,
   getModel,
+  labelsCanAbstain,
   getModelsByType,
   getRecommendedModels,
   getModelsForRam,

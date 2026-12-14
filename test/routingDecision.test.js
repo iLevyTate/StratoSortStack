@@ -114,3 +114,89 @@ test('labels only name a folder when the routing mode ranks by them', () => {
   const overridden = file({ category: 'Alpha', categorySource: 'embedding_override' });
   expect(findNameMatch(overridden, FOLDERS, { useLabels: true })).toBeNull();
 });
+
+describe('the analysis label agrees with the content', () => {
+  // Measured on the tour folders: Qwen2.5 7B answers "Uncategorized" for files
+  // that fit no folder, Llama 3.2 3B never does (modelRegistry labelsCanAbstain).
+  const ABSTAINS = 'Qwen2.5-7B-Instruct-Q4_K_M.gguf';
+  const NEVER_ABSTAINS = 'Llama-3.2-3B-Instruct-Q4_K_M.gguf';
+  // Long documents against short folder descriptions score well under the
+  // confident content score even when the folder is right.
+  const weakA = () => [s(A, 0.46, 'semantic'), s(B, 0.41, 'semantic')];
+  // The file's own text against the folders (its stored chunk vectors); the
+  // summary vector behind `sources` is built from the model's own words.
+  const textA = () => [
+    { folder: 'Alpha', path: A.path, score: 0.62 },
+    { folder: 'Beta', path: B.path, score: 0.45 }
+  ];
+  const decide = (analysis, sources = weakA(), textMatches = textA()) =>
+    decideRouting({
+      file: file(analysis),
+      ranked: sources,
+      sourceSuggestions: sources,
+      smartFolders: FOLDERS,
+      textMatches,
+      useLabels: false
+    });
+
+  test('routes to that folder when the label comes from a model that can say no folder fits', () => {
+    const decision = decide({ category: 'Alpha', model: ABSTAINS });
+    expect(decision.needsReview).toBe(false);
+    expect(decision.basis).toBe('label_agreement');
+    expect(decision.candidate.folder).toBe('Alpha');
+  });
+
+  test('needs review when the model always names a folder', () => {
+    const decision = decide({ category: 'Alpha', model: NEVER_ABSTAINS });
+    expect(decision.needsReview).toBe(true);
+    expect(decision.reason).toBe('weak_match');
+  });
+
+  test("needs review when the file's own text is closest to another folder", () => {
+    const textB = [
+      { folder: 'Beta', path: B.path, score: 0.64 },
+      { folder: 'Alpha', path: A.path, score: 0.41 }
+    ];
+    const decision = decide({ category: 'Alpha', model: ABSTAINS }, weakA(), textB);
+    expect(decision.needsReview).toBe(true);
+    expect(decision.textBest).toEqual({ folder: 'Beta', score: 0.64 });
+  });
+
+  test("needs review when the file's own text is a weak or close match", () => {
+    const agree = { category: 'Alpha', model: ABSTAINS };
+    // Measured: Search Console exports sat at 50-53% for "Marketing".
+    const weak = [
+      { folder: 'Alpha', path: A.path, score: 0.53 },
+      { folder: 'Beta', path: B.path, score: 0.4 }
+    ];
+    const close = [
+      { folder: 'Alpha', path: A.path, score: 0.6 },
+      { folder: 'Beta', path: B.path, score: 0.59 }
+    ];
+    expect(decide(agree, weakA(), weak).needsReview).toBe(true);
+    expect(decide(agree, weakA(), close).needsReview).toBe(true);
+  });
+
+  test('needs review when the file has no text of its own to check', () => {
+    expect(decide({ category: 'Alpha', model: ABSTAINS }, weakA(), []).needsReview).toBe(true);
+  });
+
+  test('needs review when the label names another folder', () => {
+    expect(decide({ category: 'Beta', model: ABSTAINS }).needsReview).toBe(true);
+  });
+
+  test('needs review when the model said no folder fits', () => {
+    expect(decide({ category: 'Uncategorized', model: ABSTAINS }).needsReview).toBe(true);
+  });
+
+  test('needs review when the label is a filename guess', () => {
+    const decision = decide({ category: 'Alpha', model: ABSTAINS, _isFallback: true });
+    expect(decision.needsReview).toBe(true);
+  });
+
+  test("reads the model's own label when an embedding override replaced it", () => {
+    const overridden = { category: 'Alpha', categorySource: 'embedding_override', model: ABSTAINS };
+    expect(decide({ ...overridden, llmOriginalCategory: 'Beta' }).needsReview).toBe(true);
+    expect(decide({ ...overridden, llmOriginalCategory: 'Alpha' }).basis).toBe('label_agreement');
+  });
+});

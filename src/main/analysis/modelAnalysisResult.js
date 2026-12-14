@@ -36,6 +36,7 @@ const KNOWN_FILE_EXTENSIONS = new Set(
  *   textContent?: string,
  *   fileDate?: string | null,
  *   provider?: string,
+ *   model?: string | null,
  *   logger: { info: Function, warn: Function },
  *   source?: string
  * }} context
@@ -48,6 +49,7 @@ function buildAnalysisFromModelJson(parsedJson, context) {
     textContent = '',
     fileDate = null,
     provider,
+    model,
     logger,
     source = 'documentLlm'
   } = context;
@@ -171,7 +173,9 @@ function buildAnalysisFromModelJson(parsedJson, context) {
     suggestedName: cleanSuggestedName(parsedJson.suggestedName, originalFileName, logger, source),
     keywords: finalKeywords,
     confidence: parsedJson.confidence,
-    provider
+    provider,
+    // Routing trusts the folder label only from a model that can say no folder fits.
+    model: model || undefined
   };
 }
 
