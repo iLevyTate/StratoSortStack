@@ -39,6 +39,9 @@ narrowly:
   personal use.
 - If a person works for both a business and a qualifying organization, the business’s use needs a
   seat. The free use does not carry over to the business.
+- A seat is licensed to one organization. It covers one person’s work for that organization, not
+  their work for another organization, so each organization that does not qualify needs its own
+  seat.
 
 If it is not clear that your organization qualifies, treat the use as commercial until we confirm
 otherwise in writing. To ask, email us what the organization is and what it does, with proof of its
