@@ -8,6 +8,7 @@ import {
   ChevronsUp,
   CircleAlert,
   FolderOpen,
+  FolderTree,
   History,
   Loader2,
   Monitor,
@@ -93,6 +94,7 @@ import SettingsBackupSection from './settings/SettingsBackupSection';
 import DebugToolsSection from './settings/DebugToolsSection';
 import DiagnosticsLogsSection from './settings/DiagnosticsLogsSection';
 import AIProviderSection from './settings/AIProviderSection';
+import CloudContentSection from './settings/CloudContentSection';
 import McpServerSection from './settings/McpServerSection';
 import DiagnosticsSnapshotSection from './settings/DiagnosticsSnapshotSection';
 
@@ -102,6 +104,7 @@ const SECTION_KEYS = [
   'settings-appearance',
   'settings-ai-provider',
   'settings-ai',
+  'settings-organizing',
   'settings-performance',
   'settings-defaults',
   'settings-app',
@@ -1656,7 +1659,10 @@ const SettingsPanel = React.memo(function SettingsPanel() {
                   defaultOpen={false}
                   persistKey="settings-ai-provider"
                 >
-                  <AIProviderSection addNotification={addNotification} />
+                  <Stack gap="spacious">
+                    <AIProviderSection addNotification={addNotification} />
+                    <CloudContentSection settings={settings} setSettings={applySettingsUpdate} />
+                  </Stack>
                 </Collapsible>
               </div>
               <div hidden={!isSectionVisible('settings-mcp')}>
@@ -1720,6 +1726,13 @@ const SettingsPanel = React.memo(function SettingsPanel() {
                       <ChatPersonaSection settings={settings} setSettings={applySettingsUpdate} />
                     )}
                     {effectiveAdvancedMode && (
+                      <GraphRetrievalSection
+                        settings={settings}
+                        setSettings={applySettingsUpdate}
+                        lockedBySimpleMode={!isAdvancedMode}
+                      />
+                    )}
+                    {effectiveAdvancedMode && (
                       <ModelManagementSection
                         newModel={newModel}
                         setNewModel={setNewModel}
@@ -1743,6 +1756,26 @@ const SettingsPanel = React.memo(function SettingsPanel() {
                 </Collapsible>
               </div>
 
+              <div hidden={!isSectionVisible('settings-organizing')}>
+                <Collapsible
+                  title={
+                    <div className="flex items-center gap-compact">
+                      <FolderTree className="h-4 w-4 text-stratosort-blue" aria-hidden="true" />
+                      <span>Organizing</span>
+                    </div>
+                  }
+                  defaultOpen={false}
+                  persistKey="settings-organizing"
+                >
+                  <Stack gap="spacious">
+                    <AutoOrganizeSection settings={settings} setSettings={applySettingsUpdate} />
+                    <NamingSettingsSection settings={settings} setSettings={applySettingsUpdate} />
+                    <ExclusionRulesEditor settings={settings} setSettings={applySettingsUpdate} />
+                    <FeedbackMemoryPanel />
+                  </Stack>
+                </Collapsible>
+              </div>
+
               <div hidden={!isSectionVisible('settings-performance')}>
                 <Collapsible
                   title={
@@ -1755,8 +1788,6 @@ const SettingsPanel = React.memo(function SettingsPanel() {
                   persistKey="settings-performance"
                 >
                   <Stack gap="spacious">
-                    <AutoOrganizeSection settings={settings} setSettings={applySettingsUpdate} />
-                    <FeedbackMemoryPanel />
                     <BackgroundModeSection settings={settings} setSettings={applySettingsUpdate} />
                     {effectiveAdvancedMode && (
                       <ProcessingLimitsSection
@@ -1764,14 +1795,6 @@ const SettingsPanel = React.memo(function SettingsPanel() {
                         setSettings={applySettingsUpdate}
                       />
                     )}
-                    {effectiveAdvancedMode && (
-                      <GraphRetrievalSection
-                        settings={settings}
-                        setSettings={applySettingsUpdate}
-                        lockedBySimpleMode={!isAdvancedMode}
-                      />
-                    )}
-                    <ExclusionRulesEditor settings={settings} setSettings={applySettingsUpdate} />
                   </Stack>
                 </Collapsible>
               </div>
@@ -1792,7 +1815,6 @@ const SettingsPanel = React.memo(function SettingsPanel() {
                       settings={settings}
                       setSettings={applySettingsUpdate}
                     />
-                    <NamingSettingsSection settings={settings} setSettings={applySettingsUpdate} />
                   </Stack>
                 </Collapsible>
               </div>

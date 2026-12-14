@@ -6,18 +6,25 @@ const path = require('path');
 
 const mockRouter = {
   frameConsent: true,
+  imageConsent: true,
   provider: { id: 'anthropic', analyze: jest.fn() },
   choose: jest.fn(() => mockRouter.provider),
-  hasFrameConsent: jest.fn(() => mockRouter.frameConsent)
+  hasFrameConsent: jest.fn(() => mockRouter.frameConsent),
+  hasImageConsent: jest.fn(() => mockRouter.imageConsent)
 };
 jest.mock('../../../src/main/ipc/aiProvider', () => ({
   getActiveAiRouter: () => mockRouter
+}));
+const mockSettings = { sendImagesToCloud: true };
+jest.mock('../../../src/main/services/SettingsService', () => ({
+  getInstance: () => ({ getAll: () => mockSettings })
 }));
 
 const {
   analyzeVideoWithCloud,
   buildVideoPrompt,
-  resolveCloudFrameProvider
+  resolveCloudFrameProvider,
+  resolveCloudImageProvider
 } = require('../../../src/main/analysis/cloudMedia');
 
 function writeFrame(contents) {
@@ -50,6 +57,42 @@ describe('resolveCloudFrameProvider', () => {
   test('returns null for the local provider', async () => {
     mockRouter.provider = { id: 'local', analyze: jest.fn() };
     await expect(resolveCloudFrameProvider(null)).resolves.toBeNull();
+  });
+});
+
+// Still images leave the machine only when all three hold: the user's
+// "Send images to cloud AI" setting, consent to the text that names images,
+// and an Analysis route to a cloud provider.
+describe('resolveCloudImageProvider', () => {
+  beforeEach(() => {
+    mockSettings.sendImagesToCloud = true;
+    mockRouter.imageConsent = true;
+    mockRouter.provider = { id: 'anthropic', analyze: jest.fn() };
+    mockRouter.choose.mockClear();
+  });
+
+  test('returns the cloud analyze provider when the setting and consent allow images', async () => {
+    await expect(resolveCloudImageProvider('folder-1')).resolves.toBe(mockRouter.provider);
+    expect(mockRouter.choose).toHaveBeenCalledWith(
+      expect.objectContaining({ operation: 'analyze', smartFolderId: 'folder-1' })
+    );
+  });
+
+  test('returns null with the setting off, whatever the consent', async () => {
+    mockSettings.sendImagesToCloud = false;
+    await expect(resolveCloudImageProvider(null)).resolves.toBeNull();
+    expect(mockRouter.choose).not.toHaveBeenCalled();
+  });
+
+  test('returns null when the stored consent predates still images', async () => {
+    mockRouter.imageConsent = false;
+    await expect(resolveCloudImageProvider(null)).resolves.toBeNull();
+    expect(mockRouter.choose).not.toHaveBeenCalled();
+  });
+
+  test('returns null when Analysis is local', async () => {
+    mockRouter.provider = { id: 'local', analyze: jest.fn() };
+    await expect(resolveCloudImageProvider(null)).resolves.toBeNull();
   });
 });
 

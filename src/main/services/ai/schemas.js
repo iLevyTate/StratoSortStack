@@ -2,7 +2,12 @@
 'use strict';
 const { z } = require('zod');
 const { PROVIDER_BASE_URL_RULE, isAllowedProviderBaseUrl } = require('./providerBaseUrl');
-const { CLOUD_CONSENT_VERSION, consentVersionOf } = require('../../../shared/aiProviderRouting');
+const {
+  CLOUD_CONSENT_VERSION,
+  FRAME_CONSENT_VERSION,
+  IMAGE_CONSENT_VERSION,
+  consentVersionOf
+} = require('../../../shared/aiProviderRouting');
 
 const PROVIDER_NAMES = ['local', 'anthropic', 'openaiCompatible'];
 
@@ -94,7 +99,18 @@ function hasCloudConsent(/** @type {any} */ settings) {
  * @returns {boolean}
  */
 function hasCloudFrameConsent(settings) {
-  return hasCloudConsent(settings) && consentVersionOf(settings?.consent) >= CLOUD_CONSENT_VERSION;
+  return hasCloudConsent(settings) && consentVersionOf(settings?.consent) >= FRAME_CONSENT_VERSION;
+}
+
+/**
+ * True when the stored consent covers sending still images to a cloud
+ * provider. Images came after frames: a user who accepted the frame text
+ * keeps frames and must accept the current text before any image is sent.
+ * @param {any} settings
+ * @returns {boolean}
+ */
+function hasCloudImageConsent(settings) {
+  return hasCloudConsent(settings) && consentVersionOf(settings?.consent) >= IMAGE_CONSENT_VERSION;
 }
 
 function settingsRequireCloudConsent(/** @type {any} */ settings) {
@@ -120,5 +136,6 @@ module.exports = {
   CLOUD_CONSENT_VERSION,
   hasCloudConsent,
   hasCloudFrameConsent,
+  hasCloudImageConsent,
   settingsRequireCloudConsent
 };

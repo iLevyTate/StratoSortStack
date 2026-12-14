@@ -146,9 +146,15 @@ describe('AnthropicProvider', () => {
     });
   });
 
-  test('analyze() maps HTTP 429 to RATE_LIMITED with retry-after metadata', async () => {
+  test('analyze() maps a lasting HTTP 429 to RATE_LIMITED after retrying', async () => {
     const fetchFn = mockFetchHttpError(429, { error: { message: 'rate limited' } });
-    const p = new AnthropicProvider({ getKey: () => 'sk-x', model: 'claude-opus-4-7', fetchFn });
+    const sleepFn = jest.fn(async () => {});
+    const p = new AnthropicProvider({
+      getKey: () => 'sk-x',
+      model: 'claude-opus-4-7',
+      fetchFn,
+      sleepFn
+    });
     let caught;
     try {
       await p.analyze('x');
@@ -156,6 +162,29 @@ describe('AnthropicProvider', () => {
       caught = e;
     }
     expect(caught.code).toBe('RATE_LIMITED');
+    expect(fetchFn.mock.calls.length).toBeGreaterThan(1);
+  });
+
+  test('analyze() waits out a 429 and returns the answer from the retry', async () => {
+    const limited = await mockFetchHttpError(429, { error: { message: 'rate limited' } })();
+    const ok = await mockFetchOk({
+      content: [{ type: 'text', text: '{"category":"Tax"}' }],
+      usage: { input_tokens: 10, output_tokens: 5 }
+    })();
+    const fetchFn = jest.fn().mockResolvedValueOnce(limited).mockResolvedValueOnce(ok);
+    const sleepFn = jest.fn(async () => {});
+    const p = new AnthropicProvider({
+      getKey: () => 'sk-x',
+      model: 'claude-opus-4-7',
+      fetchFn,
+      sleepFn
+    });
+
+    const result = await p.analyze('x');
+
+    expect(result.text).toBe('{"category":"Tax"}');
+    expect(fetchFn).toHaveBeenCalledTimes(2);
+    expect(sleepFn).toHaveBeenCalledTimes(1);
   });
 
   test('analyze() maps HTTP 413 / overloaded to CONTENT_TOO_LONG', async () => {

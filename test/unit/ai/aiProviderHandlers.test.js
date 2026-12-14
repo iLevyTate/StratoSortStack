@@ -260,16 +260,19 @@ describe('AI provider IPC handlers', () => {
     dialog.showMessageBox.mockResolvedValueOnce({ response: 0 });
     const accepted = await handlers['ai-provider:acknowledge-cloud']({}, {});
     expect(accepted.success).toBe(true);
-    expect(settingsCache.ai.consent.version).toBe(2);
+    expect(settingsCache.ai.consent.version).toBe(3);
     // The status the renderer merges into its consent state carries it too,
     // so the renderer stops asking again after the user accepts.
-    expect(accepted.status.consent.version).toBe(2);
+    expect(accepted.status.consent.version).toBe(3);
 
     const options = dialog.showMessageBox.mock.calls.at(-1).at(-1);
     expect(options.detail).toMatch(/up to four frames of each video with its transcript/);
     expect(options.detail).toMatch(/Describe video keyframes/);
     expect(options.detail).toMatch(/text read from images/);
-    expect(options.detail).toMatch(/pixels of still images stay on this computer/);
+    // Version 3 names still images: sent only with "Send images to cloud AI"
+    // on, kept on this computer with it off.
+    expect(options.detail).toMatch(/"Send images to cloud AI"/);
+    expect(options.detail).toMatch(/off, the pixels of still images stay on this computer/);
     expect(options.detail).not.toMatch(/and image pixels stay/);
   });
 

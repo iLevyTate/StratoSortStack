@@ -8,9 +8,9 @@ import '@testing-library/jest-dom';
 import { Provider } from 'react-redux';
 import { configureStore } from '@reduxjs/toolkit';
 
-import ProcessingLimitsSection, {
+import CloudContentSection, {
   cloudAnalysisProviderOf
-} from '../../src/renderer/components/settings/ProcessingLimitsSection';
+} from '../../src/renderer/components/settings/CloudContentSection';
 import aiProviderReducer from '../../src/renderer/store/slices/aiProviderSlice';
 
 const LEGACY_CONSENT = { acknowledgedCloudAt: '2026-01-01T00:00:00.000Z' };
@@ -45,7 +45,7 @@ function renderSection({ routing, consent }) {
   function Harness() {
     const [settings, setSettings] = React.useState(latest.settings);
     latest.settings = settings;
-    return <ProcessingLimitsSection settings={settings} setSettings={setSettings} />;
+    return <CloudContentSection settings={settings} setSettings={setSettings} />;
   }
   render(
     <Provider store={store}>
@@ -57,7 +57,7 @@ function renderSection({ routing, consent }) {
 
 const keyframeSwitch = () => screen.getByRole('switch', { name: /video keyframe descriptions/i });
 
-describe('ProcessingLimitsSection — video keyframes and cloud consent', () => {
+describe('CloudContentSection — video keyframes and cloud consent', () => {
   test('with Analysis on a cloud provider and consent older than video frames, turning keyframes on asks first', async () => {
     const latest = renderSection({
       routing: { default: 'anthropic', perOperation: {}, perFolder: {} },

@@ -103,7 +103,7 @@ test.describe('Settings Subcategories Smoke', () => {
       }
     }
 
-    // Performance
+    // Organizing and Performance
     await setSwitchByLabel(window, 'Auto-organize Downloads', expected.autoOrganize);
     await setSwitchByLabel(window, 'Background mode', expected.backgroundMode);
 

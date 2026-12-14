@@ -98,6 +98,8 @@ let batchCounter = 0;
 /** Resolves after the promise jobs that are already queued have run. */
 const settle = () => new Promise((resolve) => setImmediate(resolve));
 
+const ipcLogger = { info: jest.fn(), warn: jest.fn(), error: jest.fn(), debug: jest.fn() };
+
 beforeEach(() => {
   jest.clearAllMocks();
   mockBatchAnalyzeFiles.mockReset();
@@ -113,7 +115,7 @@ beforeEach(() => {
   registerAnalysisIpc({
     ipcMain: { handle: jest.fn() },
     IPC_CHANNELS,
-    logger: { info: jest.fn(), warn: jest.fn(), error: jest.fn(), debug: jest.fn() },
+    logger: ipcLogger,
     systemAnalytics: { recordProcessingTime: jest.fn(), recordFailure: jest.fn() },
     analyzeDocumentFile,
     analyzeImageFile,
@@ -178,6 +180,12 @@ describe('Stop while the paths of a batch are still being checked', () => {
     const answer = await cancelBatch(batchId);
     expect(answer).toEqual(expect.objectContaining({ success: true, cancelled: true }));
     expect(answer.notFound).toBeUndefined();
+    // The log names the field for what it holds: this is the first request,
+    // so nothing was cancelled before it. It read "wasCancelled: false" on a
+    // cancel that had just succeeded.
+    const ack = ipcLogger.info.mock.calls.find(([msg]) => /Cancel request acknowledged/.test(msg));
+    expect(ack[1]).toEqual(expect.objectContaining({ alreadyCancelled: false }));
+    expect(ack[1]).not.toHaveProperty('wasCancelled');
 
     releaseValidation();
     const result = await done;

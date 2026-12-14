@@ -62,8 +62,34 @@ function isDocumentAnalysisRemote() {
   }
 }
 
+/**
+ * True when still images go to a cloud provider: "Send images to cloud AI" is
+ * on, the stored consent names still images, and Analysis routes to a cloud
+ * provider (the same three checks resolveCloudImageProvider makes per image).
+ * False on any doubt, which keeps the image section on the local model's
+ * limits.
+ * @returns {boolean}
+ */
+function isImageAnalysisRemote() {
+  try {
+    const { sendImagesToCloudSetting } = require('./cloudMedia');
+    if (!sendImagesToCloudSetting()) return false;
+    const aiProvider = require('../ipc/aiProvider');
+    const router = aiProvider.getActiveAiRouter ? aiProvider.getActiveAiRouter() : null;
+    if (typeof router?.hasImageConsent !== 'function' || router.hasImageConsent() !== true) {
+      return false;
+    }
+    if (typeof router?.previewChoiceId !== 'function') return false;
+    const providerId = router.previewChoiceId({ operation: 'analyze' });
+    return Boolean(providerId) && providerId !== 'local';
+  } catch {
+    return false;
+  }
+}
+
 module.exports = {
   resolveProviderIdFromRouter,
   stampAnalysisProvider,
-  isDocumentAnalysisRemote
+  isDocumentAnalysisRemote,
+  isImageAnalysisRemote
 };
