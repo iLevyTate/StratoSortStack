@@ -15,9 +15,10 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 ### Documentation
 
 - **Commercial license terms published.** `docs/COMMERCIAL.md` now lists the price ($99 per seat,
-  paid once, 12 months of updates, optional $49 renewal, 20% off for veteran-owned businesses), how
-  the license treats charities, schools and public bodies, and the free 30-day evaluation. It also
-  corrects where the License card lives: **Settings → Application → License**.
+  paid once, 12 months of updates, optional $49 renewal, 20% off for veteran-owned businesses), a
+  narrow reading of which organizations qualify for free use, and the terms of a 30-day evaluation
+  by written permission. It also corrects where the License card lives: **Settings → Application →
+  License**.
 
 ## [5.4.2] - 2026-12-09
 

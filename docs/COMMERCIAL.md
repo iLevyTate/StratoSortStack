@@ -22,22 +22,40 @@ released during your update window keep working for as long as you use them. Bui
 the window still run, and Settings shows a notice that the key does not cover them; renew if you
 want to use those builds commercially.
 
-## Nonprofits, schools and public bodies
+## Organizations
 
-The license itself treats use by a charitable organization, educational institution, public research
-organization, public safety or health organization, environmental protection organization, or
-government institution as permitted noncommercial use, regardless of how it is funded. Those
-organizations can use StratoSort free and need no key. If one person works for both a for-profit
-company and one of these organizations, only the company’s use needs a seat.
+Every organization needs a commercial license unless the
+[license text](https://github.com/iLevyTate/StratoSortStack/blob/main/LICENSE) itself makes its use
+noncommercial. It does that only for six kinds of organization: a charitable organization, an
+educational institution, a public research organization, a public safety or health organization, an
+environmental protection organization, or a government institution. We read those categories
+narrowly:
 
-The [license text](https://github.com/iLevyTate/StratoSortStack/blob/main/LICENSE) decides who
-qualifies. If you are unsure, email us and we will tell you how we read it for your organization.
+- The organization itself must be one of them. Being registered as a nonprofit or tax-exempt is not
+  enough on its own.
+- The free use covers that organization’s own work. Work done for a paying client, for a for-profit
+  affiliate, or by a contractor or consultant on someone else’s behalf is commercial.
+- A sole proprietor or one-person company using StratoSort for its business is commercial use, not
+  personal use.
+- If a person works for both a business and a qualifying organization, the business’s use needs a
+  seat. The free use does not carry over to the business.
+
+If it is not clear that your organization qualifies, treat the use as commercial until we confirm
+otherwise in writing. To ask, email us what the organization is and what it does, with proof of its
+status (for example a charity registration or IRS determination letter).
 
 ## Evaluating before you buy
 
-There is no trial lock: the free download is the full app. If your organization wants to test
-StratoSort on its own business documents before buying, email us and we will give you free written
-permission to evaluate it for 30 days. Nothing is charged and nothing needs to be activated.
+There is no trial lock: the free download is the full app. An evaluation is not free commercial use,
+so an organization that wants to test StratoSort on its business documents before buying needs our
+written permission first. Email us and we will grant it on these terms:
+
+- One evaluation per organization, for 30 days from the date of our email
+- One person, on one computer
+- Test documents only; no client work or production use during the evaluation
+- After 30 days, buy a license or stop using it for the organization’s work
+
+Nothing is charged and nothing needs to be activated.
 
 ## What you get
 
