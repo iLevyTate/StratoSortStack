@@ -423,7 +423,7 @@ StratoSort Stack:
 - Has no telemetry and does not upload your files. By default its only network call after setup is
   the app update check; see [Network Transparency](NETWORK_TRANSPARENCY.md).
 - Is licensed under PolyForm Noncommercial 1.0.0 (personal/noncommercial use is free; commercial use
-  needs a paid license). There is no trial and nothing expires. Source:
+  needs a paid license). There is no trial lock and nothing expires. Source:
   [github.com/iLevyTate/StratoSortStack](https://github.com/iLevyTate/StratoSortStack).
 
 ---

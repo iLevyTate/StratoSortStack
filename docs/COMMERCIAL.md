@@ -17,10 +17,10 @@ Kennedy Applied Sciences, Inc.
 | Veteran-owned business | 20% off                                           |
 | Subscription           | None. There are no recurring charges              |
 
-A seat is one person using StratoSort on their own computer. The key never expires: the builds
-released during your update window keep working for as long as you use them. Builds released after
-the window still run, and Settings shows a notice that the key does not cover them; renew if you
-want to use those builds commercially.
+A seat is licensed to one organization and covers one person using StratoSort on their own computer.
+The key never expires: the builds released during your update window keep working for as long as you
+use them. Builds released after the window still run, and Settings shows a notice that the key does
+not cover them; renew if you want to use those builds commercially.
 
 ## Organizations
 
@@ -80,7 +80,7 @@ arrives by email after payment.
 
 ## In the app
 
-There is no trial and no locked feature. The app runs the same with or without a key; the free build
-is not a license for commercial use. Commercial users paste a purchased `SSORT1-…` key into
+There is no trial lock and no locked feature. The app runs the same with or without a key; the free
+build is not a license for commercial use. Commercial users paste a purchased `SSORT1-…` key into
 **Settings → Application → License**, which then shows who it is licensed to and the update window.
 The same card has a **Buy a commercial license** button that opens the email above.

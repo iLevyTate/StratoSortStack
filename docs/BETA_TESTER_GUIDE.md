@@ -33,8 +33,8 @@ confusing. No coding and no command line required (optional Linux tip below).
 You’re a good fit if you can install software, use StratoSort for normal file tasks, and describe
 what went wrong in a few clear steps.
 
-Personal/noncommercial use is free, with no trial and nothing to activate. Commercial use needs a
-key, entered in **Settings → Application → License**.
+Personal/noncommercial use is free, with no trial lock and nothing to activate. Commercial use needs
+a key, entered in **Settings → Application → License**.
 
 No sign-up is needed: download the public release and send feedback through
 [GitHub Issues](https://github.com/iLevyTate/StratoSortStack/issues).
