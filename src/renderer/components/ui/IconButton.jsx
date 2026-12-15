@@ -51,7 +51,7 @@ function IconButton({
       className={`
         inline-flex items-center justify-center
         rounded-full transition-colors transition-shadow [transition-duration:var(--motion-duration-fast)] [transition-timing-function:var(--motion-ease-standard)]
-        focus:outline-none focus-visible:ring-2 focus-visible:ring-stratosort-blue focus-visible:ring-offset-2
+        focus:outline-none focus-visible:ring-2 focus-visible:ring-stratosort-blue focus-visible:ring-offset-2 focus-visible:ring-offset-surface-primary
         disabled:opacity-50 disabled:cursor-not-allowed
         ${sizeClasses[size] || sizeClasses.md}
         ${variantClasses[variant]}

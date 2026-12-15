@@ -91,7 +91,7 @@ const Button = memo(function Button({
         : 'cursor-pointer';
     // Accessibility: Add focus-visible ring for keyboard navigation
     const focusClass =
-      'focus-visible:ring-2 focus-visible:ring-stratosort-blue focus-visible:ring-offset-2 focus-visible:outline-none';
+      'focus-visible:ring-2 focus-visible:ring-stratosort-blue focus-visible:ring-offset-2 focus-visible:ring-offset-surface-primary focus-visible:outline-none';
     // `relative` anchors the loading spinner overlay so the button keeps a
     // stable width when toggling isLoading (prevents layout shift / button jump).
     return `${variantClass} ${sizeClass} relative inline-flex items-center justify-center gap-compact ${focusClass} ${stateClass} ${className}`.trim();

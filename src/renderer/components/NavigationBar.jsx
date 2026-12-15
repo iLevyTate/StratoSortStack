@@ -405,7 +405,7 @@ const ViewModeToggle = memo(function ViewModeToggle() {
               [transition-duration:var(--duration-normal)]
               ${
                 isDisabled
-                  ? 'cursor-not-allowed px-2 text-system-gray-400 opacity-60'
+                  ? 'cursor-not-allowed px-2 text-system-gray-500 opacity-60'
                   : isActive
                     ? 'gap-1.5 bg-gradient-to-r from-stratosort-indigo to-stratosort-blue px-3 text-white shadow-sm'
                     : 'px-2 text-system-gray-600 hover:gap-1.5 hover:bg-system-gray-200/70 hover:px-3 hover:text-system-gray-900'

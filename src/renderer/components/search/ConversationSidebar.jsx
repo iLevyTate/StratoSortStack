@@ -52,7 +52,7 @@ const ConversationItem = memo(function ConversationItem({
           <Text as="span" variant="small" className="font-medium truncate">
             {conversation.title || 'New conversation'}
           </Text>
-          <Text as="span" variant="tiny" className="text-system-gray-400">
+          <Text as="span" variant="tiny" className="text-system-gray-500">
             {dateStr}
           </Text>
         </div>
@@ -287,7 +287,7 @@ export default function ConversationSidebar({
             <Spinner size="xs" label="Loading chats" />
           </div>
         ) : conversations.length === 0 ? (
-          <div className="text-center py-8 text-system-gray-400">
+          <div className="text-center py-8 text-system-gray-500">
             <MessageSquare className="w-8 h-8 mx-auto mb-2 opacity-20" />
             <Text variant="tiny">No conversations yet</Text>
           </div>

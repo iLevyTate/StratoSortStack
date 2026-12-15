@@ -376,7 +376,7 @@ const SourceList = React.memo(function SourceList({ sources, onOpenSource }) {
                       ? 'bg-stratosort-success/10 text-stratosort-success'
                       : scorePct >= 50
                         ? 'bg-stratosort-blue/10 text-stratosort-blue'
-                        : 'bg-system-gray-100 text-system-gray-400'
+                        : 'bg-system-gray-100 text-system-gray-500'
                   }`}
                 >
                   {scorePct}%

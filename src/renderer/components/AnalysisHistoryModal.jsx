@@ -265,7 +265,7 @@ function AnalysisHistoryModal({ onClose, analysisStats, setAnalysisStats }) {
                     </Text>
                   ))}
                   {(entry.keywords?.length > 5 || entry.analysis?.tags?.length > 5) && (
-                    <Text as="span" variant="tiny" className="px-2 py-0.5 text-system-gray-400">
+                    <Text as="span" variant="tiny" className="px-2 py-0.5 text-system-gray-500">
                       +{(entry.keywords || entry.analysis?.tags || []).length - 5} more
                     </Text>
                   )}
@@ -432,7 +432,7 @@ function AnalysisHistoryModal({ onClose, analysisStats, setAnalysisStats }) {
                           Recent analysis
                         </Heading>
                         {historyData.length >= 500 && (
-                          <Text variant="small" className="text-system-gray-400 mt-0.5">
+                          <Text variant="small" className="text-system-gray-500 mt-0.5">
                             Showing latest 500 entries. Export for full history.
                           </Text>
                         )}

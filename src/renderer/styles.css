@@ -469,13 +469,19 @@
   --color-system-gray-700: #33424d;
   --color-system-gray-800: #1f2c35;
   --color-system-gray-900: #0f1820;
-  --color-stratosort-blue: #1f86a8;
+  /* Blue, success, danger and warning are also text colours ("Select all",
+     a success count, an error line), so each clears 4.5:1 on every light
+     surface (white, #f2f5f8, the -muted tints): measured 5.0-6.0:1. The
+     earlier values were 3.0-4.2:1 and failed axe on Discover and Organize. */
+  --color-stratosort-blue: #176b87;
   --color-stratosort-indigo: #0c6b90;
   --color-stratosort-purple: #003d5c;
-  --color-stratosort-success: #2f9e63;
-  --color-stratosort-danger: #d2453f;
-  --color-stratosort-warning: #b9790c;
-  --color-stratosort-accent: #b9790c;
+  --color-stratosort-success: #1f7547;
+  --color-stratosort-danger: #b83731;
+  --color-stratosort-warning: #946006;
+  --color-stratosort-accent: #946006;
+  /* Text on the amber primary button: white measured 1.9:1 there. */
+  --color-on-accent: #0f1820;
   --color-border-soft: rgba(15, 24, 32, 0.1);
   --color-border-strong: rgba(15, 24, 32, 0.18);
 
@@ -599,7 +605,25 @@
 
   /* Checkbox focus states */
   input[type='checkbox']:focus-visible {
-    @apply outline-none ring-2 ring-stratosort-blue/80 ring-offset-2;
+    @apply outline-none ring-2 ring-stratosort-blue/80 ring-offset-2 ring-offset-surface-primary;
+  }
+
+  /* Windows High Contrast drops box-shadows, and every focus ring here is
+     one (ring-*), drawn with outline: none. Without this, keyboard focus
+     disappears there. Highlight is the user's own focus colour. */
+  @media (forced-colors: active) {
+    :focus-visible {
+      outline: 2px solid Highlight !important;
+      outline-offset: 2px;
+    }
+    /* Progress fills and the switch knob are background colour only, which
+       High Contrast removes: keep the bar's own colours, outline the switch. */
+    [role='progressbar'] {
+      forced-color-adjust: none;
+    }
+    [role='switch'] {
+      border: 1px solid CanvasText;
+    }
   }
 }
 
@@ -1097,7 +1121,9 @@
     transition-duration: var(--motion-duration-fast);
     transition-timing-function: var(--motion-ease-standard);
     gap: var(--button-icon-gap);
-    @apply text-system-gray-25;
+    /* Dark ink on the amber gradient in every theme; light sets it to its
+       darkest gray (axe cannot measure text on a gradient, so this is by hand). */
+    color: var(--color-on-accent, var(--color-system-gray-25));
     background: linear-gradient(
       135deg,
       var(--color-gradient-accent-start) 0%,
@@ -2213,13 +2239,13 @@
 
   /* Standardized focus ring utility */
   .focus-ring {
-    @apply focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-stratosort-blue/80 focus-visible:ring-offset-2;
+    @apply focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-stratosort-blue/80 focus-visible:ring-offset-2 focus-visible:ring-offset-surface-primary;
   }
 
   /* Warning/danger variant — for destructive controls so the focus indicator
      matches the action's tone instead of the primary accent. */
   .focus-ring-warning {
-    @apply focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-stratosort-warning/80 focus-visible:ring-offset-2;
+    @apply focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-stratosort-warning/80 focus-visible:ring-offset-2 focus-visible:ring-offset-surface-primary;
   }
 
   /* Flex gap fallback for environments without flex gap support */

@@ -1535,7 +1535,7 @@ function HistoryModal() {
                         <Text
                           as="span"
                           variant="tiny"
-                          className="shrink-0 font-mono text-system-gray-400"
+                          className="shrink-0 font-mono text-system-gray-500"
                         >
                           #{actualIndex + 1}
                         </Text>

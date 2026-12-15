@@ -98,7 +98,7 @@ function ModelCatalogRow({ model, installed, busy, onDownload, Icon, downloadPro
           'flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-lg',
           installed
             ? 'bg-stratosort-blue/15 text-stratosort-blue'
-            : 'bg-system-gray-900/5 text-system-gray-400'
+            : 'bg-system-gray-900/5 text-system-gray-500'
         ].join(' ')}
         aria-hidden="true"
       >
@@ -116,7 +116,7 @@ function ModelCatalogRow({ model, installed, busy, onDownload, Icon, downloadPro
             </span>
           )}
           {Number.isFinite(model.size) && (
-            <span className="border-border-soft/70 text-system-gray-400 inline-flex items-center gap-1 rounded-md border px-1.5 py-0.5 text-micro font-medium">
+            <span className="border-border-soft/70 text-system-gray-500 inline-flex items-center gap-1 rounded-md border px-1.5 py-0.5 text-micro font-medium">
               <HardDrive className="h-3 w-3" aria-hidden="true" /> {formatSize(model.size)}
             </span>
           )}
@@ -128,7 +128,7 @@ function ModelCatalogRow({ model, installed, busy, onDownload, Icon, downloadPro
         )}
         <Text
           variant="tiny"
-          className="text-system-gray-400/80 mt-1 break-all font-mono text-micro"
+          className="text-system-gray-500/80 mt-1 break-all font-mono text-micro"
         >
           {model.filename}
           {model.source?.repo ? ` · ${model.source.host}/${model.source.repo}` : ''}
@@ -241,7 +241,7 @@ function ModelManagementSection({
           <div key={section.type}>
             <div className="flex items-center gap-compact">
               <span
-                className="bg-system-gray-900/5 text-system-gray-400 flex h-6 w-6 items-center justify-center rounded-md"
+                className="bg-system-gray-900/5 text-system-gray-500 flex h-6 w-6 items-center justify-center rounded-md"
                 aria-hidden="true"
               >
                 <section.Icon className="h-3.5 w-3.5" strokeWidth={1.75} />
@@ -249,7 +249,7 @@ function ModelManagementSection({
               <Text variant="small" className="text-system-gray-900 font-semibold tracking-tight">
                 {section.label}
               </Text>
-              <span className="bg-system-gray-900/5 text-system-gray-400 rounded-full px-1.5 py-0.5 text-[10px] font-medium tabular-nums">
+              <span className="bg-system-gray-900/5 text-system-gray-500 rounded-full px-1.5 py-0.5 text-[10px] font-medium tabular-nums">
                 {section.models.length}
               </span>
             </div>

@@ -232,15 +232,15 @@ const EmptySearchState = memo(function EmptySearchState({
           </Text>
           <Text as="ul" variant="small" className="space-y-cozy text-system-gray-600">
             <li className="flex items-start gap-compact">
-              <span className="text-system-gray-400 mt-0.5">•</span>
+              <span className="text-system-gray-500 mt-0.5">•</span>
               <span>Use natural language like &quot;vacation photos from beach&quot;</span>
             </li>
             <li className="flex items-start gap-compact">
-              <span className="text-system-gray-400 mt-0.5">•</span>
+              <span className="text-system-gray-500 mt-0.5">•</span>
               <span>Search by file type: &quot;PDF documents&quot; or &quot;video files&quot;</span>
             </li>
             <li className="flex items-start gap-compact">
-              <span className="text-system-gray-400 mt-0.5">•</span>
+              <span className="text-system-gray-500 mt-0.5">•</span>
               <span>Describe content: &quot;spreadsheet with budget&quot;</span>
             </li>
           </Text>

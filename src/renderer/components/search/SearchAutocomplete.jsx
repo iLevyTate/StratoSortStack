@@ -405,7 +405,7 @@ const SearchAutocomplete = memo(
             <Text
               as="span"
               variant="tiny"
-              className="absolute right-3 top-1/2 -translate-y-1/2 text-system-gray-400 bg-system-gray-100 px-1.5 py-0.5 rounded-md text-xs font-medium pointer-events-none"
+              className="absolute right-3 top-1/2 -translate-y-1/2 text-system-gray-500 bg-system-gray-100 px-1.5 py-0.5 rounded-md text-xs font-medium pointer-events-none"
             >
               {isMac ? '⌘K' : 'Ctrl+K'}
             </Text>
@@ -418,16 +418,16 @@ const SearchAutocomplete = memo(
               <Text
                 as="span"
                 variant="tiny"
-                className="flex items-center gap-1 text-system-gray-400"
+                className="flex items-center gap-1 text-system-gray-500"
               >
                 <ArrowUp className="w-3 h-3" />
                 <ArrowDown className="w-3 h-3" />
                 navigate
               </Text>
-              <Text as="span" variant="tiny" className="text-system-gray-400">
+              <Text as="span" variant="tiny" className="text-system-gray-500">
                 Enter to select
               </Text>
-              <Text as="span" variant="tiny" className="text-system-gray-400">
+              <Text as="span" variant="tiny" className="text-system-gray-500">
                 Esc to close
               </Text>
             </div>

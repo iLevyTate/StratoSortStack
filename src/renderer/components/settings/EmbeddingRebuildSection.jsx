@@ -375,7 +375,7 @@ function EmbeddingRebuildSection({ addNotification }) {
       description="Rebuild embeddings updates the search index only (keeps analysis). Reanalyze all files re-runs full AI analysis and may rename files again."
     >
       <SettingRow layout="col" label="Embeddings status" description={statsLabel}>
-        <Text variant="tiny" className="text-system-gray-400">
+        <Text variant="tiny" className="text-system-gray-500">
           When changing embedding models, use <strong>Rebuild all embeddings</strong> to update
           everything. This preserves your analysis data but regenerates the search index.
         </Text>
@@ -468,7 +468,7 @@ function EmbeddingRebuildSection({ addNotification }) {
                     Apply naming conventions to files during reanalysis
                   </Text>
                 </div>
-                <Text variant="tiny" className="text-system-gray-400 mt-1 ml-14">
+                <Text variant="tiny" className="text-system-gray-500 mt-1 ml-14">
                   When enabled, files will be renamed according to your naming convention settings.
                   When disabled, original file names will be preserved.
                 </Text>

@@ -205,7 +205,7 @@ const QueryMatchEdge = memo(
             <div className="space-y-1">
               {reasons.map((reason) => (
                 <div key={`${reason.type}:${reason.text}`} className="flex items-start gap-1.5">
-                  <span className="text-system-gray-400 mt-0.5">•</span>
+                  <span className="text-system-gray-500 mt-0.5">•</span>
                   <span className={typeColors[reason.type] || 'text-system-gray-500'}>
                     {reason.text}
                   </span>
@@ -215,7 +215,7 @@ const QueryMatchEdge = memo(
 
             {/* Source indicator */}
             {sources.length > 0 && (
-              <div className="text-system-gray-400 text-xs pt-1 border-t border-system-gray-200">
+              <div className="text-system-gray-500 text-xs pt-1 border-t border-system-gray-200">
                 Match sources: {sources.join(' + ')}
               </div>
             )}

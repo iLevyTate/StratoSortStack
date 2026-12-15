@@ -429,7 +429,7 @@ function AddSmartFolderModal({
               variant="small"
               className="block font-medium text-system-gray-700"
             >
-              Target path <span className="text-system-gray-400 font-normal ml-1">(optional)</span>
+              Target path <span className="text-system-gray-500 font-normal ml-1">(optional)</span>
             </Text>
             <div className="flex gap-compact">
               <Input

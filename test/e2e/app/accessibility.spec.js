@@ -175,23 +175,47 @@ test.describe('Accessibility (axe)', () => {
   // Dark/light palettes were previously unaudited — the four base screens above
   // all run in the default theme, so color-contrast regressions in the other
   // palettes were invisible to this gate.
+  async function switchTheme(theme) {
+    const opened = await nav.openSettings();
+    expect(opened).toBeTruthy();
+    const expandAll = window.locator('button[aria-label="Expand all settings sections"]').first();
+    if (await expandAll.isVisible().catch(() => false)) {
+      await expandAll.click();
+    }
+    const themeButton = window
+      .getByRole('group', { name: 'App color theme' })
+      .getByRole('button', { name: theme });
+    await expect(themeButton).toBeVisible({ timeout: 5000 });
+    await themeButton.click();
+    await expect(themeButton).toHaveAttribute('aria-pressed', 'true', { timeout: 5000 });
+    await window.keyboard.press('Escape');
+    await window.waitForTimeout(400);
+  }
+
   for (const theme of ['Dark', 'Light']) {
     test(`initial screen in ${theme} theme has no critical violations`, async () => {
-      const opened = await nav.openSettings();
-      expect(opened).toBeTruthy();
-      const expandAll = window.locator('button[aria-label="Expand all settings sections"]').first();
-      if (await expandAll.isVisible().catch(() => false)) {
-        await expandAll.click();
-      }
-      const themeButton = window
-        .getByRole('group', { name: 'App color theme' })
-        .getByRole('button', { name: theme });
-      await expect(themeButton).toBeVisible({ timeout: 5000 });
-      await themeButton.click();
-      await expect(themeButton).toHaveAttribute('aria-pressed', 'true', { timeout: 5000 });
-      await window.keyboard.press('Escape');
-      await window.waitForTimeout(400);
+      await switchTheme(theme);
       await auditCurrentScreen(window, `initial-${theme.toLowerCase()}`);
+    });
+
+    // The first screen alone missed light-theme contrast failures further in:
+    // a success count on Discover (3.0:1) and the blue "Select all" on
+    // Organize (3.8:1). Each phase with a file in it, in each palette.
+    test(`Discover, Organize and Settings in ${theme} theme have no critical violations`, async () => {
+      const files = createSyntheticFiles(app, ['a11y-theme-budget.txt', 'a11y-theme-notes.txt']);
+      await seedAnalyzedFiles(window, files);
+      await switchTheme(theme);
+      const label = theme.toLowerCase();
+      await nav.goToPhase(PHASES.DISCOVER);
+      await window.waitForTimeout(500);
+      await auditCurrentScreen(window, `discover-${label}`);
+      await nav.goToPhase(PHASES.ORGANIZE);
+      await window.waitForTimeout(500);
+      await auditCurrentScreen(window, `organize-${label}`);
+      await nav.openSettings();
+      await expect(window.locator('[role="dialog"]').first()).toBeVisible({ timeout: 5000 });
+      await window.waitForTimeout(300);
+      await auditCurrentScreen(window, `settings-${label}`);
     });
   }
 });

@@ -109,7 +109,7 @@ const ResultRow = memo(function ResultRow({
             <Text
               as="span"
               variant="tiny"
-              className="text-system-gray-400 whitespace-nowrap pt-1 font-medium"
+              className="text-system-gray-500 whitespace-nowrap pt-1 font-medium"
             >
               {dateStr}
             </Text>
@@ -121,7 +121,7 @@ const ResultRow = memo(function ResultRow({
           <Text as="span" variant="small" className="text-stratosort-blue font-medium">
             {category}
           </Text>
-          <Text as="span" variant="small" className="text-system-gray-400">
+          <Text as="span" variant="small" className="text-system-gray-500">
             Confidence: {normalizeConfidence(confidence)}%
           </Text>
         </div>
@@ -140,7 +140,7 @@ const ResultRow = memo(function ResultRow({
               </Text>
             ))}
             {keywordOverflow > 0 && (
-              <Text as="span" variant="tiny" className="text-system-gray-400">
+              <Text as="span" variant="tiny" className="text-system-gray-500">
                 +{keywordOverflow} more
               </Text>
             )}

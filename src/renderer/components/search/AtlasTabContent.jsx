@@ -1301,7 +1301,7 @@ function AtlasTabContent({ isActive, openFile, revealFile, setError, simpleMode 
       </div>
 
       {!simpleMode && (
-        <p className="pt-2 text-micro text-system-gray-400">
+        <p className="pt-2 text-micro text-system-gray-500">
           Nearby points are semantically similar. Click a file to light up its neighbours,
           shift-drag to lasso-select for bulk moves and tags, or use arrow keys to walk the map. A
           file far from its folder colour may be mis-filed.

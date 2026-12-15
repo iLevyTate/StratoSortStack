@@ -399,7 +399,7 @@ const AnalysisResultRow = memo(function AnalysisResultRow({ index, style, data }
               )}
               <Text
                 variant="tiny"
-                className="text-system-gray-400 font-medium whitespace-nowrap hidden sm:inline"
+                className="text-system-gray-500 font-medium whitespace-nowrap hidden sm:inline"
                 title={`Embedding policy: ${policyLabel}`}
               >
                 {/* Plain words on the card; the title keeps the setting name.
@@ -427,7 +427,7 @@ const AnalysisResultRow = memo(function AnalysisResultRow({ index, style, data }
             )}
             {keywords.length > 0 && (
               <span
-                className="text-[10px] text-system-gray-400 truncate min-w-0 max-w-full"
+                className="text-[10px] text-system-gray-500 truncate min-w-0 max-w-full"
                 title={`Keywords: ${fullKeywords}`}
               >
                 Keywords: {displayKeywords}
