@@ -86,6 +86,7 @@ jest.mock('lucide-react', () => ({
   Home: (props) => <svg data-testid="icon-home" {...props} />,
   Settings: (props) => <svg data-testid="icon-settings" {...props} />,
   Search: (props) => <svg data-testid="icon-search" {...props} />,
+  ScanSearch: (props) => <svg data-testid="icon-scan-search" {...props} />,
   FolderOpen: (props) => <svg data-testid="icon-folder-open" {...props} />,
   FolderTree: (props) => <svg data-testid="icon-folder-tree" {...props} />,
   CheckCircle2: (props) => <svg data-testid="icon-check" {...props} />,
@@ -292,33 +293,17 @@ describe('NavigationBar regression guards', () => {
     expect(rightControls).toBeInTheDocument();
   });
 
-  test('aligns phase progress to step positions', () => {
-    const { container, unmount } = render(<NavigationBar />);
-
-    const progress = container.querySelector('.phase-nav-progress');
-    expect(progress).toBeInTheDocument();
-    // Content-progress math: (index+1)/totalSteps for a 5-phase order.
-    // welcome (index 0) -> 1/5 = 0.2.
-    expect(progress.style.getPropertyValue('--phase-progress')).toBe('0.2');
-
-    unmount();
+  // The 1px "progress" line grew to (index+1)/5 of the rail, so on Setup it
+  // ran from Home to Setup and read as a misplaced active-tab underline. The
+  // active tab alone shows where the user is.
+  test('marks the current phase on its tab, with no progress line under the rail', () => {
     mockState.ui.currentPhase = 'discover';
-    const discoverRender = render(<NavigationBar />);
-    // discover (index 2) -> 3/5 = 0.6.
-    expect(
-      discoverRender.container
-        .querySelector('.phase-nav-progress')
-        .style.getPropertyValue('--phase-progress')
-    ).toBe('0.6');
+    const { container } = render(<NavigationBar />);
 
-    discoverRender.unmount();
-    mockState.ui.currentPhase = 'complete';
-    const completeRender = render(<NavigationBar />);
-    expect(
-      completeRender.container
-        .querySelector('.phase-nav-progress')
-        .style.getPropertyValue('--phase-progress')
-    ).toBe('1');
+    expect(container.querySelector('.phase-nav-progress')).toBeNull();
+    const current = container.querySelectorAll('[aria-current="step"]');
+    expect(current).toHaveLength(1);
+    expect(current[0]).toHaveTextContent(/discover/i);
   });
 
   test('allows phase navigation click dispatch when not blocked', async () => {

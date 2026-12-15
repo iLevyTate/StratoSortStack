@@ -4,6 +4,7 @@ import {
   Home,
   Settings,
   Search,
+  ScanSearch,
   FolderOpen,
   CheckCircle2,
   Loader2,
@@ -60,6 +61,13 @@ const SearchIcon = memo(function SearchIcon({ className = '' }) {
 });
 SearchIcon.propTypes = { className: PropTypes.string };
 
+// Discover's tab icon. The plain magnifier is Knowledge OS search, one button
+// over; the same glyph for both read as one place.
+const DiscoverIcon = memo(function DiscoverIcon({ className = '' }) {
+  return <ScanSearch className={className} aria-hidden="true" />;
+});
+DiscoverIcon.propTypes = { className: PropTypes.string };
+
 const FolderIcon = memo(function FolderIcon({ className = '' }) {
   return <FolderOpen className={className} aria-hidden="true" />;
 });
@@ -79,14 +87,14 @@ const PHASE_ICONS = PHASES
   ? {
       [PHASES.WELCOME]: HomeIcon,
       [PHASES.SETUP]: SetupPhaseIcon,
-      [PHASES.DISCOVER]: SearchIcon,
+      [PHASES.DISCOVER]: DiscoverIcon,
       [PHASES.ORGANIZE]: FolderIcon,
       [PHASES.COMPLETE]: CheckCircleIcon
     }
   : {
       welcome: HomeIcon,
       setup: SetupPhaseIcon,
-      discover: SearchIcon,
+      discover: DiscoverIcon,
       organize: FolderIcon,
       complete: CheckCircleIcon
     };
@@ -303,31 +311,6 @@ NavTab.propTypes = {
   isHovered: PropTypes.bool.isRequired
 };
 
-/**
- * 1px gradient progress meter that grows along the bottom of the tab strip
- * as the user advances through PHASE_ORDER. Uses CSS transitions on the
- * scaleX transform so the duration follows --motion-duration-standard
- * tokens automatically. Hidden from screen readers because the active tab's
- * `aria-current="step"` already conveys position.
- */
-const PhaseProgressMeter = memo(function PhaseProgressMeter({ currentPhase, totalSteps }) {
-  const index = PHASE_ORDER ? PHASE_ORDER.indexOf(currentPhase) : -1;
-  const safeTotal = Math.max(1, totalSteps || 1);
-  const fraction = index < 0 ? 0 : Math.min(1, (index + 1) / safeTotal);
-
-  return (
-    <div
-      className="phase-nav-progress"
-      aria-hidden="true"
-      style={{ '--phase-progress': fraction }}
-    />
-  );
-});
-PhaseProgressMeter.propTypes = {
-  currentPhase: PropTypes.string,
-  totalSteps: PropTypes.number.isRequired
-};
-
 const VIEW_MODE_OPTIONS = [
   { mode: 'phased', label: 'Guided', Icon: List, title: 'Guided step-by-step flow' },
   { mode: 'dashboard', label: 'Dashboard', Icon: LayoutGrid, title: 'Dashboard overview' }
@@ -373,7 +356,7 @@ const ViewModeToggle = memo(function ViewModeToggle() {
     <div
       role="group"
       aria-label="View mode"
-      className="view-mode-toggle hidden items-center gap-0.5 rounded-full border border-border-soft bg-system-gray-100/95 p-0.5 shadow-sm sm:flex"
+      className="view-mode-toggle hidden h-8 items-center gap-0.5 rounded-full border border-border-soft bg-system-gray-100/95 p-px shadow-sm sm:flex"
       style={{ WebkitAppRegion: 'no-drag' }}
     >
       {VIEW_MODE_OPTIONS.map(({ mode, label, Icon, title }) => {
@@ -401,7 +384,7 @@ const ViewModeToggle = memo(function ViewModeToggle() {
             aria-label={describedLabel}
             title={describedLabel}
             className={`
-              group focus-ring flex h-8 items-center rounded-full text-xs font-medium
+              group focus-ring flex h-7 items-center rounded-full text-xs font-medium
               [transition-duration:var(--duration-normal)]
               ${
                 isDisabled
@@ -450,15 +433,16 @@ const NavActions = memo(function NavActions({ onSettingsClick }) {
       <ViewModeToggle />
       <AIProviderBadge />
       <UpdateIndicator />
-      <Button
+      <IconButton
+        icon={<SearchIcon className="h-4 w-4" />}
         onClick={handleSearchClick}
         variant="secondary"
         size="sm"
-        leftIcon={<SearchIcon className="h-4 w-4" />}
+        aria-pressed={searchActive}
         className={
           searchActive
-            ? 'h-9 w-9 px-0 bg-stratosort-blue/10 border-stratosort-blue/30 text-stratosort-blue hover:bg-stratosort-blue/15'
-            : 'h-9 w-9 px-0'
+            ? 'bg-stratosort-blue/10 border-stratosort-blue/30 text-stratosort-blue hover:bg-stratosort-blue/15'
+            : ''
         }
         aria-label={
           isModalOpen ? 'Close Knowledge OS' : `Open Knowledge OS (${isMac ? '⌘K' : 'Ctrl+K'})`
@@ -563,30 +547,32 @@ const WindowControls = memo(function WindowControls() {
   if (isMac) return null;
 
   return (
-    <div
-      className="flex items-center overflow-hidden rounded-full border border-border-soft bg-system-gray-100/95 shadow-sm"
-      style={{ WebkitAppRegion: 'no-drag' }}
-    >
+    <div className="flex items-center gap-px" style={{ WebkitAppRegion: 'no-drag' }}>
       <IconButton
         icon={<Minus className="h-4 w-4" />}
         size="sm"
         variant="ghost"
         onClick={handleMinimize}
-        className="h-9 w-11 rounded-none rounded-l-full text-system-gray-600 hover:bg-system-gray-100 hover:text-system-gray-900 [transition-duration:var(--duration-normal)]"
+        className="h-8 w-11 rounded-md text-system-gray-600 hover:bg-system-gray-200 hover:text-system-gray-900"
+        tabIndex={-1}
         aria-label="Minimize window"
         title="Minimize"
       />
       <IconButton
         icon={
           isMaximized ? (
+            // Two overlapping outlined squares, drawn as strokes (the old
+            // path was a filled glyph stroked, so it read as a double line).
             <svg
               className="h-3.5 w-3.5"
               viewBox="0 0 10 10"
               fill="none"
               stroke="currentColor"
+              strokeWidth="1"
               aria-hidden="true"
             >
-              <path d="M3,1v2H1v6h6V7h2V1H3z M2,8V4h4v4H2z M8,6h-1V3H4V2h4V6z" />
+              <rect x="0.5" y="2.5" width="7" height="7" />
+              <path d="M2.5 2.5V0.5h7v7h-2" />
             </svg>
           ) : (
             <Square className="h-3.5 w-3.5" />
@@ -595,7 +581,8 @@ const WindowControls = memo(function WindowControls() {
         size="sm"
         variant="ghost"
         onClick={handleToggleMaximize}
-        className="h-9 w-11 rounded-none text-system-gray-600 hover:bg-system-gray-100 hover:text-system-gray-900 [transition-duration:var(--duration-normal)]"
+        className="h-8 w-11 rounded-md text-system-gray-600 hover:bg-system-gray-200 hover:text-system-gray-900"
+        tabIndex={-1}
         aria-label={isMaximized ? 'Restore window' : 'Maximize window'}
         title={isMaximized ? 'Restore' : 'Maximize'}
       />
@@ -604,7 +591,8 @@ const WindowControls = memo(function WindowControls() {
         size="sm"
         variant="ghost"
         onClick={handleClose}
-        className="h-9 w-11 rounded-none rounded-r-full text-system-gray-500 hover:text-white hover:bg-stratosort-danger [transition-duration:var(--duration-normal)]"
+        className="h-8 w-11 rounded-md text-system-gray-600 hover:bg-[#c42b1c] hover:text-white"
+        tabIndex={-1}
         aria-label="Close window"
         title="Close"
       />
@@ -1038,10 +1026,6 @@ function NavigationBar() {
                   );
                 }
               )}
-              <PhaseProgressMeter
-                currentPhase={currentPhase}
-                totalSteps={(PHASE_ORDER || []).length || 5}
-              />
             </nav>
           )}
         </div>

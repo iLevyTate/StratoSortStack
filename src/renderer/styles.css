@@ -876,13 +876,10 @@
   }
 
   .phase-nav {
-    /* `position: relative` is declared explicitly (not via @apply) so it
-       wins under Tailwind v4's @apply ordering and the .phase-nav-progress
-       child anchors to the pill rather than the wider header wrapper. */
     position: relative;
     @apply flex items-center overflow-x-auto flex-shrink min-w-0 pointer-events-auto rounded-full;
     gap: var(--nav-tab-rail-gap);
-    padding: 0.3rem 0.5rem 0.55rem;
+    padding: 0.3rem 0.5rem;
     scroll-padding-inline: 0.5rem;
     border: 1px solid color-mix(in srgb, var(--border-soft) 88%, transparent);
     background-color: color-mix(in srgb, var(--surface-primary) 82%, var(--surface-muted));
@@ -894,20 +891,6 @@
     -ms-overflow-style: none;
   }
 
-  .phase-nav::before {
-    content: '';
-    position: absolute;
-    left: 0.85rem;
-    right: 0.85rem;
-    bottom: 0.23rem;
-    z-index: 0;
-    height: 3px;
-    pointer-events: none;
-    border-radius: 9999px;
-    background: color-mix(in srgb, var(--border-subtle) 72%, var(--surface-muted));
-    box-shadow: inset 0 1px 1px rgba(5, 10, 15, 0.22);
-  }
-
   .phase-nav::-webkit-scrollbar {
     display: none;
   }
@@ -916,39 +899,6 @@
   .phase-nav-center {
     container-type: inline-size;
     container-name: phase-nav-slot;
-  }
-
-  /* Bottom-of-rail progress meter. Animates between phases via scaleX so a
-     single token edit (--motion-duration-standard) propagates everywhere.
-     Sits inside the rounded-full pill at exactly 1px height, clipped by the
-     parent's overflow:hidden via rounded-full + bg layering. */
-  .phase-nav-progress {
-    position: absolute;
-    left: 0.5rem;
-    right: 0.5rem;
-    bottom: 0.15rem;
-    height: 1px;
-    pointer-events: none;
-    background: linear-gradient(
-      to right,
-      var(--color-stratosort-blue),
-      color-mix(
-        in srgb,
-        var(--color-stratosort-blue) 70%,
-        var(--color-stratosort-purple, var(--color-stratosort-blue))
-      )
-    );
-    transform-origin: left center;
-    transform: scaleX(var(--phase-progress, 0));
-    transition: transform var(--motion-duration-standard) var(--motion-ease-standard, ease-out);
-    border-radius: 9999px;
-    opacity: 0.85;
-  }
-
-  @media (prefers-reduced-motion: reduce) {
-    .phase-nav-progress {
-      transition-duration: 1ms;
-    }
   }
 
   .phase-nav-tab {
