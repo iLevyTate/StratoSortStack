@@ -667,7 +667,7 @@ function WelcomePhase() {
                   <item.icon className="w-5 h-5 text-stratosort-blue" />
                 </div>
                 <div className="flex-1">
-                  <Caption className="block text-system-gray-400 mb-1">Step {idx + 1}</Caption>
+                  <Caption className="block text-system-gray-500 mb-1">Step {idx + 1}</Caption>
                   <Heading as="h3" variant="h6" className="mb-1">
                     {item.title}
                   </Heading>

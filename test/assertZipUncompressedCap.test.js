@@ -23,6 +23,7 @@ jest.mock('../src/main/analysis/analysisLimits', () => ({
 
 const {
   assertZipUncompressedCap,
+  listZipEntryNames,
   extractTextFromDocxRaw,
   extractTextFromPptxRaw,
   MAX_ZIP_UNCOMPRESSED_TOTAL
@@ -39,7 +40,8 @@ const UINT32_MAX = 0xffffffff;
  * Build a stored (method 0) zip whose central directory declares
  * `declaredSize` for each entry regardless of the bytes actually present.
  * Sizes above 0xFFFFFFFF are written via the zip64 extended-information field.
- * @param {Array<{ name: string, data?: Buffer, declaredSize?: number }>} entries
+ * `method` 8 marks `data` as raw-deflated bytes (default 0, stored).
+ * @param {Array<{ name: string, data?: Buffer, declaredSize?: number, method?: number }>} entries
  * @param {string} [comment]
  */
 function buildZip(entries, comment = '') {
@@ -56,6 +58,7 @@ function buildZip(entries, comment = '') {
     const local = Buffer.alloc(30);
     local.writeUInt32LE(SIG_LOCAL, 0);
     local.writeUInt16LE(20, 4);
+    local.writeUInt16LE(entry.method ?? 0, 8);
     local.writeUInt32LE(data.length, 18);
     local.writeUInt32LE(data.length, 22);
     local.writeUInt16LE(name.length, 26);
@@ -73,6 +76,7 @@ function buildZip(entries, comment = '') {
     central.writeUInt32LE(SIG_CENTRAL, 0);
     central.writeUInt16LE(20, 4);
     central.writeUInt16LE(20, 6);
+    central.writeUInt16LE(entry.method ?? 0, 10);
     central.writeUInt32LE(data.length, 20);
     central.writeUInt32LE(needsZip64 ? UINT32_MAX : declared, 24);
     central.writeUInt16LE(name.length, 28);
@@ -164,6 +168,43 @@ describe('assertZipUncompressedCap', () => {
     });
   });
 
+  test('rejects a deflated entry that understates its size, by what it really inflates to', async () => {
+    // The directory says 100 bytes; the stream inflates to 1 MB. Mammoth and
+    // JSZip would inflate it all before noticing the mismatch.
+    const zlib = require('zlib');
+    const bytes = buildZip([
+      {
+        name: 'word/document.xml',
+        data: zlib.deflateRawSync(Buffer.alloc(1024 * 1024, 0x41)),
+        declaredSize: 100,
+        method: 8
+      }
+    ]);
+    const filePath = await writeFixture(bytes, '.docx');
+
+    await expect(
+      assertZipUncompressedCap(filePath, 'DOCX', { maxUncompressedBytes: 100 * 1024 })
+    ).rejects.toMatchObject({ code: 'FILE_TOO_LARGE', metadata: { maxSize: 100 * 1024 } });
+  });
+
+  test('accepts an honest deflated entry once its real size is counted', async () => {
+    const zlib = require('zlib');
+    const payload = Buffer.alloc(50 * 1024, 0x41);
+    const bytes = buildZip([
+      {
+        name: 'word/document.xml',
+        data: zlib.deflateRawSync(payload),
+        declaredSize: payload.length,
+        method: 8
+      }
+    ]);
+    const filePath = await writeFixture(bytes, '.docx');
+
+    await expect(
+      assertZipUncompressedCap(filePath, 'DOCX', { maxUncompressedBytes: 100 * 1024 })
+    ).resolves.toBeUndefined();
+  });
+
   test('reads zip64 extended sizes when the header size is the 0xFFFFFFFF marker', async () => {
     const fiveGiB = 5 * 1024 * 1024 * 1024;
     const bytes = buildZip([
@@ -207,6 +248,68 @@ describe('assertZipUncompressedCap', () => {
     await expect(
       assertZipUncompressedCap(path.join(fixtureDir, 'does-not-exist.docx'), 'DOCX')
     ).resolves.toBeUndefined();
+  });
+
+  // Archive routing reads entry names this way so a zip too large for adm-zip
+  // (which loads the whole file) can still be filed by what it holds.
+  describe('listZipEntryNames', () => {
+    test('lists a real deflated archive in directory order', async () => {
+      const zip = new AdmZip();
+      zip.addFile('parts/grip.stl', Buffer.from('solid grip'));
+      zip.addFile('parts/mount.stl', Buffer.from('solid mount'));
+      zip.addFile('README.txt', Buffer.from('print at 0.2mm'));
+      const filePath = await writeFixture(zip.toBuffer());
+
+      await expect(listZipEntryNames(filePath)).resolves.toEqual({
+        names: ['parts/grip.stl', 'parts/mount.stl', 'README.txt'],
+        totalEntries: 3
+      });
+    });
+
+    test('needs only the directory: entries may declare gigabytes that are not on disk', async () => {
+      const bytes = buildZip([
+        { name: 'bruma_body.stl', declaredSize: 3 * 1024 * 1024 * 1024 },
+        { name: 'bruma_lid.stl', declaredSize: 6 * 1024 * 1024 * 1024 }
+      ]);
+      const filePath = await writeFixture(bytes);
+
+      const { names, totalEntries } = await listZipEntryNames(filePath);
+      expect(names).toEqual(['bruma_body.stl', 'bruma_lid.stl']);
+      expect(totalEntries).toBe(2);
+    });
+
+    test('stops at maxEntries and still reports the full count', async () => {
+      const bytes = buildZip(
+        Array.from({ length: 12 }, (_unused, i) => ({ name: `profile-${i}.json` }))
+      );
+      const filePath = await writeFixture(bytes);
+
+      const { names, totalEntries } = await listZipEntryNames(filePath, 5);
+      expect(names).toHaveLength(5);
+      expect(totalEntries).toBe(12);
+    });
+
+    // A photo export with 54,956 entries has a 6 MB directory, past the 4 MB
+    // guard the size scan uses. Listing needs only the first names.
+    test('lists the start of a directory larger than the read limit', async () => {
+      const bytes = buildZip(
+        Array.from({ length: 40 }, (_unused, i) => ({ name: `IMG_${1000 + i}.jpg` }))
+      );
+      const filePath = await writeFixture(bytes);
+
+      const { names, totalEntries } = await listZipEntryNames(filePath, 1000, {
+        maxDirectoryBytes: 300
+      });
+      expect(totalEntries).toBe(40);
+      expect(names.length).toBeGreaterThan(0);
+      expect(names.length).toBeLessThan(40);
+      expect(names[0]).toBe('IMG_1000.jpg');
+    });
+
+    test('rejects a file that is not a zip', async () => {
+      const filePath = await writeFixture(Buffer.from('this is not a zip archive at all'));
+      await expect(listZipEntryNames(filePath)).rejects.toThrow(/end-of-central-directory/);
+    });
   });
 
   describe('extractor integration', () => {

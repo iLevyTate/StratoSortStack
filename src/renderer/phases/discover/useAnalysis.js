@@ -1072,8 +1072,9 @@ export function useAnalysis(options = {}) {
       /** @type {any} */ files,
       /** @type {{ bypassCache?: boolean, origin?: 'queued' | 'resume' | 'retry' | 'sample' }} */ runOptions = {}
     ) => {
-      // A reanalysis: every file goes through the per-file request, which
-      // carries bypassCache, and the run ends without auto-advance.
+      // A reanalysis: every analyzer skips its cached result (the per-file
+      // request and the batch both carry bypassCache), and the run ends
+      // without auto-advance.
       const bypassCache = runOptions?.bypassCache === true;
       // A sample run (a few files tried before a large batch): its results
       // are shown in the sample dialog, so it ends without the completion
@@ -1447,6 +1448,15 @@ export function useAnalysis(options = {}) {
         CONCURRENCY.MIN_WORKERS,
         Math.min(Number(maxConcurrent) || CONCURRENCY.DEFAULT_WORKERS, CONCURRENCY.MAX_WORKERS)
       );
+      // What the batch may run at once. The main process caps work on the
+      // local models to the hardware recommendation and leaves cloud work
+      // uncapped, but it only ever lowers this number: sending the hardware
+      // value (1 on a 6 GB GPU) kept cloud-analyzed documents one at a time.
+      // The per-file path below runs here, on whatever is local, so it keeps
+      // `concurrency`.
+      const batchConcurrency = autoConcurrency
+        ? Math.min(Math.max(concurrency, CONCURRENCY.REMOTE_WORKERS), CONCURRENCY.MAX_WORKERS)
+        : concurrency;
       const projectedMs =
         Math.ceil(uniqueFiles.length / Math.max(1, concurrency)) * fallbackPerFileMs +
         15 * 60 * 1000;
@@ -1609,8 +1619,9 @@ export function useAnalysis(options = {}) {
                 batchId: clientBatchId,
                 filePaths: batchFiles.map((/** @type {any} */ file) => file.path),
                 options: {
-                  concurrency,
+                  concurrency: batchConcurrency,
                   autoConcurrency,
+                  ...(bypassCache ? { bypassCache: true } : {}),
                   sectionOrder: 'documents-first',
                   enableVisionBatchMode: true,
                   namingSettings
@@ -1895,9 +1906,14 @@ export function useAnalysis(options = {}) {
           }
         };
 
-        const useBatchPath =
-          !bypassCache &&
-          shouldUseBatchAnalysis(uniqueFiles.length, concurrency, systemRecommended, hasMedia);
+        // A reanalysis takes the batch path too: the batch carries bypassCache
+        // to every analyzer, and runs cloud work in parallel.
+        const useBatchPath = shouldUseBatchAnalysis(
+          uniqueFiles.length,
+          concurrency,
+          systemRecommended,
+          hasMedia
+        );
         if (useBatchPath) {
           try {
             logger.info('Using batch analysis path', {
@@ -1913,23 +1929,27 @@ export function useAnalysis(options = {}) {
               // While waiting, show what the earlier batch finished and send
               // only the rest once it is done. The ready queue is durable;
               // the analysis cache keeps results only 30 minutes.
-              selectRemaining: async () => {
-                // The refusal just now shows the earlier batch is still
-                // running: this run is waiting, not stuck.
-                lastProgressAtRef.current = Date.now();
-                await hydrateReadyQueueResults();
-                const getReadyQueue = window?.electronAPI?.analysis?.getReadyQueue;
-                if (typeof getReadyQueue !== 'function') return null;
-                try {
-                  return filesNotYetReady(
-                    uniqueFiles,
-                    normalizeReadyQueuePayload(await getReadyQueue()),
-                    toCanonicalPath
-                  );
-                } catch {
-                  return null;
-                }
-              },
+              // A reanalysis is for files that already have a result: never
+              // drop them because the ready queue holds one.
+              selectRemaining: bypassCache
+                ? undefined
+                : async () => {
+                    // The refusal just now shows the earlier batch is still
+                    // running: this run is waiting, not stuck.
+                    lastProgressAtRef.current = Date.now();
+                    await hydrateReadyQueueResults();
+                    const getReadyQueue = window?.electronAPI?.analysis?.getReadyQueue;
+                    if (typeof getReadyQueue !== 'function') return null;
+                    try {
+                      return filesNotYetReady(
+                        uniqueFiles,
+                        normalizeReadyQueuePayload(await getReadyQueue()),
+                        toCanonicalPath
+                      );
+                    } catch {
+                      return null;
+                    }
+                  },
               onWaiting: () =>
                 addNotification(
                   'Analysis from before is still finishing. Continuing when it is done.',

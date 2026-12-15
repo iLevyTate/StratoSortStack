@@ -246,11 +246,11 @@ function ModelSelectionSection({
       if (isMountedRef.current) {
         if (isIpcTimeoutError(error)) {
           // The main process is still rebuilding — this is not a failure.
-          // The embeddings status in AI Configuration reflects live progress.
+          // The embeddings status in AI configuration reflects live progress.
           setRebuildStatus({
             variant: 'info',
             message:
-              'The rebuild is taking longer than expected and is still running in the background. Check embeddings status in AI Configuration before starting another rebuild.'
+              'The rebuild is taking longer than expected and is still running in the background. Check embeddings status in AI configuration before starting another rebuild.'
           });
         } else {
           // The main process rolls the engine and the saved settings back to
@@ -262,7 +262,7 @@ function ModelSelectionSection({
           );
           setRebuildStatus({
             variant: 'danger',
-            message: `Embeddings rebuild failed: ${toErrorMessage(error)}. The embedding model was set back to ${previousModel}. If search results are missing, rebuild embeddings from AI Configuration.`
+            message: `Embeddings rebuild failed: ${toErrorMessage(error)}. The embedding model was set back to ${previousModel}. If search results are missing, rebuild embeddings from AI configuration.`
           });
         }
       }

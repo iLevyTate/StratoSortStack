@@ -157,11 +157,21 @@ const DEFAULT_SETTINGS = {
   smartFolderWatchEnabled: true,
   // Describe video keyframes with the vision model during media analysis.
   // Off by default: each video adds ffmpeg scene detection plus up to six
-  // vision-model calls (tens of seconds on CPU). Settings → Processing limits.
+  // vision-model calls (tens of seconds on CPU). Settings → AI Provider → Sent
+  // to cloud AI.
   captionVideoKeyframes: false,
+  // Send still images to the cloud Analysis provider instead of the local
+  // vision model. Off by default: image pixels stay on this computer. Needs
+  // the consent text that names images (IMAGE_CONSENT_VERSION), checked again
+  // in the main process before any image is sent. Settings → AI Provider →
+  // Sent to cloud AI.
+  sendImagesToCloud: false,
   // Floating Live Activity panel (Settings → Diagnostics, Ctrl/Cmd+Shift+L).
   // Off by default: nothing is streamed from the logger while it is closed.
   showLiveActivity: false,
+  // Ctrl/Cmd+Shift+F opens search from any app (Settings → Application). Off
+  // by default: a global shortcut takes the key from every other program.
+  globalSearchShortcut: false,
   // Advanced-mode values parked while Simple mode is on. Simple mode
   // enforces SIMPLE_MODE_ENFORCED_VALUES over five hidden controls; the
   // user's own choices for those controls are kept here and put back when

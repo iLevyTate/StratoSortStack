@@ -6,6 +6,8 @@
  * @module search/utils/graphLayoutUtils
  */
 
+import { prefersReducedMotion } from '../../../utils/motionPreferences';
+
 /** Zoom below this hides node/edge labels (see getZoomBucket). */
 export const ZOOM_LABEL_HIDE_THRESHOLD = 0.6;
 const EDGE_LABEL_HIDE_THRESHOLD = 0.9;
@@ -19,12 +21,26 @@ export const GRAPH_FIT_VIEW_MAX_ZOOM = 1.5;
  * @returns {import('@xyflow/react').FitViewOptions}
  */
 export function getDefaultGraphFitViewOptions(overrides = {}) {
-  return {
+  /** @type {import('@xyflow/react').FitViewOptions} */
+  const options = {
     padding: '8.33%',
     minZoom: GRAPH_FIT_VIEW_MIN_ZOOM,
     maxZoom: GRAPH_FIT_VIEW_MAX_ZOOM,
     ...overrides
   };
+  if (typeof options.duration === 'number') options.duration = graphMotionMs(options.duration);
+  return options;
+}
+
+/**
+ * A graph camera move's duration: none when the OS asks for reduced motion.
+ * fitView / setCenter / zoomIn animate in JS, so the global CSS rule that
+ * shortens animations does not reach them.
+ * @param {number} ms
+ * @returns {number}
+ */
+export function graphMotionMs(ms) {
+  return prefersReducedMotion() ? 0 : ms;
 }
 const PARALLEL_EDGE_OFFSET_PX = 14;
 

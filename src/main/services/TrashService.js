@@ -116,6 +116,21 @@ class TrashService {
 
   async trashOne(/** @type {any} */ filePath) {
     const safePath = await this._validatePath(filePath);
+    // Callers trash one file at a time (delete, duplicate cleanup); a folder
+    // here would go to the Trash whole, so refuse it as trashBatch does.
+    try {
+      const stats = await fs.stat(safePath);
+      if (typeof stats.isDirectory === 'function' && stats.isDirectory()) {
+        return {
+          success: false,
+          path: safePath,
+          error: 'Only files can be trashed from here',
+          code: 'NOT_A_FILE'
+        };
+      }
+    } catch {
+      // A missing path is reported by the trash call below.
+    }
     return this._trashValidatedAbsolutePath(safePath);
   }
 

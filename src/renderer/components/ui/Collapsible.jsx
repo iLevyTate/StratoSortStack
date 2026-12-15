@@ -75,8 +75,9 @@ const Collapsible = memo(function Collapsible({
   // Settings renders many sections; avoid nested heavy blur/padding for better proportions.
   const baseSectionClass = className && className.trim().length > 0 ? className.trim() : 'list-row';
   const sectionClasses = `${baseSectionClass} space-y-3`.trim();
-  // Header padding: slightly tighter than a full panel
-  const headerPadding = 'px-[var(--panel-padding)] pt-[calc(var(--panel-padding)*0.65)]';
+  // Header padding: slightly tighter than a full panel, top and bottom alike so
+  // a closed section is a balanced row.
+  const headerPadding = 'px-[var(--panel-padding)] py-[calc(var(--panel-padding)*0.5)]';
   // Content padding: use contentClassName if provided, otherwise add default padding
   // Check for any padding class (p-, px-, py-, pt-, pb-, pl-, pr-)
   const hasPadding =
@@ -85,44 +86,28 @@ const Collapsible = memo(function Collapsible({
     ? ''
     : 'px-[var(--panel-padding)] pb-[calc(var(--panel-padding)*0.75)]';
 
+  // One control per section: the heading is a button that holds the title and
+  // the chevron (the WAI-ARIA disclosure pattern, <h3><button>). There used to
+  // be three: the title, a separate chevron button and, while closed, an
+  // italic "Expand this section" line.
   return (
     <section className={`${sectionClasses} flex flex-col flex-shrink-0`}>
       <div
         className={`flex items-center justify-between gap-default ${headerPadding} flex-shrink-0`}
       >
-        <button
-          type="button"
-          onClick={toggle}
-          className="text-left min-w-0 flex-1 mr-2 rounded-md px-1 py-0.5 -mx-1 hover:bg-system-gray-100/50 focus:outline-none focus-visible:ring-2 focus-visible:ring-stratosort-blue focus-visible:ring-offset-2"
-          aria-expanded={isOpen}
-          aria-controls={contentId}
-          aria-labelledby={titleId}
-        >
-          <Heading as="h3" variant="h6" id={titleId} className="m-0 leading-tight">
-            {title}
-          </Heading>
-        </button>
-        <Text
-          as="div"
-          variant="tiny"
-          className="flex items-center gap-cozy text-system-gray-500 shrink-0"
-        >
+        <Heading as="h3" variant="h6" className="m-0 min-w-0 flex-1 leading-tight">
           <button
             type="button"
-            className="p-1.5 rounded-md border border-border-soft bg-system-gray-100/80 hover:bg-system-gray-100 hover:border-system-gray-300 text-system-gray-600 hover:text-system-gray-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-stratosort-blue focus-visible:ring-offset-2 flex items-center justify-center"
-            style={{
-              transitionProperty: 'background-color, border-color, color, box-shadow',
-              transitionDuration: 'var(--motion-duration-fast)',
-              transitionTimingFunction: 'var(--motion-ease-standard)'
-            }}
+            id={titleId}
             onClick={toggle}
+            className="flex w-full items-center justify-between gap-cozy rounded-md px-1 py-1 -mx-1 text-left hover:bg-system-gray-100/50 focus:outline-none focus-visible:ring-2 focus-visible:ring-stratosort-blue focus-visible:ring-offset-2 focus-visible:ring-offset-surface-primary"
             aria-expanded={isOpen}
             aria-controls={contentId}
-            aria-label={isOpen ? 'Collapse section' : 'Expand section'}
-            title={isOpen ? 'Collapse section' : 'Expand section'}
           >
+            <span className="min-w-0">{title}</span>
             <ChevronRight
-              className="w-4 h-4"
+              aria-hidden="true"
+              className="h-4 w-4 shrink-0 text-system-gray-500"
               style={{
                 transitionProperty: 'transform',
                 transitionDuration: 'var(--motion-duration-standard)',
@@ -131,8 +116,8 @@ const Collapsible = memo(function Collapsible({
               }}
             />
           </button>
-          {actions ? <div className="flex items-center gap-cozy">{actions}</div> : null}
-        </Text>
+        </Heading>
+        {actions ? <div className="flex shrink-0 items-center gap-cozy">{actions}</div> : null}
       </div>
 
       {isOpen ? (
@@ -140,30 +125,21 @@ const Collapsible = memo(function Collapsible({
           id={contentId}
           role="region"
           aria-labelledby={titleId}
-          className={`mt-3 ${contentClassName || defaultContentPadding}`.trim()}
+          className={`${contentClassName || defaultContentPadding}`.trim()}
         >
           {children}
         </div>
-      ) : (
+      ) : collapsedPreview ? (
         <Text
           as="div"
           variant="small"
           id={contentId}
-          className="mt-3 px-[var(--panel-padding)] pb-[calc(var(--panel-padding)*0.5)] text-system-gray-500"
+          className="px-[var(--panel-padding)] pb-[calc(var(--panel-padding)*0.5)] text-system-gray-500"
         >
-          {collapsedPreview || (
-            <button
-              type="button"
-              onClick={toggle}
-              className="flex w-full items-center gap-compact py-2 border-t border-border-soft/50 text-left rounded-md hover:text-system-gray-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-stratosort-blue focus-visible:ring-offset-2"
-            >
-              <ChevronRight className="w-3 h-3 text-system-gray-500" />
-              <span className="italic text-system-gray-600">
-                Expand this section to view or edit settings.
-              </span>
-            </button>
-          )}
+          {collapsedPreview}
         </Text>
+      ) : (
+        <div id={contentId} hidden />
       )}
     </section>
   );

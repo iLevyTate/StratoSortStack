@@ -284,22 +284,21 @@ describe('MCP server integration', () => {
     expect(responses.map((r) => r.statusCode)).toEqual(Array(200).fill(401));
   });
 
-  // The bucket refills at 1 token/s while the loop runs, so the exact request
-  // that trips is timing-dependent here; rateLimit.test.js pins "61st is 429"
-  // under a frozen clock. This test proves the limiter is keyed per session.
-  test('per-session buckets: a session exceeding 60/min is 429, other sessions unaffected', async () => {
+  // The bucket refills at 2 tokens/s while the loop runs, so the exact request
+  // that trips is timing-dependent here; rateLimit.test.js pins the count
+  // under a frozen clock. This test proves a new session does not escape it:
+  // the limit is shared by every session holding the token.
+  test('one shared bucket: once it is drained, a new session is 429 too', async () => {
     const first = await openSession();
     const statuses = [];
-    for (let i = 0; i < 70; i++) {
+    for (let i = 0; i < 200 && !statuses.includes(429); i++) {
       const resp = await makeRequest('POST', '/mcp', LIST_BODY, first.headers);
       statuses.push(resp.statusCode);
     }
-    expect(statuses.slice(0, 60)).toEqual(Array(60).fill(200));
-    expect(statuses.slice(60)).toContain(429);
+    expect(statuses).toContain(429);
 
-    const second = await openSession();
-    const other = await makeRequest('POST', '/mcp', LIST_BODY, second.headers);
-    expect(other.statusCode).toBe(200);
+    const fresh = await makeRequest('POST', '/mcp', INIT_BODY, AUTH);
+    expect(fresh.statusCode).toBe(429);
   }, 15000);
 });
 

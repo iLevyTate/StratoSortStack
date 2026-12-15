@@ -552,8 +552,11 @@ when `app.asar` holds anything besides `dist`, `node_modules`, `package.json` an
 ## Signing And Notarization Requirements
 
 Tag-triggered release workflows support both official signed releases and unsigned ad-hoc artifacts.
-If the required signing/notarization secrets are missing, the workflows continue in unsigned mode.
-As of **v4.0.0**, macOS releases are signed and notarized when all five Apple secrets below are set.
+If the required signing/notarization secrets are missing, the workflows continue in unsigned mode,
+except `release.yml` on a tag push: without the Azure credentials it fails instead of publishing
+unsigned Windows installers to the updater. A `workflow_dispatch` run of `release.yml` still builds
+unsigned artifacts with a warning, for deliberate ad-hoc releases. As of **v4.0.0**, macOS releases
+are signed and notarized when all five Apple secrets below are set.
 
 Required credentials:
 

@@ -2,7 +2,7 @@
  * @jest-environment jsdom
  */
 import React from 'react';
-import { render, screen } from '@testing-library/react';
+import { render, screen, waitFor } from '@testing-library/react';
 import '@testing-library/jest-dom';
 
 let mockState;
@@ -65,7 +65,7 @@ jest.mock('../../src/renderer/phases/WelcomePhase', () => ({
 }));
 jest.mock('../../src/renderer/phases/SetupPhase', () => ({
   __esModule: true,
-  default: () => <div>SETUP_PHASE</div>
+  default: () => <h1>SETUP_PHASE</h1>
 }));
 jest.mock('../../src/renderer/phases/DiscoverPhase', () => ({
   __esModule: true,
@@ -107,6 +107,53 @@ describe('PhaseRenderer', () => {
     // Keyboard shortcuts are hoisted to App level so they stay active on the
     // dashboard surface (which replaces PhaseRenderer entirely).
     expect(mockUseKeyboardShortcuts).not.toHaveBeenCalled();
+  });
+
+  // Continue unmounts with its phase, which dropped focus to <body>: Tab then
+  // restarted at the title bar. The new phase's heading takes focus instead.
+  test('a phase change that lost focus moves it to the new phase heading', async () => {
+    const { rerender } = render(
+      <main id="main-content">
+        <PhaseRenderer />
+      </main>
+    );
+    await screen.findByText('WELCOME_PHASE');
+    document.body.focus();
+
+    mockState.ui.currentPhase = 'setup';
+    rerender(
+      <main id="main-content">
+        <PhaseRenderer />
+      </main>
+    );
+
+    const heading = await screen.findByRole('heading', { name: 'SETUP_PHASE' });
+    await waitFor(() => expect(heading).toHaveFocus());
+    expect(heading).toHaveAttribute('tabindex', '-1');
+  });
+
+  test('a phase change leaves focus where the user put it', async () => {
+    const { rerender } = render(
+      <main id="main-content">
+        <button type="button">Setup tab</button>
+        <PhaseRenderer />
+      </main>
+    );
+    await screen.findByText('WELCOME_PHASE');
+    const tab = screen.getByRole('button', { name: 'Setup tab' });
+    tab.focus();
+
+    mockState.ui.currentPhase = 'setup';
+    rerender(
+      <main id="main-content">
+        <button type="button">Setup tab</button>
+        <PhaseRenderer />
+      </main>
+    );
+
+    await screen.findByRole('heading', { name: 'SETUP_PHASE' });
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(tab).toHaveFocus();
   });
 
   test('falls back to welcome phase when phase key is unknown', async () => {

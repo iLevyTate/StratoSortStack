@@ -226,6 +226,12 @@ export default function TooltipManager() {
 
       tooltipRef.current.textContent = text;
       tooltipRef.current.appendChild(arrowRef.current);
+      // A tooltip for a control inside an open dialog rises above the dialog;
+      // one for the page behind it stays under the scrim.
+      tooltipRef.current.classList.toggle(
+        'tooltip-in-dialog',
+        Boolean(target.closest('[aria-modal="true"], [role="dialog"], [role="alertdialog"]'))
+      );
       tooltipRef.current.classList.add('show');
       tooltipRef.current.style.opacity = '1';
 
@@ -353,6 +359,12 @@ export default function TooltipManager() {
     document.addEventListener('mouseout', delegatedMouseOut, true);
     document.addEventListener('focusin', delegatedFocus);
     document.addEventListener('focusout', delegatedBlur);
+    // Escape dismisses a tooltip without moving focus (WCAG 1.4.13). The key
+    // still reaches dialogs, which close on it as before.
+    const handleEscape = (e) => {
+      if (e.key === 'Escape' && currentTargetRef.current) delegatedBlur();
+    };
+    document.addEventListener('keydown', handleEscape, true);
 
     const handleViewportChange = () => {
       if (currentTargetRef.current) positionTooltip(currentTargetRef.current);
@@ -373,6 +385,7 @@ export default function TooltipManager() {
       document.removeEventListener('mouseout', delegatedMouseOut, true);
       document.removeEventListener('focusin', delegatedFocus);
       document.removeEventListener('focusout', delegatedBlur);
+      document.removeEventListener('keydown', handleEscape, true);
       document.removeEventListener('visibilitychange', handleVisibilityChange);
       window.removeEventListener('scroll', handleViewportChange, true);
       window.removeEventListener('resize', handleViewportChange);

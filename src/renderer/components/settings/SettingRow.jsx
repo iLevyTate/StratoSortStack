@@ -1,6 +1,6 @@
 import React from 'react';
 import PropTypes from 'prop-types';
-import { Heading, Text } from '../ui/Typography';
+import { Text } from '../ui/Typography';
 
 /**
  * Standard layout for a setting row.
@@ -21,9 +21,10 @@ function SettingRow({ label, description, children, className = '', layout = 'ro
     <div className={`${containerClass} ${className}`.trim()}>
       <div className={`${isRow ? 'flex-1' : ''} min-w-0`}>
         {label && (
-          <Heading as="h3" variant="h6" className="text-system-gray-900 tracking-tight">
-            {label}
-          </Heading>
+          // 14px under the card's 16px title. A plain h3, not Heading: its
+          // variant would set a second font size, and which one wins is down
+          // to Tailwind's ordering.
+          <h3 className="text-sm font-medium tracking-tight text-system-gray-900">{label}</h3>
         )}
         {description && (
           <Text variant="small" className={descriptionClass}>

@@ -1274,6 +1274,15 @@ function registerFileOperationHandlers(servicesOrParams) {
           let fileSize = 0;
           try {
             const stats = await fs.stat(validatedPath);
+            // Delete is a per-file action in the UI: a folder here would go
+            // to the Trash whole, or be unlinked permanently.
+            if (stats.isDirectory()) {
+              return {
+                success: false,
+                error: 'Only files can be deleted from here',
+                errorCode: 'NOT_A_FILE'
+              };
+            }
             fileSize = stats.size;
           } catch (statError) {
             if (statError.code === 'ENOENT') {

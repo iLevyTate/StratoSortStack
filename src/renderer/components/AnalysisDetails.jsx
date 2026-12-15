@@ -37,7 +37,7 @@ const buildCollapsedPreview = (text, { maxLength = 240, mono = false, label } = 
       <Text variant="small" className={`text-system-gray-600 ${mono ? 'font-mono' : ''}`.trim()}>
         {preview}
       </Text>
-      <Text variant="tiny" className="text-system-gray-400">
+      <Text variant="tiny" className="text-system-gray-500">
         {label || `${getTextLength(text).toLocaleString()} characters`}
       </Text>
     </div>
@@ -48,7 +48,7 @@ const DetailRow = ({ label, value, truncate = false }) => {
   if (!isValuePresent(value)) return null;
   return (
     <div className="flex flex-col gap-1.5 py-1.5">
-      <Text variant="tiny" className="uppercase tracking-wider font-semibold text-system-gray-400">
+      <Text variant="tiny" className="uppercase tracking-wider font-semibold text-system-gray-500">
         {label}
       </Text>
       <div className={`min-w-0 ${truncate ? 'truncate' : ''}`}>
@@ -95,7 +95,7 @@ const MetaItem = ({ label, value, truncate = false }) => {
   if (!isValuePresent(value)) return null;
   return (
     <div className="rounded-lg border border-border-soft/70 bg-system-gray-100 px-3 py-2">
-      <Text variant="tiny" className="uppercase tracking-wider font-semibold text-system-gray-400">
+      <Text variant="tiny" className="uppercase tracking-wider font-semibold text-system-gray-500">
         {label}
       </Text>
       <div className={`min-w-0 ${truncate ? 'truncate' : ''}`}>
@@ -273,7 +273,7 @@ const AnalysisDetails = memo(function AnalysisDetails({
               <div className="flex items-center gap-compact">
                 <Text
                   variant="tiny"
-                  className="uppercase tracking-wider font-semibold text-system-gray-400"
+                  className="uppercase tracking-wider font-semibold text-system-gray-500"
                 >
                   Category
                 </Text>
@@ -286,7 +286,7 @@ const AnalysisDetails = memo(function AnalysisDetails({
               <div className="flex flex-col items-start sm:items-end gap-1">
                 <Text
                   variant="tiny"
-                  className="uppercase tracking-wider font-semibold text-system-gray-400"
+                  className="uppercase tracking-wider font-semibold text-system-gray-500"
                 >
                   Confidence
                 </Text>
@@ -455,7 +455,7 @@ const AnalysisDetails = memo(function AnalysisDetails({
           })}
           actions={
             extractedTextLength ? (
-              <Text variant="tiny" className="text-system-gray-400">
+              <Text variant="tiny" className="text-system-gray-500">
                 {extractedTextLength.toLocaleString()} chars
               </Text>
             ) : null

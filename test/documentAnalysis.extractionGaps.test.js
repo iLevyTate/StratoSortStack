@@ -40,7 +40,8 @@ jest.mock('../src/main/analysis/documentExtractors', () => ({
   extractPlainTextFromRtf: jest.fn(),
   extractPlainTextFromXml: jest.fn(),
   extractPlainTextFromHtml: jest.fn(),
-  readTextFileWithEncoding: jest.fn()
+  readTextFileWithEncoding: jest.fn(),
+  listZipEntryNames: jest.fn()
 }));
 
 jest.mock(
@@ -234,12 +235,158 @@ describe('documentAnalysis dispatch for the restored file types', () => {
     expect(result.confidence).toBe(70);
   });
 
-  test('an archive with no dominant type keeps the generic bucket at filename confidence', async () => {
+  // Real downloads from the model sites: one .stl beside preview photos and a
+  // licence. No extension held half the entries, so the zip went to
+  // Uncategorized. Pictures and readmes accompany the content; they are not it.
+  test('a model shipped with preview images and a readme is filed with the models', async () => {
+    archives.describeArchive.mockResolvedValue({
+      format: 'tar',
+      summary: 'TAR archive with 9 entries',
+      entryNames: [
+        'images/1.jpg',
+        'images/2.jpg',
+        'images/3.jpg',
+        'images/4.jpg',
+        'images/5.jpg',
+        'images/cover.png',
+        'files/holder.stl',
+        'LICENSE.txt',
+        'README.txt'
+      ],
+      totalEntries: 9,
+      truncated: false
+    });
+    const folders = [
+      { name: '3D print', description: 'Any .stl, .3mf, .obj or other 3D print file.' },
+      { name: 'Financial', description: 'Invoices and statements.' }
+    ];
+
+    const result = await analyzeDocumentFile('/downloads/holder.tar', folders, {
+      bypassCache: true
+    });
+
+    expect(result.category).toBe('3D print');
+    expect(result.confidence).toBe(70);
+  });
+
+  // step + 3mf + f3d: three formats, one folder. Counting per extension saw
+  // no majority; counting per folder does.
+  test('several model formats in one archive vote for the same folder', async () => {
     archives.describeArchive.mockResolvedValue({
       format: 'tar',
       summary: 'TAR archive with 4 entries',
-      entryNames: ['a.stl', 'b.pdf', 'c.png', 'd.txt'],
+      entryNames: ['bin.step', 'bin.3mf', 'bin.f3d', 'drawing.pdf'],
       totalEntries: 4,
+      truncated: false
+    });
+    const folders = [
+      { name: '3D print', description: 'Any .stl, .3mf, .step or other 3D print file.' }
+    ];
+
+    const result = await analyzeDocumentFile('/downloads/bin.tar', folders, {
+      bypassCache: true
+    });
+
+    expect(result.category).toBe('3D print');
+    expect(result.confidence).toBe(70);
+  });
+
+  // A zip of shoe models named "..._Complete_Project" went to Work: its build
+  // scripts (.py) were just over half the entries, .py alone names no folder,
+  // so the archive name was asked instead and "Project" matched Work's
+  // "project management". What the archive holds decides first; the name only
+  // breaks a tie the entries cannot (a zip of photos named "Photos").
+  test('the entries decide before a word in the archive name does', async () => {
+    archives.describeArchive.mockResolvedValue({
+      format: 'tar',
+      summary: 'TAR archive with 9 entries',
+      entryNames: [
+        'build_upper.py',
+        'build_sole.py',
+        'build_liner.py',
+        'build_tongue.py',
+        'build_all.py',
+        'STEP/01_Upper.step',
+        'STEP/02_Outsole.step',
+        'Veil_Right.blend',
+        'Start_here.txt'
+      ],
+      totalEntries: 9,
+      truncated: false
+    });
+    const folders = [
+      { name: '3D print', description: 'Any .stl, .3mf, .obj or other 3D print file.' },
+      {
+        name: 'Work',
+        description: 'Anything to do with project management, resumes, task lists.',
+        keywords: ['projectmanagement', 'resumes']
+      }
+    ];
+
+    const result = await analyzeDocumentFile('/downloads/Veil_US10_Complete_Project.tar', folders, {
+      bypassCache: true
+    });
+
+    expect(result.category).toBe('3D print');
+  });
+
+  test('a zip of photos still goes by its name when the photos alone name no folder', async () => {
+    archives.describeArchive.mockResolvedValue({
+      format: 'tar',
+      summary: 'TAR archive with 3 entries',
+      entryNames: ['IMG_1.jpg', 'IMG_2.jpg', 'IMG_3.jpg'],
+      totalEntries: 3,
+      truncated: false
+    });
+    const folders = [
+      {
+        name: 'Personal',
+        description: 'Family photos and vacation pictures.',
+        keywords: ['photos']
+      }
+    ];
+
+    const result = await analyzeDocumentFile('/downloads/Photos-1-001.tar', folders, {
+      bypassCache: true
+    });
+
+    expect(result.category).toBe('Personal');
+  });
+
+  // adm-zip loads the whole file, so zips over the size cap were never listed
+  // and a 105 MB zip of two .stl files went to Uncategorized.
+  test('a zip is listed from its directory, whatever its size', async () => {
+    extractors.listZipEntryNames.mockResolvedValue({
+      names: ['bruma_body.stl', 'bruma_lid.stl'],
+      totalEntries: 2
+    });
+    const folders = [{ name: '3D print', description: 'Any .stl file.' }];
+
+    const result = await analyzeDocumentFile('/downloads/Bruma _stls.zip', folders, {
+      bypassCache: true
+    });
+
+    expect(extractors.listZipEntryNames).toHaveBeenCalledWith('/downloads/Bruma _stls.zip', 1000);
+    expect(result.purpose).toBe('ZIP archive with 2 entries');
+    expect(result.category).toBe('3D print');
+    expect(result.confidence).toBe(70);
+  });
+
+  test('a single model in a code archive does not pull the archive into the models folder', async () => {
+    archives.describeArchive.mockResolvedValue({
+      format: 'tar',
+      summary: 'TAR archive with 8 entries',
+      entryNames: [
+        'fixture.stl',
+        'src/a.py',
+        'src/b.py',
+        'src/c.py',
+        'src/d.py',
+        'src/e.py',
+        'config.json',
+        'schema.json'
+      ],
+      totalEntries: 8,
       truncated: false
     });
     const folders = [{ name: '3D print', description: 'Any .stl file.' }];

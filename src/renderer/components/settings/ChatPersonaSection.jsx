@@ -6,6 +6,7 @@ import Textarea from '../ui/Textarea';
 import Button from '../ui/Button';
 import SettingRow from './SettingRow';
 import SettingsCard from './SettingsCard';
+import { useConfirmDialog } from '../../hooks/useConfirmDialog';
 import { Text } from '../ui/Typography';
 import {
   CHAT_PERSONAS,
@@ -76,6 +77,7 @@ const CHAT_RESPONSE_MODES = [
 ];
 
 function ChatPersonaSection({ settings, setSettings }) {
+  const { showConfirm, confirmDialog } = useConfirmDialog();
   const currentValue = settings.chatPersona || DEFAULT_CHAT_PERSONA_ID;
   const responseMode = settings.chatResponseMode === 'deep' ? 'deep' : 'fast';
   const customGuidance = settings.chatPersonaCustomGuidance || '';
@@ -181,7 +183,16 @@ function ChatPersonaSection({ settings, setSettings }) {
     resetDraft();
   };
 
-  const deletePersona = (id) => {
+  const deletePersona = async (id, label) => {
+    const ok = await showConfirm({
+      title: `Delete "${label}"?`,
+      message:
+        'This removes the persona and its instructions. Chats that used it switch to the default persona.',
+      confirmText: 'Delete persona',
+      cancelText: 'Cancel',
+      variant: 'danger'
+    });
+    if (!ok) return;
     setSettings((prev) => {
       const filtered = safeCustomPersonas(prev.customChatPersonas || []).filter((p) => p.id !== id);
       const next = { ...prev, customChatPersonas: filtered };
@@ -295,7 +306,11 @@ function ChatPersonaSection({ settings, setSettings }) {
                   <Button size="sm" variant="secondary" onClick={() => startEdit(persona)}>
                     Edit
                   </Button>
-                  <Button size="sm" variant="danger" onClick={() => deletePersona(persona.id)}>
+                  <Button
+                    size="sm"
+                    variant="danger"
+                    onClick={() => deletePersona(persona.id, persona.label)}
+                  >
                     Delete
                   </Button>
                 </div>
@@ -404,6 +419,7 @@ function ChatPersonaSection({ settings, setSettings }) {
             : `Optional. Up to ${CUSTOM_GUIDANCE_MAX_LENGTH} characters. Any language, punctuation, and line breaks are fine, unlike persona ids, which are restricted to lowercase slugs.`}
         </Text>
       </SettingRow>
+      {confirmDialog}
     </SettingsCard>
   );
 }

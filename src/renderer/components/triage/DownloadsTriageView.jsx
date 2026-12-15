@@ -816,7 +816,7 @@ export default function DownloadsTriageView({ isOpen, onClose }) {
               </Text>
             </div>
           ) : activeRows.length === 0 ? (
-            <div className="p-8 text-center text-system-gray-400">
+            <div className="p-8 text-center text-system-gray-500">
               <Text variant="small">No files in this tab.</Text>
             </div>
           ) : (

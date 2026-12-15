@@ -54,7 +54,7 @@ function TimelineRow({ index, style, rows, onOpenFile }) {
     return (
       <div
         style={style}
-        className="flex items-center px-4 text-micro text-system-gray-400 select-none"
+        className="flex items-center px-4 text-micro text-system-gray-500 select-none"
         aria-hidden="true"
       >
         {row.label}
@@ -82,7 +82,7 @@ function TimelineRow({ index, style, rows, onOpenFile }) {
         onClick={() => item.filePath && onOpenFile(item.filePath)}
       >
         {categoryLabel && (
-          <span className="shrink-0 text-micro text-system-gray-400 uppercase tracking-wide w-12 truncate">
+          <span className="shrink-0 text-micro text-system-gray-500 uppercase tracking-wide w-12 truncate">
             {categoryLabel}
           </span>
         )}
@@ -91,14 +91,14 @@ function TimelineRow({ index, style, rows, onOpenFile }) {
             {item.fileName}
           </span>
           {item.subject && (
-            <span className="truncate text-micro text-system-gray-400 leading-none">
+            <span className="truncate text-micro text-system-gray-500 leading-none">
               {item.subject}
             </span>
           )}
         </span>
         {dateLabel && (
           <span
-            className="shrink-0 text-micro text-system-gray-400 tabular-nums ml-auto pl-2"
+            className="shrink-0 text-micro text-system-gray-500 tabular-nums ml-auto pl-2"
             title={dateTitle}
           >
             {dateLabel}
@@ -162,14 +162,14 @@ export default function TimelineTabContent({
       )}
 
       {isLoading && items.length === 0 && (
-        <div role="status" className="text-micro text-system-gray-400 px-3 py-2">
+        <div role="status" className="text-micro text-system-gray-500 px-3 py-2">
           Loading&hellip;
         </div>
       )}
 
       {isEmpty && (
         <div className="flex-1 flex items-center justify-center">
-          <span className="text-micro text-system-gray-400 text-center px-4">
+          <span className="text-micro text-system-gray-500 text-center px-4">
             No analyzed files yet. Analyze files to build your timeline.
           </span>
         </div>

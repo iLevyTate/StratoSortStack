@@ -470,14 +470,25 @@ const VALIDATION_RULES = {
     type: 'boolean',
     required: false
   },
-  // Vision captions for video keyframes during media analysis (Settings →
-  // Processing limits). Off by default because of the per-video cost.
+  // Vision captions for video keyframes during media analysis (Settings → AI
+  // Provider → Sent to cloud AI). Off by default because of the per-video cost.
   captionVideoKeyframes: {
+    type: 'boolean',
+    required: false
+  },
+  // Still images to the cloud Analysis provider (Settings → AI Provider →
+  // Sent to cloud AI). Off by default: image pixels stay on this computer.
+  sendImagesToCloud: {
     type: 'boolean',
     required: false
   },
   // Live Activity panel on/off (Settings → Diagnostics, Ctrl/Cmd+Shift+L).
   showLiveActivity: {
+    type: 'boolean',
+    required: false
+  },
+  // System-wide search shortcut, Ctrl/Cmd+Shift+F (Settings → Application).
+  globalSearchShortcut: {
     type: 'boolean',
     required: false
   },

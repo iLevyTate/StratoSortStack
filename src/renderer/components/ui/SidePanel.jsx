@@ -270,7 +270,7 @@ const SidePanel = memo(function SidePanel({
             onClick={onClose}
             variant="ghost"
             size="sm"
-            aria-label="Close panel"
+            aria-label="Close"
             className="text-system-gray-400 hover:text-system-gray-600 -mr-2"
             icon={<X className="w-5 h-5" />}
             disabled={closeDisabled || isClosing}

@@ -439,7 +439,7 @@ function DiscoverPhase() {
     >
       {/* Header Section */}
       <Stack className="text-center flex-shrink-0" gap="compact">
-        <Heading as="h1" variant="display">
+        <Heading as="h1" variant="h2">
           Discover & <span className="text-gradient">Analyze</span>
         </Heading>
         <Text variant="lead" className="max-w-xl mx-auto">
@@ -555,7 +555,8 @@ function DiscoverPhase() {
               <FolderOpen className="w-8 h-8 text-white" />
             </div>
 
-            <Heading as="h3" variant="h4" className="mb-2">
+            {/* h6 look under the h5 section heading above it: it was 20px under 18px. */}
+            <Heading as="h3" variant="h6" className="mb-2 font-semibold">
               {isDragging ? 'Drop files here' : 'Add files to organize'}
             </Heading>
             <Text variant="small" className="max-w-sm mb-6">
@@ -699,7 +700,7 @@ function DiscoverPhase() {
             <div className="border-b border-border-soft/70 bg-system-gray-100/75 px-6 py-4 flex items-start justify-between gap-default flex-shrink-0">
               <div>
                 <Heading as="h2" variant="h5">
-                  Files ready for review
+                  Ready to organize
                 </Heading>
                 <Text variant="tiny" className="text-system-gray-500 mt-1">
                   Review the prepared files from this session before sending them to Organize.

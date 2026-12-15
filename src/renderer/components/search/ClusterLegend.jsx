@@ -128,9 +128,9 @@ const ClusterLegend = memo(
         <div className="space-y-3">
           {/* Node types */}
           <div className="space-y-1">
-            <div className="text-xs uppercase tracking-wider text-system-gray-400 font-medium flex justify-between">
+            <div className="text-xs uppercase tracking-wider text-system-gray-500 font-medium flex justify-between">
               <span>Node types</span>
-              <span className="text-xs text-system-gray-400 font-normal">Click to filter</span>
+              <span className="text-xs text-system-gray-500 font-normal">Click to filter</span>
             </div>
 
             <Button
@@ -228,7 +228,7 @@ const ClusterLegend = memo(
 
           {/* Connection Logic */}
           <div className="space-y-1 pt-2 border-t border-system-gray-100">
-            <div className="text-xs uppercase tracking-wider text-system-gray-400 font-medium">
+            <div className="text-xs uppercase tracking-wider text-system-gray-500 font-medium">
               Connection types
             </div>
             <div className="space-y-1.5">
@@ -257,7 +257,7 @@ const ClusterLegend = memo(
 
           {/* NEW: File Categories */}
           <div className="space-y-1 pt-2 border-t border-system-gray-100">
-            <div className="text-xs uppercase tracking-wider text-system-gray-400 font-medium">
+            <div className="text-xs uppercase tracking-wider text-system-gray-500 font-medium">
               File categories
             </div>
             <div className="grid grid-cols-2 gap-1.5">
@@ -272,7 +272,7 @@ const ClusterLegend = memo(
 
           {/* Confidence levels */}
           <div className="space-y-1 pt-2 border-t border-system-gray-100">
-            <div className="text-xs uppercase tracking-wider text-system-gray-400 font-medium">
+            <div className="text-xs uppercase tracking-wider text-system-gray-500 font-medium">
               Cluster confidence
             </div>
 
@@ -357,7 +357,7 @@ const ClusterLegend = memo(
 
           {/* Interactions (Static) */}
           <div className="space-y-1 pt-2 border-t border-system-gray-100">
-            <div className="text-xs uppercase tracking-wider text-system-gray-400 font-medium">
+            <div className="text-xs uppercase tracking-wider text-system-gray-500 font-medium">
               Interactions
             </div>
             <div className="text-xs text-system-gray-500 space-y-0.5 px-1">

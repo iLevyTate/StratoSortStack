@@ -246,6 +246,31 @@ describe('_buildLlmCategorySuggestion — purpose fragment fallback for generic 
     expect(matchSpy.mock.calls[0][0]).toBe('document');
   });
 
+  // The fragment fallback is for a sentence a model wrote. A zip's purpose is
+  // the listing summary ("ZIP archive with 5 entries") and a fallback's is a
+  // status line ("Word document - content extraction failed"); token overlap
+  // on either can pull a file into a folder named Archive or Word.
+  test('a machine-written purpose (archive listing, fallback status) is not matched as a category', () => {
+    for (const analysis of [
+      {
+        category: 'Uncategorized',
+        purpose: 'ZIP archive with 5 entries',
+        extractionMethod: 'archive'
+      },
+      {
+        category: 'document',
+        purpose: 'Word document - content extraction failed, using filename analysis',
+        extractionMethod: 'filename_fallback',
+        isFallback: true
+      }
+    ]) {
+      matchSpy.mockClear();
+      service._buildLlmCategorySuggestion({ analysis }, SMART_FOLDERS);
+      expect(matchSpy).toHaveBeenCalledTimes(1);
+      expect(matchSpy.mock.calls[0][0]).toBe(analysis.category);
+    }
+  });
+
   test('returns null when label and purpose are both empty/missing (no signal at all)', () => {
     // No category, no type, no folder, no smartFolder, no purpose ->
     // rawCategory stays falsy and the early-return guard fires.

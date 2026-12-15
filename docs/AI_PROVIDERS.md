@@ -178,7 +178,10 @@ is not available — store this key unprotected anyway?" prompt. Plaintext stora
 
 Precedence inside `AIRouter.choose()`: the smart-folder override (analysis only), then
 `routing.perOperation[operation]`, then `routing.default`, then local when fallback is allowed. The
-`operation` argument (`analyze`, `chat`, `suggest`) selects the per-operation entry.
+`operation` argument (`analyze`, `chat`, `suggest`) selects the per-operation entry. A smart-folder
+override whose provider is not ready runs on local Llama, like a per-operation choice; it never
+falls through to the per-operation or default provider. A folder pinned to Local whose model is
+still loading therefore waits for it instead of reaching a cloud default.
 
 **Deep analysis (map-reduce)** on very large documents also routes chunk summarization through the
 same default provider when cloud is active — not only the final JSON extraction pass.

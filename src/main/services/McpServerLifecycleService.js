@@ -9,10 +9,18 @@
  * server token is stored encrypted via `safeStorage` when available,
  * with a plain-file fallback only at first run before encryption is
  * ready; a sidecar marker records which mode was used so a later flip in
- * encryption availability can't misread the file. Port resolution is
- * strict — out-of-range or non-integer values for `STRATOSORT_MCP_PORT`
- * log a warning and fall back to the default instead of failing later
- * with a cryptic EACCES.
+ * encryption availability can't misread the file.
+ *
+ * Port: chosen once per install and saved in `mcp-port.json` next to the
+ * token. A new install (no saved port and a freshly created token) picks a
+ * random high port so no two installs share a guessable one; an install
+ * whose token predates the saved port keeps the old fixed default so the
+ * clients it already configured keep working. `STRATOSORT_MCP_PORT`
+ * overrides both. When the port is taken by another program the server
+ * never moves silently: saved client configs would keep sending the bearer
+ * token to whoever holds the port. It rotates the token first, then moves
+ * to a new random port and sets `notice` in status() so Settings can tell
+ * the user to copy the setup again.
  *
  * The user's on/off choice is remembered in `mcp-server.json` next to the
  * token, so a server left on starts again with the app. Only the user's own
@@ -35,15 +43,43 @@ const TOKEN_FILENAME = 'mcp-token.bin';
 const TOKEN_MARKER_FILENAME = 'mcp-token.enc';
 const TOKEN_PATTERN = /^[0-9a-f]{64}$/;
 const ENABLED_PREF_FILENAME = 'mcp-server.json';
+const PORT_FILENAME = 'mcp-port.json';
 // Bounds disable() so a transport close that never settles can't wedge the
 // lifecycle mutex for the rest of the process.
 const HTTP_CLOSE_TIMEOUT_MS = 10_000;
+// The fixed port every install used before ports were chosen per install.
+// Still used by installs that configured clients against it.
 const DEFAULT_MCP_PORT = 53827;
 const MIN_USER_PORT = 1024;
 const MAX_USER_PORT = 65535;
+// New ports are drawn below every OS ephemeral range (Linux 32768+, Windows
+// and macOS 49152+), so an outgoing connection rarely holds one.
+const RANDOM_PORT_MIN = 20000;
+const RANDOM_PORT_MAX = 32767;
+const RANDOM_PORT_ATTEMPTS = 8;
+// Bind errors meaning "another program has this port". Windows reports a
+// port inside an excluded range (Hyper-V/WSL reservations) as EACCES.
+const PORT_TAKEN_CODES = new Set(['EADDRINUSE', 'EACCES']);
 
 function _generateToken() {
   return crypto.randomBytes(32).toString('hex');
+}
+
+function _randomPort() {
+  return crypto.randomInt(RANDOM_PORT_MIN, RANDOM_PORT_MAX + 1);
+}
+
+/**
+ * @param {unknown} value
+ * @returns {value is number}
+ */
+function _isUserPort(value) {
+  return (
+    typeof value === 'number' &&
+    Number.isInteger(value) &&
+    value >= MIN_USER_PORT &&
+    value <= MAX_USER_PORT
+  );
 }
 
 /**
@@ -80,25 +116,26 @@ async function _writeFileAtomic(file, data) {
 // Validate STRATOSORT_MCP_PORT instead of `parseInt('80extra', 10) || default`,
 // which silently accepted privileged ports (failing later with cryptic
 // EACCES) and out-of-range values. We require a strict integer in the
-// unprivileged user-port range; anything else falls back to the default
-// with a logged warning so operators notice the misconfiguration.
-function _resolveMcpPort(/** @type {any} */ rawValue, /** @type {any} */ logger) {
-  if (rawValue === undefined || rawValue === '') return DEFAULT_MCP_PORT;
+// unprivileged user-port range; anything else is ignored (the saved port is
+// used) with a logged warning so operators notice the misconfiguration.
+/** @returns {number | null} null when unset or invalid */
+function _resolveEnvPort(/** @type {any} */ rawValue, /** @type {any} */ logger) {
+  if (rawValue === undefined || rawValue === '') return null;
   const trimmed = String(rawValue).trim();
   if (!/^\d+$/.test(trimmed)) {
-    logger?.warn?.('[mcp] STRATOSORT_MCP_PORT is not a number; using default', {
+    logger?.warn?.('[mcp] STRATOSORT_MCP_PORT is not a number; ignoring it', {
       value: trimmed
     });
-    return DEFAULT_MCP_PORT;
+    return null;
   }
   const parsed = Number(trimmed);
-  if (!Number.isInteger(parsed) || parsed < MIN_USER_PORT || parsed > MAX_USER_PORT) {
-    logger?.warn?.('[mcp] STRATOSORT_MCP_PORT out of range; using default', {
+  if (!_isUserPort(parsed)) {
+    logger?.warn?.('[mcp] STRATOSORT_MCP_PORT out of range; ignoring it', {
       value: trimmed,
       min: MIN_USER_PORT,
       max: MAX_USER_PORT
     });
-    return DEFAULT_MCP_PORT;
+    return null;
   }
   return parsed;
 }
@@ -114,6 +151,14 @@ class McpServerLifecycleService extends EventEmitter {
     this._port = null;
     /** @type {string|null} */
     this._token = null;
+    // Set by _loadOrCreateToken: true when no usable token existed, so no
+    // client can hold a working config yet.
+    this._tokenIsNew = false;
+    // Something the user must act on that happened without them asking (the
+    // port was taken, so the token was replaced and the port moved). Shown
+    // in Settings until the user turns the server off.
+    /** @type {string|null} */
+    this._notice = null;
     /** @type {any} */
     this._httpHandle = null;
     /** @type {string[]} */
@@ -133,7 +178,8 @@ class McpServerLifecycleService extends EventEmitter {
     return {
       status: this._status,
       port: this._port,
-      enabled: this._enabled
+      enabled: this._enabled,
+      notice: this._notice
     };
   }
 
@@ -161,7 +207,7 @@ class McpServerLifecycleService extends EventEmitter {
       this._emitStatus();
       try {
         this._token = await this._loadOrCreateToken();
-        this._httpHandle = await this._startHttpServer();
+        this._httpHandle = await this._bindServer();
         this._port = this._httpHandle.port;
         this._toolNames = Array.isArray(this._httpHandle.toolNames)
           ? this._httpHandle.toolNames
@@ -188,7 +234,11 @@ class McpServerLifecycleService extends EventEmitter {
   async disable({ remember = false } = {}) {
     return this._runLifecycle(async () => {
       this._enabled = false;
-      if (remember) await this._saveEnabledPreference(false);
+      if (remember) {
+        // The user turned it off on purpose, from the screen showing the notice.
+        this._notice = null;
+        await this._saveEnabledPreference(false);
+      }
       let closeError = null;
       if (this._httpHandle?.close) {
         try {
@@ -221,14 +271,29 @@ class McpServerLifecycleService extends EventEmitter {
     });
   }
 
+  // Runs through the lifecycle mutex so a rotation can't interleave with an
+  // enable()/disable() that is swapping the HTTP handle underneath it.
   async rotateToken() {
-    // Persist BEFORE assigning this._token so the auth middleware (which
-    // reads getToken() per request) never accepts a token that isn't yet
-    // durable. The previous design assigned first and reverted on persist
-    // failure — but any client that authenticated with the unconfirmed
-    // token between the assign and the failure was permanently locked out
-    // (the on-disk state still held the old token, and our in-memory state
-    // reverted to match). Persist-then-assign closes that window.
+    return this._runLifecycle(async () => {
+      await this._rotateTokenUnlocked();
+      this._emitStatus();
+      return { token: this._token };
+    });
+  }
+
+  /**
+   * Caller must hold the lifecycle mutex.
+   *
+   * Persist BEFORE assigning this._token so the auth middleware (which reads
+   * getToken() per request) never accepts a token that isn't yet durable.
+   * Assigning first and reverting on persist failure locked out any client
+   * that authenticated with the unconfirmed token in between.
+   *
+   * Every request is re-checked against getToken(), but a session (and its
+   * open SSE stream) set up with the old token would stay attached, so all
+   * sessions are closed once the new token is live.
+   */
+  async _rotateTokenUnlocked() {
     const next = _generateToken();
     try {
       await this._persistToken(next);
@@ -239,8 +304,15 @@ class McpServerLifecycleService extends EventEmitter {
       throw err;
     }
     this._token = next;
-    this._emitStatus();
-    return { token: this._token };
+    if (typeof this._httpHandle?.closeAllSessions === 'function') {
+      try {
+        await this._httpHandle.closeAllSessions();
+      } catch (err) {
+        this._logger?.warn?.('[mcp] could not close sessions after token rotation', {
+          error: err?.message
+        });
+      }
+    }
   }
 
   // Public accessor for { port, token }. The previous _currentRuntime() name
@@ -312,15 +384,20 @@ class McpServerLifecycleService extends EventEmitter {
    */
   async _loadOrCreateToken() {
     const dir = app.getPath('userData');
+    this._tokenIsNew = false;
     let buf;
     try {
       buf = await fs.promises.readFile(path.join(dir, TOKEN_FILENAME));
     } catch (err) {
       if (err.code !== 'ENOENT') throw err;
+      this._tokenIsNew = true;
       return this._createToken();
     }
     const stored = await this._decodeStoredToken(buf, dir);
-    if (!stored) return this._createToken();
+    if (!stored) {
+      this._tokenIsNew = true;
+      return this._createToken();
+    }
     if (!stored.encrypted && safeStorage.isEncryptionAvailable()) {
       await this._persistToken(stored.token).catch((/** @type {any} */ err) => {
         this._logger?.warn?.('[mcp] failed to re-encrypt plaintext token', {
@@ -388,9 +465,110 @@ class McpServerLifecycleService extends EventEmitter {
     this.emit('status-changed', this.status());
   }
 
-  async _startHttpServer() {
+  /** @returns {Promise<number | null>} */
+  async _readSavedPort() {
+    let raw;
+    try {
+      raw = await fs.promises.readFile(path.join(app.getPath('userData'), PORT_FILENAME), 'utf8');
+    } catch (err) {
+      if (err?.code !== 'ENOENT') {
+        this._logger?.warn?.('[mcp] could not read the saved port', { error: err?.message });
+      }
+      return null;
+    }
+    try {
+      const port = JSON.parse(String(raw))?.port;
+      return _isUserPort(port) ? port : null;
+    } catch {
+      this._logger?.warn?.('[mcp] saved port is damaged; ignoring it');
+      return null;
+    }
+  }
+
+  /**
+   * Best-effort: the server is already running on this port.
+   * @param {number} port
+   */
+  async _savePort(port) {
+    try {
+      const dir = app.getPath('userData');
+      await fs.promises.mkdir(dir, { recursive: true });
+      await _writeFileAtomic(path.join(dir, PORT_FILENAME), JSON.stringify({ port }));
+    } catch (err) {
+      this._logger?.warn?.('[mcp] could not save the port', { port, error: err?.message });
+    }
+  }
+
+  /**
+   * Which port to bind, and whether a client may already be configured for
+   * it. Runs after _loadOrCreateToken, whose _tokenIsNew it reads: a token
+   * created just now means no client holds a working config yet.
+   * @returns {Promise<{ port: number, fromEnv: boolean, configured: boolean }>}
+   */
+  async _choosePort() {
+    const configured = !this._tokenIsNew;
+    const envPort = _resolveEnvPort(process.env.STRATOSORT_MCP_PORT, this._logger);
+    if (envPort !== null) return { port: envPort, fromEnv: true, configured };
+    const saved = await this._readSavedPort();
+    if (saved !== null) return { port: saved, fromEnv: false, configured };
+    // A token older than the saved port was set up against the old fixed
+    // default; keep it so those clients keep working.
+    if (configured) return { port: DEFAULT_MCP_PORT, fromEnv: false, configured };
+    return { port: _randomPort(), fromEnv: false, configured };
+  }
+
+  /**
+   * Bind the server. Caller must hold the lifecycle mutex.
+   *
+   * A taken port that a client may already be configured for is never
+   * swapped silently: the token is rotated first, so the token those configs
+   * carry is worthless to whichever program holds the port, and a notice
+   * tells the user to copy the setup again.
+   */
+  async _bindServer() {
+    const choice = await this._choosePort();
+    let handle;
+    try {
+      handle = await this._startHttpServer(choice.port);
+    } catch (err) {
+      if (!PORT_TAKEN_CODES.has(err?.code)) throw err;
+      if (choice.configured) {
+        this._logger?.warn?.('[mcp] port in use by another program; replacing the token', {
+          port: choice.port,
+          code: err.code
+        });
+        await this._rotateTokenUnlocked();
+      }
+      handle = await this._startOnRandomPort(err);
+      if (choice.configured) {
+        this._notice =
+          `Port ${choice.port} was in use by another program, so StratoSort moved the server ` +
+          `to port ${handle.port} and made a new access token. Copy the setup into your MCP ` +
+          'apps again.';
+      }
+    }
+    // STRATOSORT_MCP_PORT is the operator's choice; it is not saved.
+    if (!choice.fromEnv) await this._savePort(handle.port);
+    return handle;
+  }
+
+  /** @param {any} firstError rethrown when every attempt hits a taken port */
+  async _startOnRandomPort(firstError) {
+    let lastError = firstError;
+    for (let attempt = 0; attempt < RANDOM_PORT_ATTEMPTS; attempt += 1) {
+      try {
+        return await this._startHttpServer(_randomPort());
+      } catch (err) {
+        if (!PORT_TAKEN_CODES.has(err?.code)) throw err;
+        lastError = err;
+      }
+    }
+    throw lastError;
+  }
+
+  /** @param {number} port */
+  async _startHttpServer(port) {
     const { createMcpServer } = require('../transports/mcp');
-    const port = _resolveMcpPort(process.env.STRATOSORT_MCP_PORT, this._logger);
     return createMcpServer({
       services: this._services,
       getToken: () => this._token,
@@ -400,4 +578,9 @@ class McpServerLifecycleService extends EventEmitter {
   }
 }
 
-module.exports = { McpServerLifecycleService };
+module.exports = {
+  McpServerLifecycleService,
+  DEFAULT_MCP_PORT,
+  RANDOM_PORT_MIN,
+  RANDOM_PORT_MAX
+};

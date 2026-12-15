@@ -73,7 +73,11 @@ function buildEmbeddingSummary(
       ? embeddingContextSize
       : undefined;
   const charBudget = Math.floor(getEmbeddingTokenLimit(explicitContext, embeddingModel) * 3.5);
-  const snippetLimit = Math.max(500, charBudget - enrichedBase.length);
+  // The newline that joins the two parts comes out of the same budget: left
+  // uncounted, a long document landed one character over it and was reported
+  // as truncated every time.
+  const separatorLength = enrichedBase ? 1 : 0;
+  const snippetLimit = Math.max(500, charBudget - enrichedBase.length - separatorLength);
   const textSnippet = extractedText ? extractedText.slice(0, snippetLimit) : '';
   const combined = [enrichedBase, textSnippet].filter(Boolean).join('\n');
 

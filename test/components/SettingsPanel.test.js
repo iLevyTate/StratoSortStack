@@ -2,7 +2,7 @@
  * @jest-environment jsdom
  */
 import React from 'react';
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import '@testing-library/jest-dom';
 
 let mockState = {};
@@ -147,7 +147,7 @@ jest.mock('../../src/renderer/components/ui/IconButton', () => ({
 
 jest.mock('../../src/renderer/components/ui/Collapsible', () => ({
   __esModule: true,
-  default: ({ children }) => <div>{children}</div>
+  default: ({ children, persistKey }) => <div data-testid={persistKey}>{children}</div>
 }));
 
 jest.mock('../../src/renderer/components/settings/SettingsCard', () => ({
@@ -175,7 +175,9 @@ jest.mock('../../src/renderer/components/layout', () => ({
   Stack: ({ children }) => <div>{children}</div>
 }));
 
-jest.mock('../../src/renderer/components/settings/AutoOrganizeSection', () => () => null);
+jest.mock('../../src/renderer/components/settings/AutoOrganizeSection', () => () => (
+  <div>Auto Organize Section</div>
+));
 jest.mock('../../src/renderer/components/settings/BackgroundModeSection', () => () => null);
 jest.mock('../../src/renderer/components/settings/NotificationSettingsSection', () => () => null);
 jest.mock('../../src/renderer/components/settings/LlamaConfigSection', () => () => (
@@ -199,7 +201,9 @@ jest.mock('../../src/renderer/components/settings/EmbeddingRebuildSection', () =
 jest.mock('../../src/renderer/components/settings/EmbeddingBehaviorSection', () => () => (
   <div>Embedding Behavior Section</div>
 ));
-jest.mock('../../src/renderer/components/settings/NamingSettingsSection', () => () => null);
+jest.mock('../../src/renderer/components/settings/NamingSettingsSection', () => () => (
+  <div>Naming Section</div>
+));
 jest.mock('../../src/renderer/components/settings/GraphRetrievalSection', () => () => (
   <div>Graph Retrieval Section</div>
 ));
@@ -215,11 +219,16 @@ jest.mock('../../src/renderer/components/settings/DiagnosticsLogsSection', () =>
   <div>Diagnostics Logs Section</div>
 ));
 jest.mock('../../src/renderer/components/settings/AIProviderSection', () => () => (
-  <div>AI Provider Section</div>
+  <div>AI provider Section</div>
+));
+jest.mock('../../src/renderer/components/settings/CloudContentSection', () => () => (
+  <div>Sent To Cloud Section</div>
 ));
 jest.mock('../../src/renderer/components/settings/DiagnosticsSnapshotSection', () => () => null);
 jest.mock('../../src/renderer/components/settings/AboutSection', () => () => null);
-jest.mock('../../src/renderer/components/settings/ExclusionRulesEditor', () => () => null);
+jest.mock('../../src/renderer/components/settings/ExclusionRulesEditor', () => () => (
+  <div>Exclusion Rules Section</div>
+));
 
 jest.mock('../../src/renderer/components/settings/DefaultLocationsSection', () => ({
   __esModule: true,
@@ -687,6 +696,8 @@ describe('SettingsPanel regression guards', () => {
     // the loading overlay by text — the overlay clears asynchronously
     // and findBy* naturally awaits that.
     expect(await screen.findByText('Local AI Engine Section')).toBeInTheDocument();
+    // What leaves the computer is never hidden behind Advanced.
+    expect(screen.getByText('Sent To Cloud Section')).toBeInTheDocument();
     expect(screen.queryByText('Model Selection Section')).not.toBeInTheDocument();
     expect(screen.queryByText('Embedding Behavior Section')).not.toBeInTheDocument();
     expect(screen.queryByText('Processing Limits Section')).not.toBeInTheDocument();
@@ -703,6 +714,31 @@ describe('SettingsPanel regression guards', () => {
     // Settings save automatically, so the mode text must not ask for a save.
     expect(screen.getByText(/^Advanced reveals every configuration panel/)).toBeInTheDocument();
     expect(screen.queryByText(/Save to apply/)).not.toBeInTheDocument();
+  });
+
+  test('each section holds related settings', async () => {
+    mockState = { ui: { settings: { language: 'en', experienceMode: 'simple' } } };
+    mockSettingsGet.mockResolvedValue({ language: 'en', experienceMode: 'simple' });
+
+    render(<SettingsPanel />);
+    await screen.findByText('Local AI Engine Section');
+    fireEvent.click(screen.getByRole('button', { name: 'Advanced' }));
+
+    const section = (key) => within(screen.getByTestId(key));
+    // What leaves the computer sits with the provider it goes to.
+    expect(section('settings-ai-provider').getByText('Sent To Cloud Section')).toBeInTheDocument();
+    // Where files go and what they are called.
+    const organizing = section('settings-organizing');
+    expect(organizing.getByText('Auto Organize Section')).toBeInTheDocument();
+    expect(organizing.getByText('Exclusion Rules Section')).toBeInTheDocument();
+    expect(organizing.getByText('Naming Section')).toBeInTheDocument();
+    // Search and chat behavior sits with the AI settings.
+    expect(section('settings-ai').getByText('Graph Retrieval Section')).toBeInTheDocument();
+    // Performance keeps speed and resource use only.
+    const performance = section('settings-performance');
+    expect(performance.getByText('Processing Limits Section')).toBeInTheDocument();
+    expect(performance.queryByText('Auto Organize Section')).not.toBeInTheDocument();
+    expect(performance.queryByText('Graph Retrieval Section')).not.toBeInTheDocument();
   });
 
   test('warns instead of reporting success when a vision model installs without its projector', async () => {

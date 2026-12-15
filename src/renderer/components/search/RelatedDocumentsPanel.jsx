@@ -187,7 +187,7 @@ export default function RelatedDocumentsPanel({
           </div>
         )}
         {!state.loading && !state.error && rows.length === 0 && (
-          <div className="p-4 text-system-gray-400">
+          <div className="p-4 text-system-gray-500">
             <Text variant="small">
               No related documents found. Try running <strong>Rebuild relationships</strong> from
               Settings if this file was recently analyzed.
@@ -249,7 +249,7 @@ export default function RelatedDocumentsPanel({
                       <Text
                         as="div"
                         variant="tiny"
-                        className="text-system-gray-400 mt-0.5 truncate"
+                        className="text-system-gray-500 mt-0.5 truncate"
                         title={row.summary.details.join(' · ')}
                       >
                         {row.summary.details.join(' · ')}

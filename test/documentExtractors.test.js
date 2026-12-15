@@ -1694,6 +1694,29 @@ Body content.`;
       expect(result).toContain('Attachments: q3.xlsx');
     });
 
+    test('skips a compressed RTF body whose header claims an impossible size', async () => {
+      jest.spyOn(fs, 'stat').mockResolvedValue({ size: 1000 });
+      jest.spyOn(fs, 'readFile').mockResolvedValue(Buffer.from('ole-bytes'));
+      // 16 bytes declaring ~2 GB of LZFu output: the decoder would grow an
+      // array to that size and run the process out of memory.
+      const header = Buffer.alloc(16);
+      header.writeUInt32LE(12, 0);
+      header.writeUInt32LE(0x7fffffff, 4);
+      header.write('LZFu', 8, 'ascii');
+      mockMsgGetFileData.mockReturnValue({
+        subject: 'Bomb',
+        body: '',
+        bodyHtml: '',
+        compressedRtf: new Uint8Array(header),
+        recipients: [],
+        attachments: []
+      });
+
+      const result = await extractTextFromMsg(mockFilePath);
+
+      expect(result).toContain('Subject: Bomb');
+    });
+
     test('a plain body wins over the compressed RTF copy', async () => {
       jest.spyOn(fs, 'stat').mockResolvedValue({ size: 1000 });
       jest.spyOn(fs, 'readFile').mockResolvedValue(Buffer.from('ole-bytes'));

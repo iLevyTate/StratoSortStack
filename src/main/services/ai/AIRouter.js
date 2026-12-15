@@ -2,7 +2,12 @@
 'use strict';
 const { EventEmitter } = require('node:events');
 const { AIProviderError } = require('./errors');
-const { CLOUD_PROVIDERS, hasCloudConsent, hasCloudFrameConsent } = require('./schemas');
+const {
+  CLOUD_PROVIDERS,
+  hasCloudConsent,
+  hasCloudFrameConsent,
+  hasCloudImageConsent
+} = require('./schemas');
 
 class AIRouter extends EventEmitter {
   /** @param {{ providers: Record<string, any>, getSettings: (...args: any[]) => any, logger?: any }} deps */
@@ -23,7 +28,9 @@ class AIRouter extends EventEmitter {
    * Pick a provider for a given operation. Precedence: the smart-folder
    * override (analysis of a file already under that folder), then the
    * per-operation choice (routing.perOperation[operation]), then
-   * routing.default, then local when fallback is allowed.
+   * routing.default, then local when fallback is allowed. An unavailable
+   * folder or operation override falls back to local only, never to another
+   * cloud provider.
    * @param {{ operation?: string, smartFolderId?: string, allowFallback?: boolean, silent?: boolean }} [args]
    * @returns {any}
    */
@@ -40,7 +47,7 @@ class AIRouter extends EventEmitter {
         return provider;
       }
       const reason = this._unavailableReason(provider, settings, overrideName);
-      log.warn('[ai] folder override unavailable; falling through to default', {
+      log.warn('[ai] folder override unavailable; using local', {
         folderId: smartFolderId,
         configured: overrideName,
         reason,
@@ -67,6 +74,17 @@ class AIRouter extends EventEmitter {
           `Per-folder provider "${overrideName}" is unavailable: ${reason}.`
         );
       }
+      // The folder's choice is the user's decision for these files, so the
+      // only fallback is local, as for a per-operation choice below. Falling
+      // through to the per-operation or default provider would upload a
+      // folder pinned to Local (whose model is still loading) to the cloud.
+      // When local is not ready either this throws NO_PROVIDER_READY and the
+      // caller's local path waits for the model rather than uploading.
+      return this._localOrThrow(settings, log, {
+        folderId: smartFolderId,
+        configured: overrideName,
+        operation
+      });
     }
 
     // 2. Per-operation choice. An explicit decision for this kind of work
@@ -119,7 +137,7 @@ class AIRouter extends EventEmitter {
     // 5. Nothing works
     throw new AIProviderError(
       'NO_PROVIDER_READY',
-      'No AI provider is ready. Configure a provider in Settings → AI Provider.'
+      'No AI provider is ready. Configure a provider in Settings → AI provider.'
     );
   }
 
@@ -132,7 +150,7 @@ class AIRouter extends EventEmitter {
     }
     throw new AIProviderError(
       'NO_PROVIDER_READY',
-      'No AI provider is ready. Configure a provider in Settings → AI Provider.'
+      'No AI provider is ready. Configure a provider in Settings → AI provider.'
     );
   }
 
@@ -145,6 +163,19 @@ class AIRouter extends EventEmitter {
   hasFrameConsent() {
     try {
       return hasCloudFrameConsent(this._getSettings());
+    } catch {
+      return false;
+    }
+  }
+
+  /**
+   * True when the user's stored consent covers sending still images to a
+   * cloud provider. Read fresh on every call, like hasFrameConsent.
+   * @returns {boolean}
+   */
+  hasImageConsent() {
+    try {
+      return hasCloudImageConsent(this._getSettings());
     } catch {
       return false;
     }
@@ -168,7 +199,7 @@ class AIRouter extends EventEmitter {
     if (!name) return 'no provider name configured';
     if (!provider) return `provider "${name}" is not registered`;
     const cfg = settings.providers?.[name];
-    if (!cfg?.enabled) return `provider "${name}" is disabled in Settings → AI Provider`;
+    if (!cfg?.enabled) return `provider "${name}" is disabled in Settings → AI provider`;
     if (!provider.ready()) {
       // The most common ready()=false cause for cloud providers is a missing
       // API key; surface that distinctly.

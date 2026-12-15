@@ -156,6 +156,29 @@ async function openSemanticSearch() {
   }
 }
 
+let searchShortcutRegistered = false;
+
+/**
+ * Register or release the system-wide search shortcut to match the
+ * "globalSearchShortcut" setting. Off by default: a global shortcut takes the
+ * key from every other app (Ctrl+Shift+F is Find in Files in most editors),
+ * so the user turns it on in Settings > Application.
+ * @param {boolean} enabled
+ */
+function syncGlobalShortcut(enabled) {
+  if (enabled && !searchShortcutRegistered) {
+    registerGlobalShortcut();
+  } else if (!enabled && searchShortcutRegistered) {
+    try {
+      globalShortcut.unregister(SEARCH_SHORTCUT);
+      logger.info(`[TRAY] Released global shortcut: ${SEARCH_SHORTCUT}`);
+    } catch (error) {
+      logger.warn('[TRAY] Error releasing global shortcut:', error.message);
+    }
+    searchShortcutRegistered = false;
+  }
+}
+
 /**
  * Register global keyboard shortcut for semantic search
  */
@@ -167,6 +190,7 @@ function registerGlobalShortcut() {
     });
 
     if (success) {
+      searchShortcutRegistered = true;
       logger.info(`[TRAY] Registered global shortcut: ${SEARCH_SHORTCUT}`);
       // Use a dedicated flag instead of listenerCount (which includes unrelated listeners).
       const rgs = /** @type {any} */ (registerGlobalShortcut);
@@ -188,6 +212,7 @@ function registerGlobalShortcut() {
 function unregisterGlobalShortcuts() {
   try {
     globalShortcut.unregisterAll();
+    searchShortcutRegistered = false;
     logger.info('[TRAY] Unregistered all global shortcuts');
   } catch (error) {
     logger.warn('[TRAY] Error unregistering shortcuts:', error.message);
@@ -326,6 +351,7 @@ module.exports = {
   destroyTray,
   getTray,
   registerGlobalShortcut,
+  syncGlobalShortcut,
   unregisterGlobalShortcuts,
   openSemanticSearch,
   SEARCH_SHORTCUT

@@ -206,7 +206,12 @@ Tip: If you need maximum compatibility across apps and systems, prefer `kebab-ca
 {% include figure image_path="/assets/e2e-screenshots/36_knowledge_os_indexed.webp" alt="Knowledge OS Search" caption="Search files by meaning, not just keywords." %}
 
 Open **Knowledge OS** with **Ctrl+K** (Windows/Linux) or **Cmd+K** (macOS), or the Knowledge OS
-button in the nav.
+button in the nav. To open search while another program is in front, turn on **Settings →
+Application → Search from any app**; **Ctrl+Shift+F** (**Cmd+Shift+F**) then works from anywhere. It
+is off by default because, while it is on, other programs cannot use that shortcut.
+
+Zoom the whole app with **Ctrl+=** / **Ctrl+-** and reset with **Ctrl+0** (**Cmd** on macOS), or
+from the **View** menu.
 
 Tabs:
 
@@ -442,8 +447,10 @@ Direct bug form:
 
 Personal and other noncommercial use is free under
 [PolyForm Noncommercial 1.0.0](https://github.com/iLevyTate/StratoSortStack/blob/main/LICENSE).
-There is no trial, nothing expires, and no feature needs a key.
+There is no trial lock, nothing expires, and no feature needs a key.
 
 Commercial use (a company’s business, a paid product or service, or any use that is not a permitted
-noncommercial purpose) needs a paid license. See [Commercial licensing](COMMERCIAL.md) or email
-contact@kennedyappliedsciences.com.
+noncommercial purpose) needs a paid license: $99 per seat, paid once, with 12 months of updates.
+Organizations need a commercial license unless they are one of the six kinds the license names. A
+30-day evaluation is available by written permission, one per person per organization. See
+[Commercial licensing](COMMERCIAL.md) or email contact@kennedyappliedsciences.com.

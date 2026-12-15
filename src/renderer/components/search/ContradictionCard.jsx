@@ -45,7 +45,7 @@ function ContradictionPair({ contradiction, onOpenSource, sources }) {
               {safeDocA.name || 'Unknown source'}
             </Text>
             {safeDocA.date && (
-              <Text as="span" variant="tiny" className="text-system-gray-400 shrink-0 ml-1">
+              <Text as="span" variant="tiny" className="text-system-gray-500 shrink-0 ml-1">
                 {safeDocA.date}
               </Text>
             )}
@@ -75,7 +75,7 @@ function ContradictionPair({ contradiction, onOpenSource, sources }) {
               {safeDocB.name || 'Unknown source'}
             </Text>
             {safeDocB.date && (
-              <Text as="span" variant="tiny" className="text-system-gray-400 shrink-0 ml-1">
+              <Text as="span" variant="tiny" className="text-system-gray-500 shrink-0 ml-1">
                 {safeDocB.date}
               </Text>
             )}

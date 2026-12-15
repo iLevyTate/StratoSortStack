@@ -12,21 +12,25 @@ jest.mock('../../src/renderer/components/ui/Typography', () => ({
 }));
 
 describe('Collapsible', () => {
-  test('chevron toggles section open and closed', () => {
-    const { container } = render(
+  // One control per section: the heading's button, with the chevron inside it.
+  test('the header button is the only toggle and opens and closes the section', () => {
+    render(
       <Collapsible title="Test section" persistKey={null} defaultOpen={false}>
         <p>Hidden body</p>
       </Collapsible>
     );
 
     expect(screen.queryByText('Hidden body')).not.toBeInTheDocument();
+    expect(screen.getAllByRole('button')).toHaveLength(1);
 
-    const expandBtn = screen.getByRole('button', { name: 'Expand section' });
-    fireEvent.click(expandBtn);
-
+    const header = screen.getByRole('button', { name: 'Test section' });
+    expect(header.closest('h3')).not.toBeNull();
+    fireEvent.click(header);
+    expect(header).toHaveAttribute('aria-expanded', 'true');
     expect(screen.getByText('Hidden body')).toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole('button', { name: 'Collapse section' }));
+    fireEvent.click(header);
+    expect(header).toHaveAttribute('aria-expanded', 'false');
     expect(screen.queryByText('Hidden body')).not.toBeInTheDocument();
   });
 
@@ -66,17 +70,25 @@ describe('Collapsible', () => {
     );
   });
 
-  test('collapsed preview toggles section when helper row is clicked', () => {
-    render(
+  test('a closed section shows its preview when given one, and no filler line otherwise', () => {
+    const { rerender } = render(
       <Collapsible title="Advanced settings" persistKey={null} defaultOpen={false}>
         <p>Settings body</p>
       </Collapsible>
     );
+    expect(screen.queryByText(/Expand this section/)).not.toBeInTheDocument();
 
+    rerender(
+      <Collapsible
+        title="Advanced settings"
+        persistKey={null}
+        defaultOpen={false}
+        collapsedPreview="3 rules"
+      >
+        <p>Settings body</p>
+      </Collapsible>
+    );
+    expect(screen.getByText('3 rules')).toBeInTheDocument();
     expect(screen.queryByText('Settings body')).not.toBeInTheDocument();
-
-    fireEvent.click(screen.getByText('Expand this section to view or edit settings.'));
-
-    expect(screen.getByText('Settings body')).toBeInTheDocument();
   });
 });

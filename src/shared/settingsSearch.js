@@ -50,7 +50,7 @@ const SETTINGS_SECTION_INDEX = [
   },
   {
     id: 'settings-ai-provider',
-    title: 'AI Provider',
+    title: 'AI provider',
     keywords: [
       'ai',
       'provider',
@@ -68,8 +68,31 @@ const SETTINGS_SECTION_INDEX = [
     ]
   },
   {
+    id: 'settings-ai-provider',
+    title: 'Sent to cloud AI',
+    keywords: [
+      'send',
+      'sent',
+      'privacy',
+      'upload',
+      'video',
+      'keyframe',
+      'keyframes',
+      'frames',
+      'caption',
+      'describe',
+      'image',
+      'images',
+      'photo',
+      'photos',
+      'picture',
+      'pictures',
+      'vision'
+    ]
+  },
+  {
     id: 'settings-mcp',
-    title: 'MCP Server',
+    title: 'MCP server',
     keywords: [
       'mcp',
       'server',
@@ -86,7 +109,7 @@ const SETTINGS_SECTION_INDEX = [
   },
   {
     id: 'settings-ai',
-    title: 'AI Configuration',
+    title: 'AI configuration',
     keywords: ['ai', 'llama', 'model', 'models', 'configuration', 'inference']
   },
   {
@@ -150,7 +173,29 @@ const SETTINGS_SECTION_INDEX = [
     id: 'settings-ai',
     title: 'Embedding rebuild',
     advancedOnly: true,
-    keywords: ['embedding', 'rebuild', 'reindex', 're-embed', 'vectors', 'refresh index']
+    keywords: [
+      'embedding',
+      'rebuild',
+      'reindex',
+      're-embed',
+      'vectors',
+      'refresh index',
+      // "Reanalyze all" lives in this card.
+      'reanalyze',
+      'reanalysis',
+      're-analyze',
+      'analyze again'
+    ]
+  },
+  {
+    id: 'settings-organizing',
+    title: 'Organizing',
+    keywords: ['organizing', 'organize', 'sort', 'move', 'rules', 'naming', 'rename']
+  },
+  {
+    id: 'settings-organizing',
+    title: 'Feedback memory',
+    keywords: ['feedback', 'memory', 'learning', 'learned', 'corrections', 'preferences']
   },
   {
     id: 'settings-performance',
@@ -158,7 +203,7 @@ const SETTINGS_SECTION_INDEX = [
     keywords: ['performance', 'speed', 'throughput', 'background', 'processing']
   },
   {
-    id: 'settings-performance',
+    id: 'settings-organizing',
     title: 'Auto-organize',
     keywords: ['auto', 'organize', 'automatic', 'organization', 'suggestions', 'folder']
   },
@@ -168,7 +213,7 @@ const SETTINGS_SECTION_INDEX = [
     keywords: ['background', 'idle', 'system tray', 'minimize', 'processing']
   },
   {
-    id: 'settings-performance',
+    id: 'settings-ai',
     title: 'Graph retrieval',
     advancedOnly: true,
     keywords: [
@@ -187,33 +232,20 @@ const SETTINGS_SECTION_INDEX = [
     id: 'settings-performance',
     title: 'Processing limits',
     advancedOnly: true,
-    keywords: [
-      'limits',
-      'concurrency',
-      'parallel',
-      'threads',
-      'batch',
-      'queue',
-      // "Describe video keyframes" lives in this card.
-      'video',
-      'keyframe',
-      'keyframes',
-      'caption',
-      'describe'
-    ]
+    keywords: ['limits', 'concurrency', 'parallel', 'threads', 'batch', 'queue']
   },
   {
-    id: 'settings-performance',
+    id: 'settings-organizing',
     title: 'Exclusion rules',
     keywords: ['exclusion', 'exclude', 'ignore', 'skip', 'rules', 'patterns', 'glob']
   },
   {
     id: 'settings-defaults',
-    title: 'Default Locations',
+    title: 'Default locations',
     keywords: ['folder', 'destination', 'naming', 'path', 'default', 'location', 'smart folder']
   },
   {
-    id: 'settings-defaults',
+    id: 'settings-organizing',
     title: 'Naming settings',
     keywords: ['naming', 'rename', 'filename', 'pattern', 'template', 'convention']
   },
@@ -234,7 +266,12 @@ const SETTINGS_SECTION_INDEX = [
       'watch',
       'smart folder',
       'watcher',
-      'filesystem'
+      'filesystem',
+      'shortcut',
+      'hotkey',
+      'global',
+      'search from any app',
+      'ctrl+shift+f'
     ]
   },
   {
@@ -260,7 +297,7 @@ const SETTINGS_SECTION_INDEX = [
   },
   {
     id: 'settings-history',
-    title: 'Analysis History',
+    title: 'Analysis history',
     keywords: ['history', 'log', 'past', 'previous', 'analysis', 'results', 'statistics']
   },
   {

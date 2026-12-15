@@ -155,6 +155,88 @@ describe('Window IPC Handlers', () => {
     });
   });
 
+  // The renderer sends the theme twice within a few milliseconds at startup.
+  // Two backupAndReplace transactions on the same file collided and one
+  // rolled back ("Atomic write failed").
+  describe('WINDOW.SET_THEME_BACKGROUND persistence is serialized', () => {
+    let backupAndReplace;
+    let inFlight;
+    let maxInFlight;
+    let releases;
+
+    beforeEach(() => {
+      mockWindow.setBackgroundColor = jest.fn();
+      registerWindowIpc({
+        ipcMain: mockIpcMain,
+        IPC_CHANNELS,
+        logger: mockLogger,
+        getMainWindow: mockGetMainWindow
+      });
+      ({ backupAndReplace } = require('../src/shared/atomicFileOperations'));
+      inFlight = 0;
+      maxInFlight = 0;
+      releases = [];
+      backupAndReplace.mockImplementation(
+        () =>
+          new Promise((resolve) => {
+            inFlight += 1;
+            maxInFlight = Math.max(maxInFlight, inFlight);
+            releases.push(() => {
+              inFlight -= 1;
+              resolve({ success: true });
+            });
+          })
+      );
+    });
+
+    const settle = () => new Promise((resolve) => setImmediate(resolve));
+    const drain = async () => {
+      for (let i = 0; i < 10; i += 1) {
+        await settle();
+        while (releases.length) releases.shift()();
+      }
+    };
+
+    test('the same theme sent twice at once is written once', async () => {
+      const handler = handlers[IPC_CHANNELS.WINDOW.SET_THEME_BACKGROUND];
+
+      const both = Promise.all([handler({}, 'dark'), handler({}, 'dark')]);
+      await drain();
+
+      expect(await both).toEqual([true, true]);
+      expect(backupAndReplace).toHaveBeenCalledTimes(1);
+      expect(mockLogger.warn).not.toHaveBeenCalled();
+    });
+
+    test('two different themes never write at the same time and the last one wins', async () => {
+      const handler = handlers[IPC_CHANNELS.WINDOW.SET_THEME_BACKGROUND];
+
+      const both = Promise.all([handler({}, 'light'), handler({}, 'dark')]);
+      await drain();
+      await both;
+
+      expect(maxInFlight).toBe(1);
+      const written = backupAndReplace.mock.calls.map(([, content]) => JSON.parse(content).theme);
+      expect(written[written.length - 1]).toBe('dark');
+      // Both windows got their live color regardless of what reached disk.
+      expect(mockWindow.setBackgroundColor).toHaveBeenCalledTimes(2);
+    });
+
+    test('a failed write is retried by the next request for the same theme', async () => {
+      const handler = handlers[IPC_CHANNELS.WINDOW.SET_THEME_BACKGROUND];
+      backupAndReplace.mockReset();
+      backupAndReplace.mockRejectedValueOnce(new Error('disk full')).mockResolvedValue({
+        success: true
+      });
+
+      await handler({}, 'dark');
+      await handler({}, 'dark');
+
+      expect(mockLogger.warn).toHaveBeenCalledTimes(1);
+      expect(backupAndReplace).toHaveBeenCalledTimes(2);
+    });
+  });
+
   describe('WINDOW.MINIMIZE handler', () => {
     beforeEach(() => {
       registerWindowIpc({

@@ -711,6 +711,15 @@ ${truncated}
       try {
         response = await generateDocumentText(prompt, usedMaxTokens, deduplicationKey);
       } catch (error) {
+        // The user stopping the run is not a fault: say so at info and let
+        // the outer catch pass it on.
+        if (error?.code === 'OPERATION_CANCELLED' || error?.name === 'AbortError') {
+          logger.info('[documentLlm] LLM inference cancelled', {
+            fileName: originalFileName,
+            durationMs: Date.now() - inferenceStartTime
+          });
+          throw error;
+        }
         logger.warn('[documentLlm] LLM inference failed or timed out', {
           fileName: originalFileName,
           durationMs: Date.now() - inferenceStartTime,

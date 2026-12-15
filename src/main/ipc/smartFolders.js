@@ -1154,7 +1154,9 @@ async function handleSmartFoldersAdd(
         setCustomFolders(originalFolders);
         if (directoryCreated && !directoryExisted) {
           try {
-            await fs.rm(normalizedPath, { recursive: true, force: true });
+            // Non-recursive: anything placed in the new folder meanwhile,
+            // or a folder another process created first, stays.
+            await fs.rmdir(normalizedPath);
           } catch (rmErr) {
             // Cleanup failure isn't fatal — but stay loud about it so an
             // orphaned directory left behind on disk doesn't surface only

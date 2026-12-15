@@ -134,7 +134,7 @@ test.describe('Organize Phase - File Section (requires navigation)', () => {
   });
 
   test('should have files ready section when on Organize phase', async () => {
-    const filesSectionHeading = window.locator('h2:has-text("Files ready for organization")');
+    const filesSectionHeading = window.locator('h2:has-text("Ready to organize")');
     await expect(filesSectionHeading).toBeVisible();
     // The seeded analyzed file is the one queued for review.
     await expect(window.getByText('1 file', { exact: true })).toBeVisible();
@@ -142,10 +142,10 @@ test.describe('Organize Phase - File Section (requires navigation)', () => {
     await expect(window.getByText('No files ready yet')).toHaveCount(0);
   });
 
-  test('should have back to Discovery button when on Organize phase', async () => {
-    const backButton = window.locator('button:has-text("Back to Discovery")');
+  test('should have back to Discover button when on Organize phase', async () => {
+    const backButton = window.locator('button:has-text("Back to Discover")');
     const isVisible = await backButton.isVisible().catch(() => false);
-    console.log('[Test] Back to Discovery button visible:', isVisible);
+    console.log('[Test] Back to Discover button visible:', isVisible);
     expect(isVisible).toBe(true);
   });
 

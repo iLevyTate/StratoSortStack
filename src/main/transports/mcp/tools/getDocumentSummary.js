@@ -3,6 +3,14 @@
 const path = require('node:path');
 const { z } = require('zod');
 const { sanitizePath } = require('../../../../shared/pathSanitization');
+const {
+  UNTRUSTED_NOTE,
+  DOCUMENT_TOOL_ANNOTATIONS,
+  CONTENT_TRUST,
+  SUMMARY_MAX_CHARS,
+  sanitizeFileName,
+  capText
+} = require('./untrustedContent');
 
 function _isAbsoluteSafe(/** @type {any} */ p) {
   if (typeof p !== 'string' || !p) return false;
@@ -33,8 +41,8 @@ function registerGetDocumentSummary(/** @type {any} */ mcp, /** @type {any} */ s
   mcp.registerTool(
     'get_document_summary',
     {
-      description:
-        'Return cached LLM analysis (summary, category, entity, keywords, confidence) for a file the user has previously analyzed in StratoSort. No new inference is run.',
+      description: `Return cached LLM analysis (summary, category, entity, keywords, confidence) for a file the user has previously analyzed in StratoSort. No new inference is run. ${UNTRUSTED_NOTE}`,
+      annotations: { ...DOCUMENT_TOOL_ANNOTATIONS },
       inputSchema: {
         file_path: z
           .string()
@@ -78,16 +86,17 @@ function registerGetDocumentSummary(/** @type {any} */ mcp, /** @type {any} */ s
                 // Where the file is now: organizing moves it, and the
                 // history row keeps the pre-organize path as originalPath.
                 file_path: entry.organization?.actual || entry.originalPath || null,
-                summary: a.summary || '',
+                summary: capText(a.summary, SUMMARY_MAX_CHARS),
                 category: a.category || null,
                 entity: a.entity || null,
                 type: a.documentType || null,
                 date: a.documentDate || null,
                 keywords: a.tags || [],
                 key_entities: a.keyEntities || [],
-                suggested_name: entry.organization?.newName || null,
+                suggested_name: sanitizeFileName(entry.organization?.newName) || null,
                 confidence,
-                analyzed_at: entry.timestamp || null
+                analyzed_at: entry.timestamp || null,
+                content_trust: CONTENT_TRUST
               })
             }
           ]

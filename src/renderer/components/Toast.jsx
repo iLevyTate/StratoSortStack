@@ -465,7 +465,7 @@ export function ToastContainer({ toasts = [], onRemoveToast, onActivateToast }) 
           <Text
             as="div"
             variant="tiny"
-            className="pointer-events-none text-system-gray-400 text-right"
+            className="pointer-events-none text-system-gray-500 text-right"
           >
             +{hiddenCount} more
           </Text>

@@ -32,4 +32,22 @@ function isAllowedProviderBaseUrl(url) {
   return LOOPBACK_HOSTS.has(parsed.hostname.replace(/^\[|\]$/g, ''));
 }
 
-module.exports = { PROVIDER_BASE_URL_RULE, isAllowedProviderBaseUrl };
+/**
+ * The origin (scheme://host:port) a provider base URL sends requests to, or
+ * null when the value is not a parseable URL. A stored API key is bound to
+ * this origin: the key is only ever handed to a provider whose base URL has
+ * the same origin as the one it was saved for.
+ * @param {unknown} url
+ * @returns {string|null}
+ */
+function providerOrigin(url) {
+  if (typeof url !== 'string' || url.length === 0) return null;
+  try {
+    const { origin } = new URL(url);
+    return origin && origin !== 'null' ? origin : null;
+  } catch {
+    return null;
+  }
+}
+
+module.exports = { PROVIDER_BASE_URL_RULE, isAllowedProviderBaseUrl, providerOrigin };

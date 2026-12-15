@@ -471,13 +471,13 @@ test.describe('Beta Workflow — Settings', () => {
     expect(hasSettings).toBe(true);
   });
 
-  test('should show AI Configuration section', async () => {
+  test('should show AI configuration section', async () => {
     await nav.openSettings();
     await window.waitForTimeout(300);
 
     const hasAIConfig = await window.evaluate(() => {
       const text = document.body.textContent || '';
-      return text.includes('AI Configuration') || text.includes('AI Engine');
+      return text.includes('AI configuration') || text.includes('AI Engine');
     });
     expect(hasAIConfig).toBe(true);
   });

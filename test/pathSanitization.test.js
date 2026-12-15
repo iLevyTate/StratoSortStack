@@ -979,7 +979,11 @@ describe('Path Sanitization', () => {
       ['tab\tand\u0000nul', 'tab andnul'],
       ['  many   spaces  ', 'many spaces'],
       ['back\\slash/and/forward', 'backslashandforward'],
-      ['"quoted"|piped?*', 'quotedpiped']
+      ['"quoted"|piped?*', 'quotedpiped'],
+      ['invoice‮fdp', 'invoicefdp'],
+      ['zero​width', 'zerowidth'],
+      ['NUL .tar', '_NUL .tar'],
+      ['COM¹', '_COM¹']
     ])('sanitizes %p to %p', (input, expected) => {
       expect(sanitizeSuggestedBaseName(input)).toBe(expected);
     });

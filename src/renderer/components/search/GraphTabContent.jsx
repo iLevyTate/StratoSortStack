@@ -1078,7 +1078,7 @@ export default function GraphTabContent({
                   <Text
                     as="div"
                     variant="tiny"
-                    className="mt-auto pt-4 text-system-gray-400 border-t border-system-gray-100"
+                    className="mt-auto pt-4 text-system-gray-500 border-t border-system-gray-100"
                   >
                     Tip: use <span className="font-mono text-system-gray-500">?</span> for graph
                     help.
@@ -1404,7 +1404,7 @@ export default function GraphTabContent({
                         <Text
                           as="div"
                           variant="tiny"
-                          className="text-system-gray-400 mt-2 flex justify-center gap-default"
+                          className="text-system-gray-500 mt-2 flex justify-center gap-default"
                         >
                           <span>or drag files here from the list</span>
                         </Text>
@@ -1438,7 +1438,7 @@ export default function GraphTabContent({
                   <Text
                     as="div"
                     variant="tiny"
-                    className="grid grid-cols-2 gap-x-8 gap-y-3 text-system-gray-400 max-w-md border-t border-system-gray-100 pt-6"
+                    className="grid grid-cols-2 gap-x-8 gap-y-3 text-system-gray-500 max-w-md border-t border-system-gray-100 pt-6"
                   >
                     <div className="flex items-center gap-compact">
                       <kbd className="px-1.5 py-0.5 rounded-md bg-system-gray-100 border border-system-gray-200 font-mono text-system-gray-600">
@@ -1653,7 +1653,7 @@ export default function GraphTabContent({
                         <Text
                           as="div"
                           variant="tiny"
-                          className="absolute bottom-3 left-3 text-system-gray-400 pointer-events-none z-10 flex items-center gap-1.5"
+                          className="absolute bottom-3 left-3 text-system-gray-500 pointer-events-none z-10 flex items-center gap-1.5"
                         >
                           <kbd className="px-1 py-0.5 rounded-md bg-system-gray-100/80 border border-system-gray-200 text-system-gray-500 font-mono shadow-sm">
                             ?
@@ -1888,7 +1888,7 @@ export default function GraphTabContent({
                                     <Text
                                       as="div"
                                       variant="tiny"
-                                      className="text-system-gray-400 truncate"
+                                      className="text-system-gray-500 truncate"
                                     >
                                       {reason.detail}
                                     </Text>
@@ -2194,7 +2194,7 @@ export default function GraphTabContent({
                                     <Text
                                       as="div"
                                       variant="tiny"
-                                      className="text-system-gray-400 truncate"
+                                      className="text-system-gray-500 truncate"
                                     >
                                       {reason.detail}
                                     </Text>
@@ -2334,7 +2334,7 @@ export default function GraphTabContent({
                                   <Text
                                     as="div"
                                     variant="tiny"
-                                    className="text-system-gray-400 uppercase tracking-wide mb-0.5"
+                                    className="text-system-gray-500 uppercase tracking-wide mb-0.5"
                                   >
                                     Path
                                   </Text>
@@ -2351,7 +2351,7 @@ export default function GraphTabContent({
                                     <Text
                                       as="div"
                                       variant="tiny"
-                                      className="text-system-gray-400 uppercase tracking-wide mb-0.5"
+                                      className="text-system-gray-500 uppercase tracking-wide mb-0.5"
                                     >
                                       Relevance Score
                                     </Text>
@@ -2395,7 +2395,7 @@ export default function GraphTabContent({
                               className="font-semibold text-system-gray-500 uppercase tracking-wider flex justify-between"
                             >
                               <span>Connections</span>
-                              <span className="text-system-gray-400 font-normal">
+                              <span className="text-system-gray-500 font-normal">
                                 {selectedNodeConnectionCount} links
                               </span>
                             </Text>
@@ -2404,7 +2404,7 @@ export default function GraphTabContent({
                                 <Text
                                   as="div"
                                   variant="tiny"
-                                  className="text-system-gray-400 italic"
+                                  className="text-system-gray-500 italic"
                                 >
                                   No direct connections
                                 </Text>
@@ -2431,7 +2431,7 @@ export default function GraphTabContent({
                                         {neighbor.label}
                                       </span>
                                       {typeof neighbor.similarity === 'number' ? (
-                                        <span className="text-xs text-system-gray-400">
+                                        <span className="text-xs text-system-gray-500">
                                           {Math.round(neighbor.similarity * 100)}%
                                         </span>
                                       ) : null}
@@ -2443,7 +2443,7 @@ export default function GraphTabContent({
                                 <Text
                                   as="div"
                                   variant="tiny"
-                                  className="text-system-gray-400 pl-6 mt-1"
+                                  className="text-system-gray-500 pl-6 mt-1"
                                 >
                                   +{selectedNodeConnectionCount - 10} more
                                 </Text>
@@ -2601,7 +2601,7 @@ export default function GraphTabContent({
                               >
                                 {showClusters ? 'Cluster legend' : 'Graph legend'}
                               </Text>
-                              <Text as="div" variant="tiny" className="text-system-gray-400">
+                              <Text as="div" variant="tiny" className="text-system-gray-500">
                                 Click to filter
                               </Text>
                             </div>
@@ -2615,14 +2615,14 @@ export default function GraphTabContent({
                           </div>
                         </div>
                       ) : (
-                        <div className="flex flex-col items-center justify-center h-full text-center py-12 text-system-gray-400">
+                        <div className="flex flex-col items-center justify-center h-full text-center py-12 text-system-gray-500">
                           <div className="w-12 h-12 rounded-full bg-system-gray-100 flex items-center justify-center mb-3">
                             <MousePointerClick className="w-6 h-6 text-system-gray-300" />
                           </div>
                           <Text variant="small" className="font-medium text-system-gray-600">
                             No Selection
                           </Text>
-                          <Text variant="tiny" className="text-system-gray-400 mt-1 max-w-[200px]">
+                          <Text variant="tiny" className="text-system-gray-500 mt-1 max-w-[200px]">
                             Select a node to view details, or run a search to populate the graph.
                           </Text>
                         </div>

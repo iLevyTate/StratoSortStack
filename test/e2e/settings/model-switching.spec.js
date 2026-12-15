@@ -127,15 +127,15 @@ test.describe('Model Switching — Settings UI', () => {
     await closeApp(app);
   });
 
-  test('should show AI Configuration with model selectors', async () => {
+  test('should show AI configuration with model selectors', async () => {
     await openSettingsAdvancedUI(window);
-    await expandSettingsCollapsibleByHeading(window, 'AI Configuration');
+    await expandSettingsCollapsibleByHeading(window, 'AI configuration');
     await window.waitForTimeout(400);
 
     const aiConfig = await window.evaluate(() => {
       const body = document.body.textContent || '';
       return {
-        hasAIConfig: body.includes('AI Configuration'),
+        hasAIConfig: body.includes('AI configuration'),
         hasLocalEngine: body.includes('Local AI engine') || body.includes('AI engine'),
         hasGPUAccel: body.includes('GPU Acceleration') || body.includes('AI backend'),
         hasDefaultModels:
@@ -154,7 +154,7 @@ test.describe('Model Switching — Settings UI', () => {
 
   test('should show model status indicators', async () => {
     await openSettingsAdvancedUI(window);
-    await expandSettingsCollapsibleByHeading(window, 'AI Configuration');
+    await expandSettingsCollapsibleByHeading(window, 'AI configuration');
     await window.waitForTimeout(400);
 
     const statusUI = await window.evaluate(() => {
@@ -174,7 +174,7 @@ test.describe('Model Switching — Settings UI', () => {
 
   test('should show model dropdowns or selectors in AI section', async () => {
     await openSettingsAdvancedUI(window);
-    await expandSettingsCollapsibleByHeading(window, 'AI Configuration');
+    await expandSettingsCollapsibleByHeading(window, 'AI configuration');
     await window.waitForTimeout(400);
 
     const selectors = await window.evaluate(() => {

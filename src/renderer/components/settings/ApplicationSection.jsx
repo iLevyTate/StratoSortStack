@@ -7,6 +7,7 @@ import Button from '../ui/Button';
 import SettingsCard from './SettingsCard';
 import { logger } from '../../../shared/logger';
 import { getElectronAPI, systemIpc } from '../../services/ipc';
+import { isMac } from '../../utils/platform';
 
 /**
  * Application settings section (launch on startup, etc.)
@@ -78,6 +79,22 @@ function ApplicationSection({ settings, setSettings, addNotification }) {
             }))
           }
           aria-label="Toggle smart folder filesystem watching"
+        />
+      </SettingRow>
+
+      <SettingRow
+        label="Search from any app"
+        description={`${isMac ? 'Cmd' : 'Ctrl'}+Shift+F opens StratoSort search even while another program is in front. While this is on, other programs cannot use that shortcut.`}
+      >
+        <Switch
+          checked={settings.globalSearchShortcut === true}
+          onChange={(checked) =>
+            setSettings((prev) => ({
+              ...prev,
+              globalSearchShortcut: checked
+            }))
+          }
+          aria-label="Search from any app"
         />
       </SettingRow>
 

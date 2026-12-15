@@ -38,6 +38,7 @@ jest.mock('lucide-react', () => ({
 }));
 
 jest.mock('../../src/renderer/components/ui/Typography', () => ({
+  Heading: ({ children, as: Tag = 'h2' }) => <Tag>{children}</Tag>,
   Text: ({ children, ...props }) => <div {...props}>{children}</div>
 }));
 

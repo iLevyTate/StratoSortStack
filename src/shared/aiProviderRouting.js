@@ -16,7 +16,7 @@ const AI_ROUTED_OPERATIONS = Object.freeze([
     id: 'analyze',
     label: 'Analysis and reanalysis',
     sends:
-      'each document and audio transcript, and up to four frames of each video with its transcript when "Describe video keyframes" is on, on first analysis and on reanalysis'
+      'each document and audio transcript, up to four frames of each video with its transcript when "Describe video keyframes" is on, and each image when "Send images to cloud AI" is on, on first analysis and on reanalysis'
   }),
   Object.freeze({
     id: 'chat',
@@ -39,8 +39,13 @@ const CLOUD_PROVIDER_IDS = Object.freeze(['anthropic', 'openaiCompatible']);
  * text did not mention, so those users are asked again before it is sent.
  *   1 (or no version): file text, chat passages and suggestions.
  *   2: also up to four frames of each video, sent with its transcript.
+ *   3: also each still image, when "Send images to cloud AI" is on.
  */
-const CLOUD_CONSENT_VERSION = 2;
+const CLOUD_CONSENT_VERSION = 3;
+/** The oldest consent that covers video frames. */
+const FRAME_CONSENT_VERSION = 2;
+/** The oldest consent that covers still images. */
+const IMAGE_CONSENT_VERSION = 3;
 
 /**
  * The consent version a stored consent record covers: 0 when there is none,
@@ -65,10 +70,10 @@ function consentVersionOf(consent) {
  * vision model, but the text read from them travels with chat.
  */
 const AI_CLOUD_ROUTING_SCOPE_DETAIL =
-  'The default covers analysis and reanalysis, every Knowledge OS chat question, and organization suggestions. Each of the three can be sent to a different provider below. Analysis sends documents, audio transcripts and, when "Describe video keyframes" is on, up to four video frames with the transcript. Chat sends the matching passages, summaries and paths, including text read from images. Speech-to-text, embeddings, search and the pixels of still images stay on your machine.';
+  'The default covers analysis and reanalysis, every Knowledge OS chat question, and organization suggestions. Each of the three can be sent to a different provider below. Analysis sends documents, audio transcripts and, when "Describe video keyframes" is on, up to four video frames with the transcript, plus each image when "Send images to cloud AI" is on. Chat sends the matching passages, summaries and paths, including text read from images. Speech-to-text, embeddings and search stay on your machine, and the pixels of still images stay there too unless "Send images to cloud AI" is on.';
 
 const AI_CLOUD_ROUTING_SCOPE_SHORT =
-  'Folder override for analysis and reanalysis of files in this folder, including up to four video frames when "Describe video keyframes" is on. Chat and suggestions follow the per-operation choices in Settings → AI Provider. Speech-to-text, embeddings, search and the pixels of still images stay on-device.';
+  'Folder override for analysis and reanalysis of files in this folder, including up to four video frames when "Describe video keyframes" is on and each image when "Send images to cloud AI" is on. Chat and suggestions follow the per-operation choices in Settings → AI Provider. Speech-to-text, embeddings and search stay on-device, and the pixels of still images stay there too unless "Send images to cloud AI" is on.';
 
 /**
  * @param {string} providerId
@@ -142,6 +147,8 @@ module.exports = {
   AI_CLOUD_ROUTING_SCOPE_DETAIL,
   AI_CLOUD_ROUTING_SCOPE_SHORT,
   CLOUD_CONSENT_VERSION,
+  FRAME_CONSENT_VERSION,
+  IMAGE_CONSENT_VERSION,
   consentVersionOf,
   isCloudProviderId,
   resolveOperationProviderId,

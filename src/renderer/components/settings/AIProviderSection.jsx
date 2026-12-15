@@ -168,7 +168,7 @@ function AIProviderSection({ addNotification }) {
 
   return (
     <SettingsCard
-      title="AI Provider"
+      title="AI provider"
       description="Choose where AI work runs. Local stays on your machine. Cloud is faster but sends file content to the provider you configure."
     >
       <SettingRow layout="col" label="Default provider">
@@ -314,7 +314,7 @@ function AIProviderSection({ addNotification }) {
       </SettingRow>
 
       {ai.lastError && (
-        <p role="alert" style={{ color: 'var(--color-danger, red)' }}>
+        <p role="alert" className="text-sm text-stratosort-danger">
           {ai.lastError}
         </p>
       )}

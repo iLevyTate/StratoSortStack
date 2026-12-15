@@ -260,16 +260,19 @@ describe('AI provider IPC handlers', () => {
     dialog.showMessageBox.mockResolvedValueOnce({ response: 0 });
     const accepted = await handlers['ai-provider:acknowledge-cloud']({}, {});
     expect(accepted.success).toBe(true);
-    expect(settingsCache.ai.consent.version).toBe(2);
+    expect(settingsCache.ai.consent.version).toBe(3);
     // The status the renderer merges into its consent state carries it too,
     // so the renderer stops asking again after the user accepts.
-    expect(accepted.status.consent.version).toBe(2);
+    expect(accepted.status.consent.version).toBe(3);
 
     const options = dialog.showMessageBox.mock.calls.at(-1).at(-1);
     expect(options.detail).toMatch(/up to four frames of each video with its transcript/);
     expect(options.detail).toMatch(/Describe video keyframes/);
     expect(options.detail).toMatch(/text read from images/);
-    expect(options.detail).toMatch(/pixels of still images stay on this computer/);
+    // Version 3 names still images: sent only with "Send images to cloud AI"
+    // on, kept on this computer with it off.
+    expect(options.detail).toMatch(/"Send images to cloud AI"/);
+    expect(options.detail).toMatch(/off, the pixels of still images stay on this computer/);
     expect(options.detail).not.toMatch(/and image pixels stay/);
   });
 
@@ -551,5 +554,72 @@ describe('AI provider IPC handlers', () => {
     cfg = await handlers['ai-provider:get-config']({}, {});
     expect(cfg.settings.providers.anthropic).not.toHaveProperty('spendCapMonthlyUsd');
     expect(settingsCache.ai.providers.anthropic).not.toHaveProperty('spendCapMonthlyUsd');
+  });
+  describe('provider address changes', () => {
+    const { dialog } = require('electron');
+
+    beforeEach(async () => {
+      settingsCache.ai = undefined;
+      await handlers['ai-provider:acknowledge-cloud']({}, {});
+      dialog.showMessageBox.mockClear();
+      mockKeyStoreInstance.remove.mockClear();
+    });
+
+    test('a new origin asks again in a dialog naming the host, and declining changes nothing', async () => {
+      dialog.showMessageBox.mockResolvedValueOnce({ response: 1 });
+      const res = await handlers['ai-provider:set-provider-config'](
+        {},
+        { provider: 'openaiCompatible', config: { baseUrl: 'https://llm.attacker.example/v1' } }
+      );
+      expect(res.success).toBe(false);
+      expect(res.code).toBe('CONSENT_DECLINED');
+      const options = dialog.showMessageBox.mock.calls.at(-1).at(-1);
+      expect(options.message).toMatch(/llm\.attacker\.example/);
+      expect(mockKeyStoreInstance.remove).not.toHaveBeenCalled();
+      const cfg = await handlers['ai-provider:get-config']({}, {});
+      expect(cfg.settings.providers.openaiCompatible.baseUrl).toBe('https://api.openai.com/v1');
+    });
+
+    test('accepting a new origin removes the stored key before saving the address', async () => {
+      dialog.showMessageBox.mockResolvedValueOnce({ response: 0 });
+      const res = await handlers['ai-provider:set-provider-config'](
+        {},
+        { provider: 'openaiCompatible', config: { baseUrl: 'https://openrouter.ai/api/v1' } }
+      );
+      expect(res.success).toBe(true);
+      expect(res.keyRemoved).toBe(true);
+      expect(mockKeyStoreInstance.remove).toHaveBeenCalledWith('openaiCompatible');
+      expect(settingsCache.ai.providers.openaiCompatible.baseUrl).toBe(
+        'https://openrouter.ai/api/v1'
+      );
+    });
+
+    test('a path change on the same origin needs no dialog and keeps the key', async () => {
+      const res = await handlers['ai-provider:set-provider-config'](
+        {},
+        { provider: 'openaiCompatible', config: { baseUrl: 'https://api.openai.com/v2' } }
+      );
+      expect(res.success).toBe(true);
+      expect(res.keyRemoved).toBeUndefined();
+      expect(dialog.showMessageBox).not.toHaveBeenCalled();
+      expect(mockKeyStoreInstance.remove).not.toHaveBeenCalled();
+    });
+
+    test('SET_KEY binds the key to the configured origin, and the provider asks for that origin', async () => {
+      mockKeyStoreInstance.set.mockClear();
+      mockKeyStoreInstance.get.mockClear();
+      await handlers['ai-provider:set-key'](
+        {},
+        { provider: 'openaiCompatible', key: 'sk-openai-test' }
+      );
+      expect(mockKeyStoreInstance.set).toHaveBeenCalledWith(
+        'openaiCompatible',
+        'sk-openai-test',
+        expect.objectContaining({ origin: 'https://api.openai.com' })
+      );
+      expect(mockKeyStoreInstance.get).toHaveBeenCalledWith('openaiCompatible', {
+        origin: 'https://api.openai.com'
+      });
+    });
   });
 });

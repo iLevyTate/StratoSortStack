@@ -475,6 +475,39 @@ class AtomicFileOperations {
   }
 
   /**
+   * The first path in `journal` that recovery must not touch, or null when
+   * every source and created destination is inside the journal base folder
+   * (the app data folder in production; the temp folder otherwise) and every
+   * backup is inside the backup folder.
+   * @param {any} journal
+   * @returns {string|null}
+   * @private
+   */
+  _findUncontainedJournalPath(journal) {
+    const os = require('os');
+    const base = this.journalBaseDirectory || os.tmpdir();
+    const backups = path.join(this.backupBaseDirectory || os.tmpdir(), 'stratosort-backups');
+    const within = (/** @type {unknown} */ candidate, /** @type {string} */ root) => {
+      if (typeof candidate !== 'string' || !candidate) return false;
+      const rel = path.relative(
+        foldPathForCompare(path.resolve(root)),
+        foldPathForCompare(path.resolve(candidate))
+      );
+      return rel !== '' && !rel.startsWith('..') && !path.isAbsolute(rel);
+    };
+    for (const entry of Array.isArray(journal?.backups) ? journal.backups : []) {
+      if (!within(entry?.source, base)) return String(entry?.source);
+      if (!within(entry?.backup, backups)) return String(entry?.backup);
+    }
+    for (const dest of Array.isArray(journal?.createdDestinations)
+      ? journal.createdDestinations
+      : []) {
+      if (!within(dest, base)) return String(dest);
+    }
+    return null;
+  }
+
+  /**
    * Recover incomplete transactions from journal files left by a previous crash.
    * Call this once at application startup to clean up partial operations.
    *
@@ -673,6 +706,21 @@ class AtomicFileOperations {
           continue;
         }
 
+        // Recovery copies files back and deletes the destinations a journal
+        // names, so a journal is only trusted for paths this app writes:
+        // its own data folder, and backups under its backup folder. One
+        // written or planted to name anything else is dropped untouched.
+        const outside = this._findUncontainedJournalPath(journal);
+        if (outside) {
+          logger.warn('[ATOMIC-OPS] Dropping journal that names a path outside the app folders', {
+            id: journal.id,
+            path: outside
+          });
+          await swallow(fs.unlink(journalPath), logger, 'cleanup:journal.uncontained');
+          errors++;
+          continue;
+        }
+
         // Active or rolling_back -- needs recovery (rollback)
         logger.warn('[ATOMIC-OPS] Recovering incomplete transaction:', {
           id: journal.id,
@@ -719,12 +767,9 @@ class AtomicFileOperations {
           }
         }
 
-        // Remove destinations created by incomplete operations.
-        // Use fs.rm with recursive+force so we can clean up directory
-        // destinations (e.g. atomicCreate future-proofing, or external code
-        // that pushed a dir path into createdDestinations). fs.unlink would
-        // throw EISDIR on a directory and leave the partial write behind.
-        // If any backup restore failed, leave destinations in place.
+        // Remove destinations created by incomplete operations: files, and
+        // folders only when empty. If any backup restore failed, leave
+        // destinations in place.
         if (Array.isArray(journal.createdDestinations) && !anyRestoreFailed) {
           for (let i = journal.createdDestinations.length - 1; i >= 0; i--) {
             const dest = journal.createdDestinations[i];
@@ -735,7 +780,11 @@ class AtomicFileOperations {
               continue;
             }
             try {
-              await fs.rm(dest, { recursive: true, force: true });
+              // Only files the transaction wrote, and empty folders: never a
+              // recursive delete driven by data read from disk.
+              const stat = await fs.lstat(dest);
+              if (stat.isDirectory()) await fs.rmdir(dest);
+              else await fs.unlink(dest);
               logger.info('[ATOMIC-OPS] Recovery: removed partial destination', { dest });
             } catch (deleteError) {
               logger.debug('[ATOMIC-OPS] Recovery: failed to remove destination', {

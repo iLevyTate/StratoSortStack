@@ -339,6 +339,67 @@ describe('useAnalysis', () => {
       expect(mockActions.advancePhase).not.toHaveBeenCalled();
     });
 
+    // A reanalysis of a whole folder went file by file because the batch
+    // request could not say "skip the cache", and file by file meant one at a
+    // time even for documents a cloud model reads.
+    describe('several files at once', () => {
+      const many = ['/in/a.pdf', '/in/b.pdf', '/in/c.pdf'].map((filePath) => ({
+        path: filePath,
+        name: filePath.slice(4),
+        analysis: { category: 'old' }
+      }));
+      const batchDone = (files) => ({
+        success: true,
+        results: files.map((file) => ({
+          filePath: file.path,
+          success: true,
+          result: { category: 'new', suggestedName: file.name }
+        })),
+        errors: [],
+        total: files.length,
+        successful: files.length
+      });
+
+      test('go through one batch that skips the cache', async () => {
+        mockElectronAPI.analysis.batch.mockResolvedValueOnce(batchDone(many));
+        const { result } = renderHook(() =>
+          useAnalysis(createMockOptions({ selectedFiles: [], analysisResults: many }))
+        );
+
+        await reanalyze(
+          result,
+          many.map((file) => file.path)
+        );
+
+        expect(mockElectronAPI.analysis.batch).toHaveBeenCalledTimes(1);
+        const request = mockElectronAPI.analysis.batch.mock.calls[0][0];
+        expect(request.options.bypassCache).toBe(true);
+        expect(request.filePaths).toEqual(many.map((file) => file.path));
+        expect(mockElectronAPI.files.analyze).not.toHaveBeenCalled();
+        expect(messages()).toContain('Reanalyzed 3 files');
+      });
+
+      // While an earlier batch finishes, the batch path drops files already in
+      // the ready queue. Those are exactly the files a reanalysis is for.
+      test('do not skip files that already have a ready result', async () => {
+        mockElectronAPI.analysis.getReadyQueue.mockResolvedValue({
+          success: true,
+          readyFiles: many.map((file) => ({ path: file.path, analysis: file.analysis }))
+        });
+        mockElectronAPI.analysis.batch.mockResolvedValueOnce(batchDone(many));
+        const { result } = renderHook(() =>
+          useAnalysis(createMockOptions({ selectedFiles: [], analysisResults: many }))
+        );
+
+        await reanalyze(
+          result,
+          many.map((file) => file.path)
+        );
+
+        expect(mockElectronAPI.analysis.batch.mock.calls[0][0].filePaths).toHaveLength(3);
+      });
+    });
+
     test('a failed reanalysis is reported as that, not as a failed analysis run', async () => {
       mockElectronAPI.files.analyze.mockRejectedValue(new Error('model unavailable'));
       const { result } = renderHook(() =>
@@ -354,19 +415,31 @@ describe('useAnalysis', () => {
       expect(mockActions.setPhaseData).not.toHaveBeenCalledWith('totalAnalysisFailure', true);
     });
 
-    test('sends a recording through the per-file request, which carries bypassCache', async () => {
+    // Recordings always take the batch path. It used to be closed to a
+    // reanalysis because it could not skip the cache; now it carries the flag.
+    test('sends a recording through the batch, which carries bypassCache', async () => {
       const recording = { path: '/in/call.mp3', name: 'call.mp3', analysis: {} };
+      mockElectronAPI.analysis.batch.mockResolvedValueOnce({
+        success: true,
+        results: [
+          {
+            filePath: recording.path,
+            success: true,
+            result: { category: 'audio', suggestedName: 'call.mp3' }
+          }
+        ],
+        errors: [],
+        total: 1,
+        successful: 1
+      });
       const { result } = renderHook(() =>
         useAnalysis(createMockOptions({ selectedFiles: [], analysisResults: [recording] }))
       );
 
       await reanalyze(result, ['/in/call.mp3']);
 
-      expect(mockElectronAPI.analysis.batch).not.toHaveBeenCalled();
-      expect(mockElectronAPI.files.analyze).toHaveBeenCalledWith(
-        '/in/call.mp3',
-        expect.objectContaining({ bypassCache: true })
-      );
+      expect(mockElectronAPI.analysis.batch.mock.calls[0][0].options.bypassCache).toBe(true);
+      expect(mockElectronAPI.files.analyze).not.toHaveBeenCalled();
     });
 
     test('is refused while an analysis is running', async () => {
@@ -1093,6 +1166,50 @@ describe('useAnalysis', () => {
 
     // The preload lets one analysis:analyze-media request run per window and
     // refuses a second while it is pending. This stands in for that lock.
+    // A 6 GB GPU recommends one file at a time, and the renderer sent that 1
+    // as the batch concurrency. Main only lowers that number (to the hardware
+    // for local work), so documents a cloud model reads also ran one at a time.
+    describe('batch concurrency', () => {
+      const files = Array.from({ length: 5 }, (_, index) => ({
+        path: '/docs/file-' + index + '.pdf',
+        name: 'file-' + index + '.pdf'
+      }));
+      const runBatch = async (settings) => {
+        mockElectronAPI.settings.get.mockResolvedValue(settings);
+        mockElectronAPI.system = {
+          getRecommendedConcurrency: jest
+            .fn()
+            .mockResolvedValue({ success: true, maxConcurrent: 1 })
+        };
+        const { result } = renderHook(() =>
+          useAnalysis(createMockOptions({ selectedFiles: files }))
+        );
+        let analyzePromise;
+        await act(async () => {
+          analyzePromise = result.current.analyzeFiles(files);
+          await jest.advanceTimersByTimeAsync(3000);
+          await analyzePromise;
+        });
+        delete mockElectronAPI.system;
+        return mockElectronAPI.analysis.batch.mock.calls[0][0].options;
+      };
+
+      test('in auto mode the batch may run cloud work in parallel; main caps local work', async () => {
+        const options = await runBatch({ maxConcurrentAnalysis: 3 });
+
+        expect(options.autoConcurrency).toBe(true);
+        // Cloud calls retry a rate limit, so eight at once (MAX_WORKERS) is safe.
+        expect(options.concurrency).toBe(8);
+      });
+
+      test('a manual setting is sent as chosen, within the hardware cap', async () => {
+        const options = await runBatch({ autoConcurrency: false, maxConcurrentAnalysis: 1 });
+
+        expect(options.autoConcurrency).toBe(false);
+        expect(options.concurrency).toBe(1);
+      });
+    });
+
     describe('recordings on the per-file path', () => {
       const mediaFiles = (names) => names.map((name) => ({ path: '/rec/' + name, name }));
       // As the renderer receives it: contextBridge copies an Error's message

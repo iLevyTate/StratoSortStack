@@ -478,6 +478,42 @@ describe('File Selection Handlers', () => {
       expect(result.files).toHaveLength(0);
     });
 
+    // A 386 MB zip of print files was dropped here against the 200 MB document
+    // limit, though analysis reads only the zip's directory (tar/gz listing
+    // has its own cap and rar/7z are never opened): size costs nothing.
+    test('accepts an archive over the document size limit', async () => {
+      mockDialog.showOpenDialog.mockResolvedValueOnce({
+        canceled: false,
+        filePaths: ['/selected/Nautilus_all_three.zip']
+      });
+      mockFs.stat.mockResolvedValueOnce({
+        isFile: () => true,
+        isDirectory: () => false,
+        size: 386 * 1024 * 1024
+      });
+
+      const result = await handlers['files:select']({});
+
+      expect(result.files).toHaveLength(1);
+      expect(result.files[0].name).toBe('Nautilus_all_three.zip');
+    });
+
+    test('still skips a document over the document size limit', async () => {
+      mockDialog.showOpenDialog.mockResolvedValueOnce({
+        canceled: false,
+        filePaths: ['/selected/scan.pdf']
+      });
+      mockFs.stat.mockResolvedValueOnce({
+        isFile: () => true,
+        isDirectory: () => false,
+        size: 386 * 1024 * 1024
+      });
+
+      const result = await handlers['files:select']({});
+
+      expect(result.files).toHaveLength(0);
+    });
+
     test('handles stat error gracefully', async () => {
       mockDialog.showOpenDialog.mockResolvedValueOnce({
         canceled: false,

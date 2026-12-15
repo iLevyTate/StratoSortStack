@@ -4,7 +4,6 @@ import { motion, useReducedMotion, useMotionValue, useTransform, animate } from 
 import {
   FolderUp,
   FilePlus,
-  FolderPlus,
   FolderTree,
   ArrowRight,
   FolderInput,
@@ -41,7 +40,7 @@ import StatusBadge from '../ui/StatusBadge';
 import AlertBox from '../ui/AlertBox';
 import StateMessage from '../ui/StateMessage';
 import Stack from '../layout/Stack';
-import { Heading, Text, Caption } from '../ui/Typography';
+import { Heading, Text, Caption, SectionLabel } from '../ui/Typography';
 import AnalysisProgress from '../discover/AnalysisProgress';
 import OrganizeSummaryBanner from '../organize/OrganizeSummaryBanner';
 import KnowledgeStatsCard from './KnowledgeStatsCard';
@@ -110,24 +109,6 @@ const ACTION_TONE = Object.freeze({
 // useKeyboardShortcuts' dispatchDiscoverEvent).
 const PICKER_BRIDGE_DELAY = TIMEOUTS.WINDOW_LOAD_DELAY || 100;
 
-// Section headers need to rank one tier above body copy so the eye can pick out
-// the pipeline / quick-actions / smart-folders blocks at a glance. Caption bakes
-// in text-xs + gray-500, and a className color override can't reliably win the
-// Tailwind cascade — so write the classes directly here instead. Rendered as a
-// real h2 (under HeroBand's h1) so the sections exist in the screen-reader
-// outline; preflight zeroes heading font/margin so pixels match the old span.
-function SectionLabel({ children }) {
-  return (
-    <h2 className="text-sm font-semibold uppercase tracking-wide text-system-gray-700">
-      {children}
-    </h2>
-  );
-}
-
-SectionLabel.propTypes = {
-  children: PropTypes.node.isRequired
-};
-
 /**
  * HeroBand — left-aligned masthead. It pairs an adaptive status pill + at-a-glance
  * summary with the two primary entry points (import a folder / add files). The
@@ -165,7 +146,7 @@ function HeroBand({ status, greeting, summary, onImport, onAdd }) {
           {/* as="h1": Heading defaults to an h2 tag, which left the dashboard
               with no real h1 — the hero greeting IS the page title. variant
               already carried the h1 look, so pixels are unchanged. */}
-          <Heading as="h1" variant="h1" className="mt-2">
+          <Heading as="h1" variant="h2" className="mt-2">
             {/* Gradient-clipped greeting echoing the splash wordmark: light on the
                 left for contrast, resolving into brand teal. The gradient classes
                 live on this span (not the Heading) so its own text-transparent
@@ -181,17 +162,17 @@ function HeroBand({ status, greeting, summary, onImport, onAdd }) {
         <div className="flex shrink-0 flex-col gap-compact sm:flex-row">
           <Button
             variant="secondary"
-            size="lg"
+            size="md"
             onClick={onImport}
-            leftIcon={<FolderUp className="h-5 w-5" />}
+            leftIcon={<FolderUp className="h-4 w-4" />}
           >
             Import folder
           </Button>
           <Button
             variant="primary"
-            size="lg"
+            size="md"
             onClick={onAdd}
-            leftIcon={<FilePlus className="h-5 w-5" />}
+            leftIcon={<FilePlus className="h-4 w-4" />}
           >
             Add files
           </Button>
@@ -301,8 +282,8 @@ PipelineStage.propTypes = {
  * (awaiting → ready → organized) as a full-width left-to-right flow, with how
  * many files are not organized yet and a Failed indicator sharing the footer.
  * Files waiting for analysis or for the user are not "in progress": nothing
- * runs while they wait, so the badge says what they wait for ("4 to analyze",
- * "273 to review"). Failed only becomes an actionable control when something
+ * runs while they wait, so the badge says what they wait for ("4 to analyze");
+ * files ready to organize are already counted on their stage and the hero. Failed only becomes an actionable control when something
  * has actually failed; otherwise it recedes to a quiet "0 failed" so the calm
  * state reads as calm. Files the last organize run did not move get their own
  * "{n} not moved" control beside it. The smart-folder count lives in the hero
@@ -322,12 +303,11 @@ function PipelineCard({
   const reduceMotion = useReducedMotion();
   const inFlight = stats.pending + stats.ready;
   const isEmpty = stats.total === 0 && organizedCount === 0;
+  // Files ready to organize are counted on their stage just below and on the
+  // hero chip, so the badge only speaks for analysis still to run or a clear
+  // board: the same number three times read as three different things.
   const waitingLabel =
-    stats.pending > 0
-      ? `${stats.pending} to analyze`
-      : stats.ready > 0
-        ? `${stats.ready} to review`
-        : 'All clear';
+    stats.pending > 0 ? `${stats.pending} to analyze` : stats.ready > 0 ? null : 'All clear';
   // Weighted progress: pending = 0%, ready = halfway, organized = complete. This
   // keeps the connector rail alive while files move through analysis, not only
   // after the first organize confirmation.
@@ -336,14 +316,15 @@ function PipelineCard({
   const railPct = denom > 0 ? Math.round((weightedProgress / denom) * 100) : 0;
   // The footer only speaks when it has news: files still waiting, failures,
   // or files a run did not move. A calm board does not repeat the badge.
-  const hasFooter = inFlight > 0 || stats.failed > 0 || moveFailedCount > 0;
+  const hasFooter =
+    (stats.pending > 0 && stats.ready > 0) || stats.failed > 0 || moveFailedCount > 0;
   return (
     <Card variant="default" className={className}>
       <div className="flex items-center justify-between gap-cozy">
         <SectionLabel>Organization pipeline</SectionLabel>
         {/* An empty board has nothing to be clear of: the hero already says
             no files are in yet. */}
-        {isEmpty ? null : (
+        {isEmpty || !waitingLabel ? null : (
           <StatusBadge variant={inFlight > 0 ? 'info' : 'success'} size="sm">
             {waitingLabel}
           </StatusBadge>
@@ -404,9 +385,7 @@ function PipelineCard({
       {hasFooter ? (
         <div className="mt-[var(--dash-section-gap)] flex items-center justify-between gap-cozy lg:mt-auto lg:pt-[var(--dash-section-gap)]">
           <Text variant="tiny">
-            {inFlight > 0
-              ? `${inFlight} ${inFlight === 1 ? 'file' : 'files'} not organized yet`
-              : ''}
+            {stats.pending > 0 && stats.ready > 0 ? `${inFlight} files not organized yet` : ''}
           </Text>
           <div className="flex items-center gap-compact">
             {moveFailedCount > 0 && (
@@ -499,7 +478,7 @@ function QuickActionTile({ icon: Icon, title, description, onClick, tone }) {
       type="button"
       variant="interactive"
       onClick={onClick}
-      className="dashboard-tile group/tile interactive-lift flex items-center text-left w-full h-full focus-visible:ring-2 focus-visible:ring-stratosort-blue focus-visible:ring-offset-2 focus-visible:outline-none"
+      className="dashboard-tile group/tile flex items-center text-left w-full h-full focus-visible:ring-2 focus-visible:ring-stratosort-blue focus-visible:ring-offset-2 focus-visible:outline-none"
     >
       <div className="flex w-full items-start gap-cozy">
         <span
@@ -943,17 +922,10 @@ export default function DashboardView() {
           {/* Get-things-done zone — shortcuts to the working surfaces paired with
               the smart-folder destinations they feed. Same 2fr/1fr split as the
               status row above so the column gutter lines up down the page. */}
-          <div className="grid grid-cols-1 gap-[var(--dash-gap)] lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)] lg:items-stretch">
-            <Card variant="default" className="h-full lg:flex lg:flex-col">
+          <div className="grid grid-cols-1 gap-[var(--dash-gap)] lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)] lg:items-start">
+            <Card variant="default">
               <SectionLabel>Quick actions</SectionLabel>
-              <div className="mt-[var(--dash-section-gap)] grid grid-cols-1 gap-cozy sm:grid-cols-3 sm:items-stretch lg:flex-1">
-                <QuickActionTile
-                  icon={FolderPlus}
-                  title="Add & analyze files"
-                  description="Pick files and let the AI read them"
-                  onClick={openFilePicker}
-                  tone="blue"
-                />
+              <div className="mt-[var(--dash-section-gap)] grid grid-cols-1 gap-cozy sm:grid-cols-2">
                 <QuickActionTile
                   icon={ListChecks}
                   title="Review & organize"
@@ -971,11 +943,7 @@ export default function DashboardView() {
               </div>
             </Card>
 
-            <SmartFoldersCard
-              folders={smartFolders}
-              onManage={goSetup}
-              className="h-full lg:flex lg:flex-col"
-            />
+            <SmartFoldersCard folders={smartFolders} onManage={goSetup} />
           </div>
 
           {/* Knowledge layer — a pride-surface summary of every file the local

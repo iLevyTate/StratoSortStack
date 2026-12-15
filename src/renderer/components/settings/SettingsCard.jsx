@@ -1,7 +1,7 @@
 import React from 'react';
 import PropTypes from 'prop-types';
 import Card from '../ui/Card';
-import { Text } from '../ui/Typography';
+import { Heading, Text } from '../ui/Typography';
 
 /**
  * Consistent settings section card wrapper.
@@ -16,9 +16,11 @@ function SettingsCard({ title, description, headerAction, children, className = 
     >
       <div className="flex flex-col gap-compact sm:flex-row sm:items-start sm:justify-between sm:gap-default">
         <div className="min-w-0">
-          <Text variant="small" className="font-semibold tracking-tight text-system-gray-900">
+          {/* The card title outranks the rows inside it (16px semibold over
+              14px labels); it was 14px over 16px. h4 under the section's h3. */}
+          <Heading as="h4" variant="h6" className="font-semibold tracking-tight">
             {title}
-          </Text>
+          </Heading>
           <Text variant="tiny" className="text-system-gray-500 mt-1 leading-relaxed">
             {description}
           </Text>

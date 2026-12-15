@@ -3,6 +3,7 @@
 const { AIProviderError } = require('../errors');
 const {
   combineSignalsWithTimeout,
+  fetchWithRateLimitRetry,
   redactSensitive,
   DEFAULT_REQUEST_TIMEOUT_MS
 } = require('./_providerHelpers');
@@ -42,8 +43,8 @@ function _httpStatusToCode(/** @type {any} */ status) {
 }
 
 class AnthropicProvider {
-  /** @param {{ getKey?: (...args: any[]) => any, model?: string, fetchFn?: any, costTracker?: any, streamIdleTimeoutMs?: number, logger?: any }} [deps] */
-  constructor({ getKey, model, fetchFn, costTracker, streamIdleTimeoutMs, logger } = {}) {
+  /** @param {{ getKey?: (...args: any[]) => any, model?: string, fetchFn?: any, costTracker?: any, streamIdleTimeoutMs?: number, logger?: any, sleepFn?: (ms: number, signal?: AbortSignal) => Promise<unknown> }} [deps] */
+  constructor({ getKey, model, fetchFn, costTracker, streamIdleTimeoutMs, logger, sleepFn } = {}) {
     if (typeof getKey !== 'function')
       throw new Error('AnthropicProvider: getKey function is required');
     this._getKey = getKey;
@@ -51,6 +52,10 @@ class AnthropicProvider {
     this._fetch = fetchFn || globalThis.fetch;
     this._costTracker = costTracker || null;
     this._logger = logger || { warn: () => {}, error: () => {} };
+    // Tests skip the real wait between rate-limit retries.
+    this._sleep = sleepFn;
+    this._logRetry = (/** @type {{ status: number, attempt: number, waitMs: number }} */ info) =>
+      this._logger.warn('[anthropic] rate limited; retrying', info);
     // streamIdleTimeoutMs is configurable so tests can verify the watchdog
     // without waiting 60 seconds. Production uses STREAM_IDLE_TIMEOUT_MS.
     this._streamIdleTimeoutMs =
@@ -185,16 +190,20 @@ class AnthropicProvider {
 
     let response;
     try {
-      response = await this._fetch(ENDPOINT, {
-        method: 'POST',
-        headers: {
-          'content-type': 'application/json',
-          'x-api-key': key,
-          'anthropic-version': ANTHROPIC_VERSION
-        },
-        body: JSON.stringify(body),
-        signal: combinedSignal
-      });
+      response = await fetchWithRateLimitRetry(
+        () =>
+          this._fetch(ENDPOINT, {
+            method: 'POST',
+            headers: {
+              'content-type': 'application/json',
+              'x-api-key': key,
+              'anthropic-version': ANTHROPIC_VERSION
+            },
+            body: JSON.stringify(body),
+            signal: combinedSignal
+          }),
+        { signal: combinedSignal, sleep: this._sleep, onRetry: this._logRetry }
+      );
     } catch (err) {
       cancelCombined();
       // A caller cancel is not a network failure: reported as NETWORK_ERROR it
