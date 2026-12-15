@@ -44,6 +44,13 @@ jest.mock('../../src/renderer/components/ui/Typography', () => ({
 }));
 
 jest.mock('../../src/renderer/components/layout', () => ({
+  PageHeader: ({ title, subtitle, children }) => (
+    <div>
+      <h1>{title}</h1>
+      {subtitle ? <p>{subtitle}</p> : null}
+      {children}
+    </div>
+  ),
   Stack: ({ children }) => <div>{children}</div>
 }));
 

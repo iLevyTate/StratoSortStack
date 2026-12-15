@@ -22,7 +22,7 @@ import {
   FileText,
   FolderInput
 } from 'lucide-react';
-import { ActionBar, Inline, Stack } from '../components/layout';
+import { ActionBar, Inline, PageHeader, Stack } from '../components/layout';
 import {
   StatusOverview,
   TargetFolderList,
@@ -716,13 +716,14 @@ function OrganizePhase() {
       data-testid="phase-organize-content"
     >
       {/* Header */}
-      <Stack className="text-center flex-shrink-0" gap="compact">
-        <Heading as="h1" variant="h2">
-          Review & <span className="text-gradient">Organize</span>
-        </Heading>
-        <Text variant="lead" className="max-w-xl mx-auto">
-          Review the move plan and fix anything that needs attention before files move.
-        </Text>
+      <PageHeader
+        title={
+          <>
+            Review & <span className="text-gradient">Organize</span>
+          </>
+        }
+        subtitle="Review the move plan and fix anything that needs attention before files move."
+      >
         {isAnalysisRunning && (
           <div className="flex flex-wrap items-center justify-center gap-compact mt-2">
             <div className="flex items-center gap-compact rounded-lg border border-stratosort-blue/30 bg-stratosort-blue/8 px-3 py-1.5 text-sm text-stratosort-blue">
@@ -739,7 +740,7 @@ function OrganizePhase() {
             </Button>
           </div>
         )}
-      </Stack>
+      </PageHeader>
 
       <MinimizableGuideCard
         persistKey="organize_review_guide"

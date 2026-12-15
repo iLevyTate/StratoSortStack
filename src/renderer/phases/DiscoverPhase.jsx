@@ -12,7 +12,7 @@ import { Button, IconButton, MinimizableGuideCard } from '../components/ui';
 import { Heading, Text } from '../components/ui/Typography';
 import Card from '../components/ui/Card';
 import StatusBadge from '../components/ui/StatusBadge';
-import { ActionBar, Inline, Stack } from '../components/layout';
+import { ActionBar, Inline, PageHeader, Stack } from '../components/layout';
 import {
   NamingSettingsModal,
   SelectionControls,
@@ -438,14 +438,14 @@ function DiscoverPhase() {
       data-testid="phase-discover-content"
     >
       {/* Header Section */}
-      <Stack className="text-center flex-shrink-0" gap="compact">
-        <Heading as="h1" variant="h2">
-          Discover & <span className="text-gradient">Analyze</span>
-        </Heading>
-        <Text variant="lead" className="max-w-xl mx-auto">
-          Pick the files or the folder you want sorted. Nothing moves until you review it.
-        </Text>
-      </Stack>
+      <PageHeader
+        title={
+          <>
+            Discover & <span className="text-gradient">Analyze</span>
+          </>
+        }
+        subtitle="Pick the files or the folder you want sorted. Nothing moves until you review it."
+      />
 
       <MinimizableGuideCard
         persistKey="discover_review_guide"
