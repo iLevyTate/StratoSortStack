@@ -37,6 +37,22 @@ describe('aiProviderRouting', () => {
     );
   });
 
+  // With "Send images to cloud AI" on, Analysis sends each image; copy that
+  // says image pixels always stay here would be false.
+  test('every scope text names "Send images to cloud AI" as the exception', () => {
+    const analyze = AI_ROUTED_OPERATIONS.find((op) => op.id === 'analyze');
+    for (const text of [
+      AI_CLOUD_ROUTING_SCOPE_DETAIL,
+      AI_CLOUD_ROUTING_SCOPE_SHORT,
+      analyze.sends
+    ]) {
+      expect(text).toMatch(/each image when "Send images to cloud AI" is on/);
+    }
+    for (const text of [AI_CLOUD_ROUTING_SCOPE_DETAIL, AI_CLOUD_ROUTING_SCOPE_SHORT]) {
+      expect(text).toMatch(/pixels of still images stay .*unless "Send images to cloud AI" is on/);
+    }
+  });
+
   test('the routed operations are the three the router is asked to place', () => {
     expect(AI_ROUTED_OPERATIONS.map((op) => op.id)).toEqual(['analyze', 'chat', 'suggest']);
     for (const op of AI_ROUTED_OPERATIONS) {

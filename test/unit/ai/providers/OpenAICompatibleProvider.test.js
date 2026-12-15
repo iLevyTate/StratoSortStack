@@ -181,15 +181,38 @@ describe('OpenAICompatibleProvider', () => {
     await expect(p.analyze('x')).rejects.toMatchObject({ code: 'AUTH_FAILED' });
   });
 
-  test('analyze() maps 429 → RATE_LIMITED', async () => {
+  test('analyze() maps a lasting 429 → RATE_LIMITED after retrying', async () => {
     const fetchFn = mockFetchHttpError(429, { error: { message: 'too many' } });
     const p = new OpenAICompatibleProvider({
       getKey: () => 'sk-x',
       model: 'gpt-4o',
       baseUrl: 'https://api.openai.com/v1',
-      fetchFn
+      fetchFn,
+      sleepFn: async () => {}
     });
     await expect(p.analyze('x')).rejects.toMatchObject({ code: 'RATE_LIMITED' });
+    expect(fetchFn.mock.calls.length).toBeGreaterThan(1);
+  });
+
+  test('analyze() waits out a 429 and returns the answer from the retry', async () => {
+    const limited = await mockFetchHttpError(429, { error: { message: 'too many' } })();
+    const ok = await mockFetchOk({
+      choices: [{ message: { content: '{"category":"Tax"}' } }],
+      usage: { prompt_tokens: 10, completion_tokens: 5 }
+    })();
+    const fetchFn = jest.fn().mockResolvedValueOnce(limited).mockResolvedValueOnce(ok);
+    const p = new OpenAICompatibleProvider({
+      getKey: () => 'sk-x',
+      model: 'gpt-4o',
+      baseUrl: 'https://api.openai.com/v1',
+      fetchFn,
+      sleepFn: async () => {}
+    });
+
+    const result = await p.analyze('x');
+
+    expect(result.text).toBe('{"category":"Tax"}');
+    expect(fetchFn).toHaveBeenCalledTimes(2);
   });
 
   test('analyze() maps 400 with "context_length_exceeded" → CONTENT_TOO_LONG', async () => {

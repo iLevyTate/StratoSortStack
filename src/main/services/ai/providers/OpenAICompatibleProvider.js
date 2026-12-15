@@ -3,6 +3,7 @@
 const { AIProviderError } = require('../errors');
 const {
   combineSignalsWithTimeout,
+  fetchWithRateLimitRetry,
   redactSensitive,
   DEFAULT_REQUEST_TIMEOUT_MS
 } = require('./_providerHelpers');
@@ -68,7 +69,7 @@ function _httpStatusToCode(/** @type {any} */ status, /** @type {any} */ errBody
 }
 
 class OpenAICompatibleProvider {
-  /** @param {{ getKey?: (...args: any[]) => any, model?: string, baseUrl?: string, displayName?: string, fetchFn?: any, costTracker?: any, streamIdleTimeoutMs?: number, logger?: any }} [deps] */
+  /** @param {{ getKey?: (...args: any[]) => any, model?: string, baseUrl?: string, displayName?: string, fetchFn?: any, costTracker?: any, streamIdleTimeoutMs?: number, logger?: any, sleepFn?: (ms: number, signal?: AbortSignal) => Promise<unknown> }} [deps] */
   constructor({
     getKey,
     model,
@@ -77,7 +78,8 @@ class OpenAICompatibleProvider {
     fetchFn,
     costTracker,
     streamIdleTimeoutMs,
-    logger
+    logger,
+    sleepFn
   } = {}) {
     if (typeof getKey !== 'function')
       throw new Error('OpenAICompatibleProvider: getKey function is required');
@@ -95,6 +97,10 @@ class OpenAICompatibleProvider {
     this._fetch = fetchFn || globalThis.fetch;
     this._costTracker = costTracker || null;
     this._logger = logger || { warn: () => {}, error: () => {} };
+    // Tests skip the real wait between rate-limit retries.
+    this._sleep = sleepFn;
+    this._logRetry = (/** @type {{ status: number, attempt: number, waitMs: number }} */ info) =>
+      this._logger.warn('[openai-compatible] rate limited; retrying', info);
     this._streamIdleTimeoutMs =
       typeof streamIdleTimeoutMs === 'number' ? streamIdleTimeoutMs : STREAM_IDLE_TIMEOUT_MS;
     this._readyCache = false;
@@ -238,15 +244,19 @@ class OpenAICompatibleProvider {
 
     let response;
     try {
-      response = await this._fetch(url, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${key}`
-        },
-        body: JSON.stringify(body),
-        signal: combinedSignal
-      });
+      response = await fetchWithRateLimitRetry(
+        () =>
+          this._fetch(url, {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              Authorization: `Bearer ${key}`
+            },
+            body: JSON.stringify(body),
+            signal: combinedSignal
+          }),
+        { signal: combinedSignal, sleep: this._sleep, onRetry: this._logRetry }
+      );
     } catch (err) {
       cancelCombined();
       // A caller cancel is not a network failure: reported as NETWORK_ERROR it

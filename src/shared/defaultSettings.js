@@ -157,8 +157,15 @@ const DEFAULT_SETTINGS = {
   smartFolderWatchEnabled: true,
   // Describe video keyframes with the vision model during media analysis.
   // Off by default: each video adds ffmpeg scene detection plus up to six
-  // vision-model calls (tens of seconds on CPU). Settings → Processing limits.
+  // vision-model calls (tens of seconds on CPU). Settings → AI Provider → Sent
+  // to cloud AI.
   captionVideoKeyframes: false,
+  // Send still images to the cloud Analysis provider instead of the local
+  // vision model. Off by default: image pixels stay on this computer. Needs
+  // the consent text that names images (IMAGE_CONSENT_VERSION), checked again
+  // in the main process before any image is sent. Settings → AI Provider →
+  // Sent to cloud AI.
+  sendImagesToCloud: false,
   // Floating Live Activity panel (Settings → Diagnostics, Ctrl/Cmd+Shift+L).
   // Off by default: nothing is streamed from the logger while it is closed.
   showLiveActivity: false,

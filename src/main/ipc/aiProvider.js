@@ -118,7 +118,7 @@ function _fail(err) {
  * renderer's CloudAIConsentModal; accepting records CLOUD_CONSENT_VERSION.
  */
 const CLOUD_CONSENT_DIALOG_DETAIL =
-  'Document analysis, chat and organization suggestions can each be sent to that provider. Chat sends the matching passages, including text read from images. When "Describe video keyframes" is on, video analysis also sends up to four frames of each video with its transcript. Embeddings, search and the pixels of still images stay on this computer. You can switch any of them back to local in Settings → AI Provider.';
+  'Document analysis, chat and organization suggestions can each be sent to that provider. Chat sends the matching passages, including text read from images. When "Describe video keyframes" is on, video analysis also sends up to four frames of each video with its transcript. When "Send images to cloud AI" is on, image analysis sends each image. Embeddings and search stay on this computer; with that setting off, the pixels of still images stay on this computer too. You can switch any of them back to local in Settings → AI Provider.';
 
 /**
  * Native confirmation for cloud consent; true when the user confirms. The

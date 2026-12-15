@@ -252,8 +252,10 @@ const SETTINGS_VALIDATION = {
     'saveDebounceMs',
     // Live opt-out for smart-folder watching (Settings → Auto-organize)
     'smartFolderWatchEnabled',
-    // Vision captions for video keyframes (Settings → Processing limits)
+    // Vision captions for video keyframes (Settings → AI Provider)
     'captionVideoKeyframes',
+    // Still images to the cloud Analysis provider (Settings → AI Provider)
+    'sendImagesToCloud',
     // Live Activity panel on/off (Settings → Diagnostics)
     'showLiveActivity',
     // Advanced-mode values parked while Simple mode is on (internal-only)

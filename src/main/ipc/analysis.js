@@ -381,6 +381,8 @@ function registerAnalysisIpc(servicesOrParams) {
             stopOnError: z.boolean().optional(),
             sectionOrder: z.enum(['documents-first', 'images-first']).optional(),
             enableVisionBatchMode: z.boolean().optional(),
+            // A reanalysis: every analyzer skips its cached result.
+            bypassCache: z.boolean().optional(),
             namingSettings: z
               .object({
                 convention: z.string().max(64).optional(),
@@ -939,6 +941,7 @@ function registerAnalysisIpc(servicesOrParams) {
         : [];
       const options = normalizedPayload.options || {};
       const namingOverride = options.namingSettings || null;
+      const bypassCache = options.bypassCache === true;
       const requestedBatchId =
         typeof normalizedPayload.batchId === 'string' ? normalizedPayload.batchId.trim() : '';
       const batchId = requestedBatchId || `analysis_${require('crypto').randomUUID()}`;
@@ -1241,7 +1244,8 @@ function registerAnalysisIpc(servicesOrParams) {
                     const started = performance.now();
                     const statsBefore = await statBeforeAnalysis(filePath);
                     const result = await analyzeDocumentFile(filePath, smartFolders, {
-                      abortSignal: batchAbortController.signal
+                      abortSignal: batchAbortController.signal,
+                      bypassCache
                     });
                     await applyUserNamingFromSettings(
                       filePath,
@@ -1279,7 +1283,8 @@ function registerAnalysisIpc(servicesOrParams) {
                     const started = performance.now();
                     const statsBefore = await statBeforeAnalysis(filePath);
                     const result = await analyzeImageFile(filePath, smartFolders, {
-                      abortSignal: batchAbortController.signal
+                      abortSignal: batchAbortController.signal,
+                      bypassCache
                     });
                     await applyUserNamingFromSettings(
                       filePath,
@@ -1335,7 +1340,8 @@ function registerAnalysisIpc(servicesOrParams) {
                     const statsBefore = await statBeforeAnalysis(filePath);
                     const result = await adapter(filePath, smartFolders, {
                       ...opts,
-                      abortSignal: batchAbortController.signal
+                      abortSignal: batchAbortController.signal,
+                      bypassCache
                     });
                     await applyUserNamingFromSettings(
                       filePath,
@@ -1438,7 +1444,11 @@ function registerAnalysisIpc(servicesOrParams) {
       runState.reason = reason;
       runState.requestedAt = Date.now();
       runState.abortController?.abort();
-      logger.info(`${LOG_PREFIX} Cancel request acknowledged`, { batchId, reason, wasCancelled });
+      logger.info(`${LOG_PREFIX} Cancel request acknowledged`, {
+        batchId,
+        reason,
+        alreadyCancelled: wasCancelled
+      });
       return {
         success: true,
         batchId,

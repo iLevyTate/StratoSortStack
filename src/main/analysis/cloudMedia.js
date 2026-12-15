@@ -46,6 +46,54 @@ async function resolveCloudFrameProvider(smartFolderId) {
 }
 
 /**
+ * True when the user turned on "Send images to cloud AI" (Settings → AI
+ * Provider → Sent to cloud AI). Read at call time, so flipping it applies to
+ * the next image. Off when settings cannot be read.
+ * @returns {boolean}
+ */
+function sendImagesToCloudSetting() {
+  try {
+    const { getInstance: getSettingsService } = require('../services/SettingsService');
+    return getSettingsService()?.getAll?.()?.sendImagesToCloud === true;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * The cloud provider that may receive this still image, or null. All three
+ * must hold: the setting is on, the stored consent names still images
+ * (checked here in the main process, so no renderer state can widen what is
+ * sent), and Analysis routes to a cloud provider. Null keeps the image on the
+ * local vision model.
+ * @param {string | null | undefined} smartFolderId
+ * @returns {Promise<any | null>}
+ */
+async function resolveCloudImageProvider(smartFolderId) {
+  if (!sendImagesToCloudSetting()) return null;
+  try {
+    const { getActiveAiRouter } = require('../ipc/aiProvider');
+    const router = typeof getActiveAiRouter === 'function' ? getActiveAiRouter() : null;
+    if (!router || typeof router.choose !== 'function') return null;
+    if (typeof router.hasImageConsent !== 'function' || router.hasImageConsent() !== true) {
+      return null;
+    }
+    const provider = router.choose({
+      operation: 'analyze',
+      smartFolderId: smartFolderId || null,
+      allowFallback: true,
+      silent: true
+    });
+    if (!provider || provider.id === 'local' || typeof provider.analyze !== 'function') {
+      return null;
+    }
+    return provider;
+  } catch {
+    return null;
+  }
+}
+
+/**
  * @param {{ fileName: string, transcript: string, smartFolders?: any[] }} args
  * @returns {string}
  */
@@ -217,5 +265,7 @@ async function analyzeVideoWithCloud({
 module.exports = {
   analyzeVideoWithCloud,
   buildVideoPrompt,
-  resolveCloudFrameProvider
+  resolveCloudFrameProvider,
+  resolveCloudImageProvider,
+  sendImagesToCloudSetting
 };

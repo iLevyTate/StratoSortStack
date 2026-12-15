@@ -452,7 +452,12 @@ const CONCURRENCY = {
   // Users with high VRAM can increase via settings
   MIN_WORKERS: 1,
   DEFAULT_WORKERS: 1,
-  MAX_WORKERS: 8
+  MAX_WORKERS: 8,
+  // Files a batch may analyze at once when a cloud provider does the work.
+  // Local VRAM does not limit those calls; the main process still caps work
+  // on the local models to the hardware recommendation. A provider rate
+  // limit (429) is waited out and retried in _providerHelpers, not failed.
+  REMOTE_WORKERS: 8
 };
 
 const GPU_TUNING = {

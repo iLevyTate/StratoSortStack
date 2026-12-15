@@ -148,4 +148,17 @@ describe('documentAnalysis stage timing', () => {
     expect(line[1]).toEqual(expect.objectContaining({ outcome: 'fallback', cache: 'miss' }));
     expect(typeof line[1].llmMs).toBe('number');
   });
+
+  test('a file the user cancelled is logged as cancelled, not as an error', async () => {
+    extractors.extractTextFromCsv.mockResolvedValue('a,b\n1,2');
+    const cancelled = Object.assign(new Error('Document analysis was cancelled'), {
+      code: 'OPERATION_CANCELLED'
+    });
+    documentLlm.analyzeTextWithLlama.mockRejectedValue(cancelled);
+
+    await expect(analyzeDocumentFile('/exports/stopped.csv', [])).rejects.toBe(cancelled);
+
+    const [line] = timingLines();
+    expect(line[1]).toEqual(expect.objectContaining({ outcome: 'cancelled' }));
+  });
 });

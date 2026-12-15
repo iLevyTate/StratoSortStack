@@ -381,17 +381,18 @@ function readZip64EntryFields(directory, extraStart, extraLength, wanted) {
 }
 
 /**
- * Sum the uncompressed sizes declared in a zip's central directory without
- * inflating anything or reading the payload. Stops early once the running
- * total exceeds `limit`. Throws on malformed or unsupported containers.
- * When `entries` is given, each entry's method, compressed size and local
- * header offset are pushed onto it for a later inflate check.
+ * Read a zip's central directory: the trailing records and the directory
+ * itself, never the payload. Throws on malformed or unsupported containers.
+ * With `allowPrefix`, a directory past `maxDirectoryBytes` is read up to that
+ * many bytes instead of rejected (`partial` is then true).
  * @param {string} filePath
- * @param {number} limit
- * @param {Array<{ method: number, compressedSize: number, localHeaderOffset: number }>} [entries]
- * @returns {Promise<number>}
+ * @param {{ maxDirectoryBytes?: number, allowPrefix?: boolean }} [options]
+ * @returns {Promise<{ directory: Buffer, entryCount: number, partial: boolean }>}
  */
-async function sumZipDeclaredUncompressedBytes(filePath, limit, entries) {
+async function readZipCentralDirectory(
+  filePath,
+  { maxDirectoryBytes = ZIP_MAX_CENTRAL_DIRECTORY_BYTES, allowPrefix = false } = {}
+) {
   const { size: fileSize } = await fs.stat(filePath);
   const handle = await fs.open(filePath, 'r');
   try {
@@ -435,63 +436,18 @@ async function sumZipDeclaredUncompressedBytes(filePath, limit, entries) {
       directoryOffset = Number(zip64Eocd.readBigUInt64LE(48));
     }
 
-    if (
-      directorySize > ZIP_MAX_CENTRAL_DIRECTORY_BYTES ||
-      directoryOffset + directorySize > fileSize
-    ) {
+    if (directoryOffset + directorySize > fileSize) {
       throw new Error('Zip central directory out of bounds');
     }
+    const partial = directorySize > maxDirectoryBytes;
+    if (partial && !allowPrefix) throw new Error('Zip central directory out of bounds');
 
-    const directory = await readExactAt(handle, directoryOffset, directorySize);
-    let total = 0;
-    let cursor = 0;
-    for (let i = 0; i < entryCount; i += 1) {
-      if (
-        cursor + ZIP_CENTRAL_HEADER_SIZE > directory.length ||
-        directory.readUInt32LE(cursor) !== ZIP_CENTRAL_HEADER_SIGNATURE
-      ) {
-        throw new Error('Malformed zip central directory header');
-      }
-      let uncompressedSize = directory.readUInt32LE(cursor + 24);
-      const nameLength = directory.readUInt16LE(cursor + 28);
-      const extraLength = directory.readUInt16LE(cursor + 30);
-      const commentLength = directory.readUInt16LE(cursor + 32);
-      if (uncompressedSize === ZIP_UINT32_MAX) {
-        uncompressedSize = readZip64UncompressedSize(
-          directory,
-          cursor + ZIP_CENTRAL_HEADER_SIZE + nameLength,
-          extraLength
-        );
-      }
-      if (entries) {
-        let compressedSize = directory.readUInt32LE(cursor + 20);
-        let localHeaderOffset = directory.readUInt32LE(cursor + 42);
-        const wanted = {
-          uncompressed: directory.readUInt32LE(cursor + 24) === ZIP_UINT32_MAX,
-          compressed: compressedSize === ZIP_UINT32_MAX,
-          offset: localHeaderOffset === ZIP_UINT32_MAX
-        };
-        if (wanted.compressed || wanted.offset) {
-          const zip64 = readZip64EntryFields(
-            directory,
-            cursor + ZIP_CENTRAL_HEADER_SIZE + nameLength,
-            extraLength,
-            wanted
-          );
-          if (wanted.compressed) compressedSize = zip64.compressed ?? compressedSize;
-          if (wanted.offset) localHeaderOffset = zip64.offset ?? localHeaderOffset;
-        }
-        entries.push({
-          method: directory.readUInt16LE(cursor + 10),
-          compressedSize,
-          localHeaderOffset
-        });
-      }
-      total += uncompressedSize;
-      if (total > limit) return total;
-      cursor += ZIP_CENTRAL_HEADER_SIZE + nameLength + extraLength + commentLength;
-    }
-    return total;
+    const readLength = partial ? maxDirectoryBytes : directorySize;
+    return {
+      directory: await readExactAt(handle, directoryOffset, readLength),
+      entryCount,
+      partial
+    };
   } finally {
     await handle.close();
   }
@@ -584,6 +540,108 @@ async function countZipInflatedBytes(filePath, entries, limit) {
   } finally {
     await handle.close();
   }
+}
+
+/**
+ * The fixed-size fields of the central directory header at `cursor`.
+ * @param {Buffer} directory
+ * @param {number} cursor
+ */
+function readZipCentralHeader(directory, cursor) {
+  if (
+    cursor + ZIP_CENTRAL_HEADER_SIZE > directory.length ||
+    directory.readUInt32LE(cursor) !== ZIP_CENTRAL_HEADER_SIGNATURE
+  ) {
+    throw new Error('Malformed zip central directory header');
+  }
+  const nameLength = directory.readUInt16LE(cursor + 28);
+  const extraLength = directory.readUInt16LE(cursor + 30);
+  const commentLength = directory.readUInt16LE(cursor + 32);
+  return {
+    method: directory.readUInt16LE(cursor + 10),
+    compressedSize: directory.readUInt32LE(cursor + 20),
+    uncompressedSize: directory.readUInt32LE(cursor + 24),
+    localHeaderOffset: directory.readUInt32LE(cursor + 42),
+    nameStart: cursor + ZIP_CENTRAL_HEADER_SIZE,
+    nameLength,
+    extraLength,
+    next: cursor + ZIP_CENTRAL_HEADER_SIZE + nameLength + extraLength + commentLength
+  };
+}
+
+/**
+ * Sum the uncompressed sizes declared in a zip's central directory without
+ * inflating anything or reading the payload. Stops early once the running
+ * total exceeds `limit`. Throws on malformed or unsupported containers.
+ * When `entries` is given, each entry's method, compressed size and local
+ * header offset are pushed onto it for a later inflate check.
+ * @param {string} filePath
+ * @param {number} limit
+ * @param {Array<{ method: number, compressedSize: number, localHeaderOffset: number }>} [entries]
+ * @returns {Promise<number>}
+ */
+async function sumZipDeclaredUncompressedBytes(filePath, limit, entries) {
+  const { directory, entryCount } = await readZipCentralDirectory(filePath);
+  let total = 0;
+  let cursor = 0;
+  for (let i = 0; i < entryCount; i += 1) {
+    const header = readZipCentralHeader(directory, cursor);
+    const extraStart = header.nameStart + header.nameLength;
+    total +=
+      header.uncompressedSize === ZIP_UINT32_MAX
+        ? readZip64UncompressedSize(directory, extraStart, header.extraLength)
+        : header.uncompressedSize;
+    if (entries) {
+      let { compressedSize, localHeaderOffset } = header;
+      const wanted = {
+        uncompressed: header.uncompressedSize === ZIP_UINT32_MAX,
+        compressed: compressedSize === ZIP_UINT32_MAX,
+        offset: localHeaderOffset === ZIP_UINT32_MAX
+      };
+      if (wanted.compressed || wanted.offset) {
+        const zip64 = readZip64EntryFields(directory, extraStart, header.extraLength, wanted);
+        if (wanted.compressed) compressedSize = zip64.compressed ?? compressedSize;
+        if (wanted.offset) localHeaderOffset = zip64.offset ?? localHeaderOffset;
+      }
+      entries.push({ method: header.method, compressedSize, localHeaderOffset });
+    }
+    if (total > limit) return total;
+    cursor = header.next;
+  }
+  return total;
+}
+
+/**
+ * The entry names in a zip's central directory, in directory order. Reads no
+ * payload, so the cost does not grow with the archive: a multi-gigabyte zip
+ * lists as fast as a small one. A directory past `maxDirectoryBytes` (a photo
+ * export of 50,000 entries) is listed from its start. Throws on malformed or
+ * unsupported containers.
+ * @param {string} filePath
+ * @param {number} [maxEntries]
+ * @param {{ maxDirectoryBytes?: number }} [options]
+ * @returns {Promise<{ names: string[], totalEntries: number }>}
+ */
+async function listZipEntryNames(filePath, maxEntries = 1000, { maxDirectoryBytes } = {}) {
+  const { directory, entryCount, partial } = await readZipCentralDirectory(filePath, {
+    maxDirectoryBytes,
+    allowPrefix: true
+  });
+  /** @type {string[]} */
+  const names = [];
+  let cursor = 0;
+  for (let i = 0; i < entryCount && names.length < maxEntries; i += 1) {
+    // A prefix read ends mid-directory: stop at the first header it cut off.
+    if (partial && cursor + ZIP_CENTRAL_HEADER_SIZE > directory.length) break;
+    const header = readZipCentralHeader(directory, cursor);
+    if (partial && header.nameStart + header.nameLength > directory.length) break;
+    if (header.nameStart + header.nameLength > directory.length) {
+      throw new Error('Malformed zip central directory header');
+    }
+    names.push(directory.toString('utf8', header.nameStart, header.nameStart + header.nameLength));
+    cursor = header.next;
+  }
+  return { names, totalEntries: entryCount };
 }
 
 /**
@@ -3823,6 +3881,7 @@ module.exports = {
   // for encrypted PDFs (where rasterization can't help either).
   isEncryptedPdfError,
   assertZipUncompressedCap,
+  listZipEntryNames,
   MAX_ZIP_UNCOMPRESSED_TOTAL,
   shutdownPdfBufferCache,
   // Test-only observability for the extract -> OCR buffer hand-off.

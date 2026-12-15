@@ -340,6 +340,33 @@ describe('registerAnalysisIpc (real Zod)', () => {
       );
     });
 
+    // A reanalysis ran file by file because the batch request had no way to
+    // say "skip the cache", and file by file meant one at a time even for
+    // documents a cloud model reads. The batch carries the flag to every
+    // analyzer it hands files to.
+    test('ANALYZE_BATCH passes bypassCache to the document and image analyzers', async () => {
+      await handlers[ANALYSIS_CHANNELS.ANALYZE_BATCH](
+        {},
+        { filePaths: ['/x/report.pdf', '/x/photo.jpg'], options: { bypassCache: true } }
+      );
+      const batchOptions = mockBatchAnalyzeFiles.mock.calls[0][2];
+
+      await batchOptions.documentAnalyzer('/x/report.pdf', []);
+      await batchOptions.imageAnalyzer('/x/photo.jpg', []);
+
+      // The options carry the batch's live AbortSignal, which toEqual cannot
+      // walk; read the flag itself.
+      expect(analyzerOptions(mockAnalyzeDocumentFile).bypassCache).toBe(true);
+      expect(analyzerOptions(mockAnalyzeImageFile).bypassCache).toBe(true);
+    });
+
+    test('an ordinary batch still uses the cache', async () => {
+      await handlers[ANALYSIS_CHANNELS.ANALYZE_BATCH]({}, { filePaths: ['/x/report.pdf'] });
+      await mockBatchAnalyzeFiles.mock.calls[0][2].documentAnalyzer('/x/report.pdf', []);
+
+      expect(analyzerOptions(mockAnalyzeDocumentFile).bypassCache).toBe(false);
+    });
+
     test('a bypassCache that is not a boolean is rejected', async () => {
       const result = await handlers[ANALYSIS_CHANNELS.ANALYZE_DOCUMENT](
         {},

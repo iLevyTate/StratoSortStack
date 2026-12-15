@@ -13,6 +13,7 @@ import CloudAIConsentModal, {
   hasAcknowledgedCloudAI
 } from '../../src/renderer/components/common/CloudAIConsentModal';
 import aiProviderReducer from '../../src/renderer/store/slices/aiProviderSlice';
+import { IMAGE_CONSENT_VERSION } from '../../src/shared/aiProviderRouting';
 
 beforeEach(() => {
   window.localStorage.clear();
@@ -53,6 +54,20 @@ describe('CloudAIConsentModal', () => {
         }
       })
     ).toBe(true);
+  });
+
+  // Still images came after frames. The frame text still covers everything
+  // it named; only the image switch asks for the current text.
+  test('consent to the frame text does not cover still images', () => {
+    const frameConsent = {
+      aiProvider: {
+        settings: { consent: { acknowledgedCloudAt: '2026-04-15T00:00:00.000Z', version: 2 } }
+      }
+    };
+    expect(hasAcknowledgedCloudAI(frameConsent)).toBe(true);
+    expect(hasAcknowledgedCloudAI(frameConsent, IMAGE_CONSENT_VERSION)).toBe(false);
+    frameConsent.aiProvider.settings.consent.version = 3;
+    expect(hasAcknowledgedCloudAI(frameConsent, IMAGE_CONSENT_VERSION)).toBe(true);
   });
 
   test('consent accepted before video frames were covered does not count (asks again)', () => {
@@ -225,9 +240,10 @@ describe('CloudAIConsentModal privacy copy', () => {
     const dialog = screen.getByRole('dialog');
     expect(dialog).toHaveTextContent(/up to four frames of each video, with its transcript/i);
     expect(dialog).toHaveTextContent(/Describe video keyframes/);
-    expect(dialog).toHaveTextContent(/The pixels of still images stay here/i);
+    expect(dialog).toHaveTextContent(/Send images to cloud AI/);
+    expect(dialog).toHaveTextContent(/With it off, the pixels of still images stay here/i);
     expect(dialog).toHaveTextContent(
-      /text read from them and their saved descriptions can travel/i
+      /text read from images and their saved descriptions can travel/i
     );
     expect(dialog).toHaveTextContent(/you will be asked again/i);
     // The old promise did not hold once video frames could be sent.

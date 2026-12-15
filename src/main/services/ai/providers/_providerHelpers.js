@@ -49,6 +49,73 @@ function combineSignalsWithTimeout(
   return { signal: controller.signal, cancel };
 }
 
+// Several files analyzed at once can reach the account's rate limit (429) or
+// find the provider overloaded (529). Both say "try again shortly", so the
+// request waits and retries instead of failing the file. Each wait is capped
+// so every retry fits inside DEFAULT_REQUEST_TIMEOUT_MS.
+const RETRYABLE_STATUSES = new Set([429, 529]);
+const MAX_RATE_LIMIT_RETRIES = 3;
+const MAX_RETRY_WAIT_MS = 20_000;
+
+function retryWaitMs(/** @type {any} */ response, /** @type {number} */ attempt) {
+  const header = (/** @type {string} */ name) => {
+    try {
+      return Number(response?.headers?.get?.(name));
+    } catch {
+      return NaN;
+    }
+  };
+  const asMs = header('retry-after-ms');
+  const asSeconds = header('retry-after');
+  const asked = asMs > 0 ? asMs : asSeconds > 0 ? asSeconds * 1000 : 1000 * 2 ** attempt;
+  return Math.min(asked, MAX_RETRY_WAIT_MS);
+}
+
+function waitUnlessAborted(
+  /** @type {number} */ ms,
+  /** @type {AbortSignal | undefined} */ signal
+) {
+  return new Promise((resolve, reject) => {
+    if (signal?.aborted) {
+      reject(signal.reason ?? new Error('Aborted'));
+      return;
+    }
+    const onAbort = () => {
+      clearTimeout(timer);
+      reject(signal?.reason ?? new Error('Aborted'));
+    };
+    const timer = setTimeout(() => {
+      signal?.removeEventListener('abort', onAbort);
+      resolve(undefined);
+    }, ms);
+    signal?.addEventListener('abort', onAbort, { once: true });
+  });
+}
+
+/**
+ * Send a request, retrying a 429 or 529 up to MAX_RATE_LIMIT_RETRIES times.
+ * Returns the last response, so the caller reports a lasting 429 as before.
+ * A cancel during a wait rejects with the signal's reason.
+ * @param {() => Promise<any>} send
+ * @param {{ signal?: AbortSignal, sleep?: (ms: number, signal?: AbortSignal) => Promise<unknown>, onRetry?: (info: { status: number, attempt: number, waitMs: number }) => void }} [options]
+ */
+async function fetchWithRateLimitRetry(send, { signal, sleep = waitUnlessAborted, onRetry } = {}) {
+  for (let attempt = 0; ; attempt++) {
+    const response = await send();
+    if (!RETRYABLE_STATUSES.has(response?.status) || attempt >= MAX_RATE_LIMIT_RETRIES) {
+      return response;
+    }
+    const waitMs = retryWaitMs(response, attempt);
+    try {
+      await response.body?.cancel?.();
+    } catch {
+      /* the unread body only needs releasing */
+    }
+    onRetry?.({ status: response.status, attempt: attempt + 1, waitMs });
+    await sleep(waitMs, signal);
+  }
+}
+
 // Match Bearer tokens, OpenAI-style sk-..., Anthropic-style sk-ant-..., and
 // generic "key: <val>" / "token: <val>" patterns. Replace the secret portion
 // with a fixed redaction marker; preserve enough surrounding context that the
@@ -71,6 +138,8 @@ function redactSensitive(/** @type {any} */ value) {
 
 module.exports = {
   DEFAULT_REQUEST_TIMEOUT_MS,
+  MAX_RATE_LIMIT_RETRIES,
   combineSignalsWithTimeout,
+  fetchWithRateLimitRetry,
   redactSensitive
 };

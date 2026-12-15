@@ -2,7 +2,12 @@
 'use strict';
 const { EventEmitter } = require('node:events');
 const { AIProviderError } = require('./errors');
-const { CLOUD_PROVIDERS, hasCloudConsent, hasCloudFrameConsent } = require('./schemas');
+const {
+  CLOUD_PROVIDERS,
+  hasCloudConsent,
+  hasCloudFrameConsent,
+  hasCloudImageConsent
+} = require('./schemas');
 
 class AIRouter extends EventEmitter {
   /** @param {{ providers: Record<string, any>, getSettings: (...args: any[]) => any, logger?: any }} deps */
@@ -158,6 +163,19 @@ class AIRouter extends EventEmitter {
   hasFrameConsent() {
     try {
       return hasCloudFrameConsent(this._getSettings());
+    } catch {
+      return false;
+    }
+  }
+
+  /**
+   * True when the user's stored consent covers sending still images to a
+   * cloud provider. Read fresh on every call, like hasFrameConsent.
+   * @returns {boolean}
+   */
+  hasImageConsent() {
+    try {
+      return hasCloudImageConsent(this._getSettings());
     } catch {
       return false;
     }

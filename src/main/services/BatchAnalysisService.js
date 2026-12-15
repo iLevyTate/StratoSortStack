@@ -81,7 +81,7 @@ const { getRecommendedConcurrency } = require('./PerformanceService');
 const { getInstance: getModelAccessCoordinator } = require('./ModelAccessCoordinator');
 
 const { getFileTypeSingular } = require('./autoOrganize/fileTypeUtils');
-const { isDocumentAnalysisRemote } = require('../analysis/providerStamp');
+const { isDocumentAnalysisRemote, isImageAnalysisRemote } = require('../analysis/providerStamp');
 
 /**
  * BatchAnalysisService
@@ -214,6 +214,16 @@ class BatchAnalysisService {
   }
 
   /**
+   * True when still images go to a cloud provider ("Send images to cloud AI"
+   * on, consent that names images, cloud Analysis). Then the image section is
+   * not limited by local VRAM and does not need the local vision model.
+   * @returns {boolean}
+   */
+  _isImageAnalysisRemote() {
+    return isImageAnalysisRemote();
+  }
+
+  /**
    * @param {any} requestedConcurrency
    * @param {boolean} [autoConcurrency]
    * @param {{ remote?: boolean }} [options] remote: the work runs on a cloud
@@ -336,6 +346,13 @@ class BatchAnalysisService {
         : await this._getAdaptiveConcurrency(requestedConcurrency, autoConcurrency, {
             remote: true
           });
+    // Same for images when the user sends them to the cloud provider.
+    const imagesRemote = !disableAdaptiveConcurrency && this._isImageAnalysisRemote();
+    const imageConcurrency = imagesRemote
+      ? await this._getAdaptiveConcurrency(requestedConcurrency, autoConcurrency, {
+          remote: true
+        })
+      : concurrency;
 
     if (!Array.isArray(filePaths) || filePaths.length === 0) {
       return {
@@ -356,6 +373,8 @@ class BatchAnalysisService {
       requestedConcurrency,
       concurrency,
       documentConcurrency,
+      imageConcurrency,
+      imagesRemote,
       sectionOrder: orderedSections,
       documentCount: partitioned.documents.length,
       imageCount: partitioned.images.length,
@@ -436,7 +455,12 @@ class BatchAnalysisService {
         }
         const sectionFiles = partitioned[section];
         const sectionIsImage = section === 'images';
-        const sectionCap = section === 'documents' ? documentConcurrency : concurrency;
+        const sectionCap =
+          section === 'documents'
+            ? documentConcurrency
+            : section === 'images'
+              ? imageConcurrency
+              : concurrency;
         const sectionConcurrency = Math.max(1, Math.min(sectionCap, sectionFiles.length || 1));
         const sectionStart = Date.now();
         // Vision batch mode is on by default in production. Tests can opt out
@@ -446,8 +470,10 @@ class BatchAnalysisService {
         // a test to actually exercise the batch-mode code path. Now batch
         // mode runs in tests too unless the caller explicitly disables it.
         const visionBatchModeEnabled = options.enableVisionBatchMode !== false;
+        // Images on the cloud provider never touch the local vision model, so
+        // loading it for the section would only take memory.
         const shouldUseVisionBatchMode =
-          sectionIsImage && visionBatchModeEnabled && sectionFiles.length > 1;
+          sectionIsImage && !imagesRemote && visionBatchModeEnabled && sectionFiles.length > 1;
         let visionBatchModeEntered = false;
 
         if (shouldUseVisionBatchMode) {

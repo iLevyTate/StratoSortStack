@@ -6,7 +6,11 @@ import { useDialogFocusTrap } from '../../hooks';
 import { acknowledgeCloud } from '../../store/slices/aiProviderSlice';
 import Button from '../ui/Button';
 import { Heading } from '../ui/Typography';
-import { CLOUD_CONSENT_VERSION, consentVersionOf } from '../../../shared/aiProviderRouting';
+import {
+  CLOUD_CONSENT_VERSION,
+  FRAME_CONSENT_VERSION,
+  consentVersionOf
+} from '../../../shared/aiProviderRouting';
 
 // The key carries the consent version, so a flag left by an older consent
 // text does not count as agreement to the current one.
@@ -17,17 +21,19 @@ const PROVIDER_LABELS = {
   openaiCompatible: 'OpenAI / Custom'
 };
 
-// Returns true if the main process has recorded consent to the CURRENT
-// consent text. Consent given to an older text (before video frames could be
-// sent) returns false, so the next cloud choice shows this dialog again. The
+// Returns true if the main process has recorded consent to a text that covers
+// what is about to be sent: by default the text that named video frames
+// (everything cloud AI sent before still images). Pass IMAGE_CONSENT_VERSION
+// before turning on "Send images to cloud AI". Consent given to an older text
+// returns false, so the next cloud choice shows this dialog again. The
 // localStorage flag is a fast-path UX hint only — the source of truth lives
 // in the persisted AI settings file. Without this, a user who acknowledged in
 // one install would have their consent re-blocked on every restart because
 // the renderer set localStorage but never told the main process.
-export function hasAcknowledgedCloudAI(state) {
+export function hasAcknowledgedCloudAI(state, minVersion = FRAME_CONSENT_VERSION) {
   const consent = state?.aiProvider?.settings?.consent;
   if (consent?.acknowledgedCloudAt) {
-    return consentVersionOf(consent) >= CLOUD_CONSENT_VERSION;
+    return consentVersionOf(consent) >= minVersion;
   }
   try {
     // localStorage fallback only useful before fetchAiConfig completes.
@@ -140,16 +146,20 @@ function CloudAIConsentModal({ provider, onAccept, onDecline }) {
             sent.
           </p>
           <p>
+            Images: when &ldquo;Send images to cloud AI&rdquo; is on, image analysis sends each
+            image. With it off, the pixels of still images stay here.
+          </p>
+          <p>
             This choice covers any cloud provider or OpenAI-compatible endpoint you configure later;
             switching providers will not ask again. If cloud AI later needs to send something this
             text does not cover, you will be asked again.
           </p>
           <p>
-            Embeddings are always computed locally and never sent to the cloud. The pixels of still
-            images stay here; text read from them and their saved descriptions can travel with chat
-            and suggestions. Your API key is stored on this device using your operating
-            system&apos;s secure key storage where available; if it is unavailable, you will be
-            asked to confirm before saving the key unencrypted.
+            Embeddings are always computed locally and never sent to the cloud. Text read from
+            images and their saved descriptions can travel with chat and suggestions. Your API key
+            is stored on this device using your operating system&apos;s secure key storage where
+            available; if it is unavailable, you will be asked to confirm before saving the key
+            unencrypted.
           </p>
           <p>
             Analysis, chat and suggestions can each be kept on Local Llama under Settings → AI

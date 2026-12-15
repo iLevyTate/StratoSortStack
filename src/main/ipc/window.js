@@ -96,6 +96,35 @@ function registerWindowIpc(servicesOrParams) {
     })
   );
 
+  // One write at a time, newest theme only. The renderer sends the theme twice
+  // within milliseconds at startup, and two backupAndReplace transactions on
+  // the same file collide: one rolls back with "Atomic write failed".
+  /** @type {string|null} */
+  let requestedTheme = null;
+  /** @type {string|null} */
+  let persistedTheme = null;
+  /** @type {Promise<void>} */
+  let themeWrites = Promise.resolve();
+  const writeTheme = async (/** @type {string} */ theme) => {
+    // Superseded by a later request, or already on disk.
+    if (requestedTheme !== theme || persistedTheme === theme) return;
+    try {
+      const themePath = path.join(app.getPath('userData'), THEME_BACKGROUND_FILE);
+      await backupAndReplace(themePath, JSON.stringify({ theme }));
+      persistedTheme = theme;
+    } catch (error) {
+      // Persistence is best-effort; the live window color already applied.
+      logger.warn('[Window] Failed to persist theme background', {
+        error: /** @type {any} */ (error)?.message
+      });
+    }
+  };
+  const persistTheme = (/** @type {string} */ theme) => {
+    requestedTheme = theme;
+    themeWrites = themeWrites.then(() => writeTheme(theme));
+    return themeWrites;
+  };
+
   safeHandle(
     ipcMain,
     IPC_CHANNELS.WINDOW.SET_THEME_BACKGROUND,
@@ -111,15 +140,7 @@ function registerWindowIpc(servicesOrParams) {
         if (win) win.setBackgroundColor(background);
         // Durable: createWindow reads this at startup so the pre-HTML native
         // frame is already the right color on the NEXT launch (U-002).
-        try {
-          const themePath = path.join(app.getPath('userData'), THEME_BACKGROUND_FILE);
-          await backupAndReplace(themePath, JSON.stringify({ theme }));
-        } catch (error) {
-          // Persistence is best-effort; the live window color already applied.
-          logger.warn('[Window] Failed to persist theme background', {
-            error: error?.message
-          });
-        }
+        await persistTheme(theme);
         return true;
       }
     })

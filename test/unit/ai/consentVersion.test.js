@@ -2,7 +2,8 @@
 const {
   CLOUD_CONSENT_VERSION,
   hasCloudConsent,
-  hasCloudFrameConsent
+  hasCloudFrameConsent,
+  hasCloudImageConsent
 } = require('../../../src/main/services/ai/schemas');
 const {
   defaultAiSettings,
@@ -13,11 +14,25 @@ const {
 const { AIRouter } = require('../../../src/main/services/ai/AIRouter');
 
 const LEGACY_CONSENT = { acknowledgedCloudAt: '2024-01-01T00:00:00.000Z' };
-const CURRENT_CONSENT = { acknowledgedCloudAt: '2024-01-01T00:00:00.000Z', version: 2 };
+// Accepted when the text first named video frames, before still images.
+const FRAME_CONSENT = { acknowledgedCloudAt: '2024-01-01T00:00:00.000Z', version: 2 };
+const CURRENT_CONSENT = { acknowledgedCloudAt: '2024-01-01T00:00:00.000Z', version: 3 };
 
 describe('cloud consent version', () => {
-  test('the current version is the one that covers video frames', () => {
-    expect(CLOUD_CONSENT_VERSION).toBe(2);
+  test('the current version is the one that covers still images', () => {
+    expect(CLOUD_CONSENT_VERSION).toBe(3);
+  });
+
+  // Images were added after frames. A user who accepted the frame text keeps
+  // video frames and is asked again before any still image is sent.
+  test('consent to the frame text covers video frames but not still images', () => {
+    expect(hasCloudFrameConsent({ consent: FRAME_CONSENT })).toBe(true);
+    expect(hasCloudImageConsent({ consent: FRAME_CONSENT })).toBe(false);
+  });
+
+  test('consent at the current version covers still images', () => {
+    expect(hasCloudImageConsent({ consent: CURRENT_CONSENT })).toBe(true);
+    expect(hasCloudImageConsent({ consent: LEGACY_CONSENT })).toBe(false);
   });
 
   test('consent saved before versions existed still covers text work but not video frames', () => {
@@ -57,6 +72,14 @@ describe('cloud consent version', () => {
     const result = validateAiSettingsForSave({ ...stored, consent: CURRENT_CONSENT }, stored);
     expect(result.ok).toBe(true);
     expect(result.ok && result.ai.consent).toEqual(LEGACY_CONSENT);
+  });
+
+  test('AIRouter.hasImageConsent reads the stored consent fresh on each call', () => {
+    let settings = { consent: FRAME_CONSENT, providers: {}, routing: { default: 'local' } };
+    const router = new AIRouter({ providers: {}, getSettings: () => settings });
+    expect(router.hasImageConsent()).toBe(false);
+    settings = { ...settings, consent: CURRENT_CONSENT };
+    expect(router.hasImageConsent()).toBe(true);
   });
 
   test('AIRouter.hasFrameConsent reads the stored consent fresh on each call', () => {
