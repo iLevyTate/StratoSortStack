@@ -487,6 +487,11 @@ const VALIDATION_RULES = {
     type: 'boolean',
     required: false
   },
+  // System-wide search shortcut, Ctrl/Cmd+Shift+F (Settings → Application).
+  globalSearchShortcut: {
+    type: 'boolean',
+    required: false
+  },
   // Advanced-mode values parked while Simple mode is on (see
   // experienceMode.carryAdvancedValuesAcrossModeSwitch). A plain object whose
   // keys are a subset of SIMPLE_MODE_ENFORCED_VALUES, each value valid under

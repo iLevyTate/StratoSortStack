@@ -76,7 +76,7 @@ function StatsDisplay({ stats, isLoadingStats, statsUnavailable, onRefresh, simp
         <Text
           as="span"
           variant="tiny"
-          className="flex items-center gap-compact text-system-gray-400 animate-loading-fade"
+          className="flex items-center gap-compact text-system-gray-500 animate-loading-fade"
         >
           <span className="inline-flex h-2 w-2 animate-pulse rounded-full bg-system-gray-300" />
           Loading index...
@@ -91,7 +91,7 @@ function StatsDisplay({ stats, isLoadingStats, statsUnavailable, onRefresh, simp
           Search offline
         </Text>
       ) : (
-        <Text as="span" variant="tiny" className="text-system-gray-400">
+        <Text as="span" variant="tiny" className="text-system-gray-500">
           {simpleMode ? 'No search index yet' : 'No embeddings'}
         </Text>
       )}

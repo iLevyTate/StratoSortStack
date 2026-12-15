@@ -61,10 +61,10 @@ test.describe('MCP Onboarding', () => {
     expect(opened).toBe(true);
     await safeWaitForTimeout(window, 500);
 
-    // The MCP Server settings live in a collapsed-by-default Collapsible. Expand
+    // The MCP server settings live in a collapsed-by-default Collapsible. Expand
     // it so its toggle/status/tools render. The real enable control is a plain
     // checkbox (aria-label="Enable MCP server"), NOT a role="switch".
-    await expandSettingsCollapsibleByHeading(window, 'MCP Server');
+    await expandSettingsCollapsibleByHeading(window, 'MCP server');
 
     const enableToggle = window
       .locator('input[type="checkbox"][aria-label="Enable MCP server"]')
@@ -129,9 +129,9 @@ test.describe('MCP Onboarding', () => {
     expect(opened).toBe(true);
     await safeWaitForTimeout(window, 500);
 
-    // Expand the MCP Server collapsible so the section actually mounts and we
+    // Expand the MCP server collapsible so the section actually mounts and we
     // exercise its render path (not just the collapsed header).
-    await expandSettingsCollapsibleByHeading(window, 'MCP Server');
+    await expandSettingsCollapsibleByHeading(window, 'MCP server');
     await expect(
       window.locator('input[type="checkbox"][aria-label="Enable MCP server"]').first()
     ).toBeVisible({ timeout: 5000 });

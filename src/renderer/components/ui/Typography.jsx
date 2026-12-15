@@ -86,6 +86,31 @@ Caption.propTypes = {
   children: PropTypes.node
 };
 
+// The one recipe for an uppercase section label ("ORGANIZATION PIPELINE",
+// "SMART FOLDERS"). A real heading by default, so the section is in the
+// screen-reader outline; the reset in preflight leaves only these classes.
+export const SectionLabel = memo(function SectionLabel({
+  as: Component = 'h2',
+  className = '',
+  children,
+  ...rest
+}) {
+  return (
+    <Component
+      className={`text-xs font-semibold uppercase tracking-wider text-system-gray-600 ${className}`.trim()}
+      {...rest}
+    >
+      {children}
+    </Component>
+  );
+});
+
+SectionLabel.propTypes = {
+  as: PropTypes.elementType,
+  className: PropTypes.string,
+  children: PropTypes.node
+};
+
 export const Code = memo(function Code({ className = '', children, ...rest }) {
   return (
     <code

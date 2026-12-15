@@ -50,10 +50,12 @@ function AIProviderBadge() {
       role="status"
       aria-label={tooltip}
       title={tooltip}
-      className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-stratosort-blue/35 bg-stratosort-blue/10 text-stratosort-blue"
+      // A status icon, not a button: no border or fill, so it does not read
+      // as something to click beside the real buttons.
+      className="inline-flex h-8 w-6 shrink-0 items-center justify-center text-stratosort-blue"
       style={{ WebkitAppRegion: 'no-drag' }}
     >
-      <Cloud className="h-3.5 w-3.5" aria-hidden="true" />
+      <Cloud className="h-4 w-4" aria-hidden="true" />
     </span>
   );
 }

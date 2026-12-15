@@ -99,6 +99,12 @@ function createApplicationMenu(getMainWindow) {
         role: 'forceReload'
       },
       { type: 'separator' },
+      // Page zoom. The Knowledge OS graph takes Ctrl/Cmd+= and - for its own
+      // zoom and calls preventDefault, which keeps these from firing there.
+      { label: 'Zoom In', accelerator: 'CmdOrCtrl+=', role: 'zoomIn' },
+      { label: 'Zoom Out', accelerator: 'CmdOrCtrl+-', role: 'zoomOut' },
+      { label: 'Actual Size', accelerator: 'CmdOrCtrl+0', role: 'resetZoom' },
+      { type: 'separator' },
       {
         label: 'Toggle Fullscreen',
         accelerator: 'F11',

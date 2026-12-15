@@ -4,6 +4,7 @@ import { useAppDispatch, useAppSelector } from '../../store/hooks';
 import SettingsCard from './SettingsCard';
 import SettingRow from './SettingRow';
 import Button from '../ui/Button';
+import { useConfirmDialog } from '../../hooks/useConfirmDialog';
 import {
   enableMcpServer,
   disableMcpServer,
@@ -74,6 +75,7 @@ function scheduleClipboardClear(copiedText) {
 
 function McpServerSection({ addNotification }) {
   const dispatch = useAppDispatch();
+  const { showConfirm, confirmDialog } = useConfirmDialog();
   const { enabled, status, port, tokenMasked, lastError, notice, isWorking } = useAppSelector(
     (s) => s.mcp || DEFAULT_STATE
   );
@@ -98,8 +100,14 @@ function McpServerSection({ addNotification }) {
   };
 
   const onRotate = async () => {
-    if (!window.confirm('Rotate token? All configured MCP clients will need to be updated.'))
-      return;
+    const ok = await showConfirm({
+      title: 'Rotate the MCP token?',
+      message: 'Every MCP client you set up stops working until you give it the new token.',
+      confirmText: 'Rotate token',
+      cancelText: 'Cancel',
+      variant: 'danger'
+    });
+    if (!ok) return;
     try {
       await dispatch(rotateToken()).unwrap();
       addNotification?.('Token rotated.', 'success');
@@ -136,7 +144,7 @@ function McpServerSection({ addNotification }) {
 
   return (
     <SettingsCard
-      title="MCP Server"
+      title="MCP server"
       description="Let Claude, Cursor, Zed, or other AI tools search and chat with your StratoSort library. StratoSort itself makes no network calls for this and answers chat with the local model. The tool you connect receives paths, summaries, passages and answers from your library and sends them to its own model, which for Claude, Cursor and Zed is in the cloud."
     >
       <SettingRow
@@ -231,10 +239,11 @@ function McpServerSection({ addNotification }) {
         </>
       )}
       {lastError && (
-        <p role="alert" className="text-red-600">
+        <p role="alert" className="text-sm text-stratosort-danger">
           {lastError}
         </p>
       )}
+      {confirmDialog}
     </SettingsCard>
   );
 }

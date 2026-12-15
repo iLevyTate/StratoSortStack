@@ -105,6 +105,9 @@
   /* Page tooltips sit below modal scrims (an open dialog should mask them). */
   --z-tooltip: 500;
   --z-modal: 600;
+  /* A tooltip whose control is inside the open dialog: above the dialog,
+     below toasts. Set by TooltipManager (tooltip-in-dialog). */
+  --z-dialog-tooltip: 650;
   /* Consent / security prompts opened on top of an existing modal (Settings configure, etc.) */
   --z-modal-consent: 610;
   /* Toasts stack ABOVE all modals (2026-07-12, reverses the earlier
@@ -466,13 +469,19 @@
   --color-system-gray-700: #33424d;
   --color-system-gray-800: #1f2c35;
   --color-system-gray-900: #0f1820;
-  --color-stratosort-blue: #1f86a8;
+  /* Blue, success, danger and warning are also text colours ("Select all",
+     a success count, an error line), so each clears 4.5:1 on every light
+     surface (white, #f2f5f8, the -muted tints): measured 5.0-6.0:1. The
+     earlier values were 3.0-4.2:1 and failed axe on Discover and Organize. */
+  --color-stratosort-blue: #176b87;
   --color-stratosort-indigo: #0c6b90;
   --color-stratosort-purple: #003d5c;
-  --color-stratosort-success: #2f9e63;
-  --color-stratosort-danger: #d2453f;
-  --color-stratosort-warning: #b9790c;
-  --color-stratosort-accent: #b9790c;
+  --color-stratosort-success: #1f7547;
+  --color-stratosort-danger: #b83731;
+  --color-stratosort-warning: #946006;
+  --color-stratosort-accent: #946006;
+  /* Text on the amber primary button: white measured 1.9:1 there. */
+  --color-on-accent: #0f1820;
   --color-border-soft: rgba(15, 24, 32, 0.1);
   --color-border-strong: rgba(15, 24, 32, 0.18);
 
@@ -594,9 +603,33 @@
     @apply outline-none ring-2 ring-stratosort-blue/80 ring-offset-2 ring-offset-surface-primary;
   }
 
+  /* A phase heading receives focus after a phase change only so Tab
+     continues from the page (PhaseRenderer); it is not a control, so no ring. */
+  h1[tabindex='-1']:focus {
+    outline: none;
+  }
+
   /* Checkbox focus states */
   input[type='checkbox']:focus-visible {
-    @apply outline-none ring-2 ring-stratosort-blue/80 ring-offset-2;
+    @apply outline-none ring-2 ring-stratosort-blue/80 ring-offset-2 ring-offset-surface-primary;
+  }
+
+  /* Windows High Contrast drops box-shadows, and every focus ring here is
+     one (ring-*), drawn with outline: none. Without this, keyboard focus
+     disappears there. Highlight is the user's own focus colour. */
+  @media (forced-colors: active) {
+    :focus-visible {
+      outline: 2px solid Highlight !important;
+      outline-offset: 2px;
+    }
+    /* Progress fills and the switch knob are background colour only, which
+       High Contrast removes: keep the bar's own colours, outline the switch. */
+    [role='progressbar'] {
+      forced-color-adjust: none;
+    }
+    [role='switch'] {
+      border: 1px solid CanvasText;
+    }
   }
 }
 
@@ -804,10 +837,6 @@
 
   /* Knowledge Graph: consistent rounding, typography, spacing */
   .search-modal {
-    --ko-radius-sm: 0.375rem; /* 6px - chips, badges, kbd */
-    --ko-radius-md: 0.5rem; /* 8px - small cards, stat boxes */
-    --ko-radius-lg: 0.75rem; /* 12px - cards, content blocks */
-    --ko-radius-xl: 1rem; /* 16px - panels */
     --ko-text-micro: 0.6875rem; /* 11px - compact labels */
     --ko-text-caption: 0.75rem; /* 12px - captions, badges */
     color: var(--text-primary);
@@ -847,13 +876,10 @@
   }
 
   .phase-nav {
-    /* `position: relative` is declared explicitly (not via @apply) so it
-       wins under Tailwind v4's @apply ordering and the .phase-nav-progress
-       child anchors to the pill rather than the wider header wrapper. */
     position: relative;
     @apply flex items-center overflow-x-auto flex-shrink min-w-0 pointer-events-auto rounded-full;
     gap: var(--nav-tab-rail-gap);
-    padding: 0.3rem 0.5rem 0.55rem;
+    padding: 0.3rem 0.5rem;
     scroll-padding-inline: 0.5rem;
     border: 1px solid color-mix(in srgb, var(--border-soft) 88%, transparent);
     background-color: color-mix(in srgb, var(--surface-primary) 82%, var(--surface-muted));
@@ -865,20 +891,6 @@
     -ms-overflow-style: none;
   }
 
-  .phase-nav::before {
-    content: '';
-    position: absolute;
-    left: 0.85rem;
-    right: 0.85rem;
-    bottom: 0.23rem;
-    z-index: 0;
-    height: 3px;
-    pointer-events: none;
-    border-radius: 9999px;
-    background: color-mix(in srgb, var(--border-subtle) 72%, var(--surface-muted));
-    box-shadow: inset 0 1px 1px rgba(5, 10, 15, 0.22);
-  }
-
   .phase-nav::-webkit-scrollbar {
     display: none;
   }
@@ -887,39 +899,6 @@
   .phase-nav-center {
     container-type: inline-size;
     container-name: phase-nav-slot;
-  }
-
-  /* Bottom-of-rail progress meter. Animates between phases via scaleX so a
-     single token edit (--motion-duration-standard) propagates everywhere.
-     Sits inside the rounded-full pill at exactly 1px height, clipped by the
-     parent's overflow:hidden via rounded-full + bg layering. */
-  .phase-nav-progress {
-    position: absolute;
-    left: 0.5rem;
-    right: 0.5rem;
-    bottom: 0.15rem;
-    height: 1px;
-    pointer-events: none;
-    background: linear-gradient(
-      to right,
-      var(--color-stratosort-blue),
-      color-mix(
-        in srgb,
-        var(--color-stratosort-blue) 70%,
-        var(--color-stratosort-purple, var(--color-stratosort-blue))
-      )
-    );
-    transform-origin: left center;
-    transform: scaleX(var(--phase-progress, 0));
-    transition: transform var(--motion-duration-standard) var(--motion-ease-standard, ease-out);
-    border-radius: 9999px;
-    opacity: 0.85;
-  }
-
-  @media (prefers-reduced-motion: reduce) {
-    .phase-nav-progress {
-      transition-duration: 1ms;
-    }
   }
 
   .phase-nav-tab {
@@ -1086,7 +1065,6 @@
 
   .btn-base {
     @apply inline-flex items-center justify-center rounded-full font-medium focus:outline-none focus-visible:ring-2 focus-visible:ring-stratosort-blue focus-visible:ring-offset-2 disabled:opacity-50 disabled:cursor-not-allowed;
-    padding: 0.65rem 1.5rem;
     transition-property: background-color, border-color, color, box-shadow, opacity;
     transition-duration: var(--motion-duration-fast);
     transition-timing-function: var(--motion-ease-standard);
@@ -1095,12 +1073,13 @@
 
   .btn-primary {
     @apply inline-flex items-center justify-center rounded-full font-medium focus:outline-none focus-visible:ring-2 focus-visible:ring-stratosort-blue focus-visible:ring-offset-2 disabled:opacity-50 disabled:cursor-not-allowed;
-    padding: 0.65rem 1.5rem;
     transition-property: background-color, border-color, color, box-shadow, transform, opacity;
     transition-duration: var(--motion-duration-fast);
     transition-timing-function: var(--motion-ease-standard);
     gap: var(--button-icon-gap);
-    @apply text-system-gray-25;
+    /* Dark ink on the amber gradient in every theme; light sets it to its
+       darkest gray (axe cannot measure text on a gradient, so this is by hand). */
+    color: var(--color-on-accent, var(--color-system-gray-25));
     background: linear-gradient(
       135deg,
       var(--color-gradient-accent-start) 0%,
@@ -1114,7 +1093,6 @@
       inset 0 1px 0 color-mix(in srgb, white 26%, transparent);
   }
   .btn-primary:hover {
-    transform: translateY(-1px);
     box-shadow:
       0 12px 24px -4px color-mix(in srgb, var(--color-stratosort-accent) 34%, transparent),
       0 2px 4px rgba(0, 0, 0, 0.16),
@@ -1130,7 +1108,6 @@
 
   .btn-secondary {
     @apply inline-flex items-center justify-center rounded-full font-medium focus:outline-none focus-visible:ring-2 focus-visible:ring-stratosort-blue focus-visible:ring-offset-2 disabled:opacity-50 disabled:cursor-not-allowed;
-    padding: 0.65rem 1.5rem;
     transition-property: background-color, border-color, color, box-shadow, transform, opacity;
     transition-duration: var(--motion-duration-fast);
     transition-timing-function: var(--motion-ease-standard);
@@ -1139,7 +1116,6 @@
     background-color: var(--surface-raised);
   }
   .btn-secondary:hover {
-    transform: translateY(-1px);
     background-color: var(--interactive-hover);
     border-color: color-mix(in srgb, var(--color-stratosort-blue) 24%, var(--border-soft));
     box-shadow: var(--shadow-elev-3);
@@ -1151,7 +1127,6 @@
 
   .btn-ghost {
     @apply inline-flex items-center justify-center rounded-full font-medium focus:outline-none focus-visible:ring-2 focus-visible:ring-stratosort-blue focus-visible:ring-offset-2 disabled:opacity-50 disabled:cursor-not-allowed;
-    padding: 0.65rem 1.5rem;
     transition-property: background-color, border-color, color, box-shadow, opacity;
     transition-duration: var(--motion-duration-fast);
     transition-timing-function: var(--motion-ease-standard);
@@ -1168,7 +1143,6 @@
 
   .btn-outline {
     @apply inline-flex items-center justify-center rounded-full font-medium focus:outline-none focus-visible:ring-2 focus-visible:ring-stratosort-blue focus-visible:ring-offset-2 disabled:opacity-50 disabled:cursor-not-allowed;
-    padding: 0.65rem 1.5rem;
     transition-property: background-color, border-color, color, box-shadow, opacity;
     transition-duration: var(--motion-duration-fast);
     transition-timing-function: var(--motion-ease-standard);
@@ -1181,7 +1155,6 @@
 
   .btn-subtle {
     @apply inline-flex items-center justify-center rounded-full font-medium focus:outline-none focus-visible:ring-2 focus-visible:ring-stratosort-blue focus-visible:ring-offset-2 disabled:opacity-50 disabled:cursor-not-allowed;
-    padding: 0.65rem 1.5rem;
     transition-property: background-color, border-color, color, box-shadow, opacity;
     transition-duration: var(--motion-duration-fast);
     transition-timing-function: var(--motion-ease-standard);
@@ -1199,7 +1172,6 @@
 
   .btn-success {
     @apply inline-flex items-center justify-center rounded-full font-medium focus:outline-none focus-visible:ring-2 focus-visible:ring-stratosort-blue focus-visible:ring-offset-2 disabled:opacity-50 disabled:cursor-not-allowed;
-    padding: 0.65rem 1.5rem;
     transition-property: background-color, border-color, color, box-shadow, transform, opacity;
     transition-duration: var(--motion-duration-fast);
     transition-timing-function: var(--motion-ease-standard);
@@ -1211,7 +1183,6 @@
       inset 0 1px 0 color-mix(in srgb, white 24%, transparent);
   }
   .btn-success:hover {
-    transform: translateY(-1px);
     box-shadow:
       0 12px 24px -4px color-mix(in srgb, var(--color-stratosort-success) 34%, transparent),
       0 2px 4px rgba(0, 0, 0, 0.16),
@@ -1227,7 +1198,6 @@
 
   .btn-danger {
     @apply inline-flex items-center justify-center rounded-full font-medium focus:outline-none focus-visible:ring-2 focus-visible:ring-stratosort-blue focus-visible:ring-offset-2 disabled:opacity-50 disabled:cursor-not-allowed;
-    padding: 0.65rem 1.5rem;
     transition-property: background-color, border-color, color, box-shadow, transform, opacity;
     transition-duration: var(--motion-duration-fast);
     transition-timing-function: var(--motion-ease-standard);
@@ -1239,7 +1209,6 @@
       inset 0 1px 0 color-mix(in srgb, white 24%, transparent);
   }
   .btn-danger:hover {
-    transform: translateY(-1px);
     box-shadow:
       0 12px 24px -4px color-mix(in srgb, var(--color-stratosort-danger) 34%, transparent),
       0 2px 4px rgba(0, 0, 0, 0.16),
@@ -1255,7 +1224,6 @@
 
   .btn-warning {
     @apply inline-flex items-center justify-center rounded-full font-medium focus:outline-none focus-visible:ring-2 focus-visible:ring-stratosort-warning focus-visible:ring-offset-2 disabled:opacity-50 disabled:cursor-not-allowed;
-    padding: 0.65rem 1.5rem;
     transition-property: background-color, border-color, color, box-shadow, transform, opacity;
     transition-duration: var(--motion-duration-fast);
     transition-timing-function: var(--motion-ease-standard);
@@ -1267,7 +1235,6 @@
       inset 0 1px 0 color-mix(in srgb, white 24%, transparent);
   }
   .btn-warning:hover {
-    transform: translateY(-1px);
     box-shadow:
       0 12px 24px -4px color-mix(in srgb, var(--color-stratosort-warning) 34%, transparent),
       0 2px 4px rgba(0, 0, 0, 0.16),
@@ -1283,7 +1250,6 @@
 
   .btn-info {
     @apply inline-flex items-center justify-center rounded-full font-medium focus:outline-none focus-visible:ring-2 focus-visible:ring-stratosort-blue focus-visible:ring-offset-2 disabled:opacity-50 disabled:cursor-not-allowed;
-    padding: 0.65rem 1.5rem;
     transition-property: background-color, border-color, color, box-shadow, transform, opacity;
     transition-duration: var(--motion-duration-fast);
     transition-timing-function: var(--motion-ease-standard);
@@ -1295,7 +1261,6 @@
       inset 0 1px 0 color-mix(in srgb, white 24%, transparent);
   }
   .btn-info:hover {
-    transform: translateY(-1px);
     box-shadow:
       0 12px 24px -4px color-mix(in srgb, var(--color-stratosort-blue) 34%, transparent),
       0 2px 4px rgba(0, 0, 0, 0.16),
@@ -1313,9 +1278,59 @@
     @apply inline-flex items-center;
   }
 
+  /*
+   * One height scale for every control, so a Button, an IconButton, an Input
+   * and a Select line up in a row: xs 28px, sm 32px, md 36px, lg 40px.
+   * These live in the components layer on purpose: a caller's utility
+   * (h-auto, px-0, w-full) always wins over them. While the sizes were
+   * utilities themselves, which of two height utilities won was down to
+   * Tailwind's ordering, and the secondary variant's border made md 46px
+   * beside a 44px primary.
+   */
+  .btn-size-xs {
+    @apply h-7 px-2.5 text-xs;
+  }
+  .btn-size-sm {
+    @apply h-8 px-3 text-sm;
+  }
+  .btn-size-md {
+    @apply h-9 px-4 text-sm;
+  }
+  .btn-size-lg {
+    @apply h-10 px-5 text-base;
+  }
+  .icon-btn-size-xs {
+    @apply h-7 w-7 text-xs;
+  }
+  .icon-btn-size-sm {
+    @apply h-8 w-8 text-sm;
+  }
+  .icon-btn-size-md {
+    @apply h-9 w-9 text-sm;
+  }
+  .icon-btn-size-lg {
+    @apply h-10 w-10 text-base;
+  }
+
+  /*
+   * Card padding, also in the components layer so a caller's p-0 / p-3 wins.
+   * As utilities, the sm: step (every window is wider than 640px) overrode
+   * whatever padding the caller set.
+   */
+  .card-pad {
+    @apply p-4 sm:p-6;
+  }
+  .card-pad-compact {
+    @apply p-3 sm:p-4;
+  }
+  .card-pad-hero {
+    @apply p-6 sm:p-8;
+  }
+
   .form-input-enhanced {
     @apply w-full rounded-xl border border-border-soft text-system-gray-900 placeholder-system-gray-500 shadow-sm focus:border-stratosort-blue/60 focus:ring-2 focus:ring-stratosort-blue/20;
-    @apply px-4 py-3;
+    /* The md control height, so a field and a button in one row line up. */
+    @apply h-9 px-3 text-sm;
     background-color: var(--surface-raised);
     transition-property: border-color, box-shadow, background-color;
     transition-duration: var(--motion-duration-fast);
@@ -1606,6 +1621,10 @@
     );
     border: 1px solid color-mix(in srgb, var(--color-stratosort-blue) 30%, transparent);
     color: var(--color-stratosort-blue);
+  }
+
+  .tooltip-enhanced.tooltip-in-dialog {
+    z-index: var(--z-dialog-tooltip);
   }
 
   .tooltip-enhanced {
@@ -2055,6 +2074,14 @@
    sat at z-auto while the tokens claimed 600). Only tokens consumed as
    classes need an entry; inline `style={{ zIndex: 'var(--z-…)' }}` sites
    read the theme variable directly. Guarded by test/ux/zIndexLayering. */
+/* Named radii: a card and a panel each have one curvature, whatever the variant. */
+@utility rounded-card {
+  border-radius: var(--radius-card);
+}
+@utility rounded-panel {
+  border-radius: var(--radius-panel);
+}
+
 @utility z-overlay {
   z-index: var(--z-overlay);
 }
@@ -2162,13 +2189,13 @@
 
   /* Standardized focus ring utility */
   .focus-ring {
-    @apply focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-stratosort-blue/80 focus-visible:ring-offset-2;
+    @apply focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-stratosort-blue/80 focus-visible:ring-offset-2 focus-visible:ring-offset-surface-primary;
   }
 
   /* Warning/danger variant — for destructive controls so the focus indicator
      matches the action's tone instead of the primary accent. */
   .focus-ring-warning {
-    @apply focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-stratosort-warning/80 focus-visible:ring-offset-2;
+    @apply focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-stratosort-warning/80 focus-visible:ring-offset-2 focus-visible:ring-offset-surface-primary;
   }
 
   /* Flex gap fallback for environments without flex gap support */

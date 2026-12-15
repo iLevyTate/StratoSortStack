@@ -126,6 +126,44 @@ const PhaseEnterAnnouncement = React.memo(function PhaseEnterAnnouncement({ curr
   );
 });
 
+// How long to wait for a lazily loaded phase to render its heading.
+const PHASE_HEADING_WAIT_MS = 1500;
+
+/**
+ * After a phase change, give keyboard focus to the new phase's heading when
+ * focus was lost: the Continue / Back button that started the change is gone,
+ * and focus had fallen to <body>, so Tab restarted at the title bar. A user
+ * who changed phase from the navigation bar keeps focus there.
+ * @param {string} currentPhase
+ */
+function usePhaseHeadingFocus(currentPhase) {
+  const isFirstRender = React.useRef(true);
+  React.useEffect(() => {
+    if (isFirstRender.current) {
+      isFirstRender.current = false;
+      return undefined;
+    }
+    const startedAt = Date.now();
+    let frame = 0;
+    const tryFocus = () => {
+      const active = document.activeElement;
+      const focusLost = !active || active === document.body || !active.isConnected;
+      if (!focusLost) return;
+      const heading = document.querySelector('#main-content h1');
+      if (heading instanceof HTMLElement) {
+        if (!heading.hasAttribute('tabindex')) heading.setAttribute('tabindex', '-1');
+        heading.focus({ preventScroll: true });
+        return;
+      }
+      if (Date.now() - startedAt < PHASE_HEADING_WAIT_MS) {
+        frame = requestAnimationFrame(tryFocus);
+      }
+    };
+    frame = requestAnimationFrame(tryFocus);
+    return () => cancelAnimationFrame(frame);
+  }, [currentPhase]);
+}
+
 function getPhaseLoadingMessage(phase) {
   switch (phase) {
     case PHASES?.WELCOME ?? 'welcome':
@@ -146,6 +184,7 @@ function getPhaseLoadingMessage(phase) {
 function PhaseRenderer() {
   const currentPhase = useAppSelector((state) => state.ui.currentPhase);
   const shouldReduceMotion = useReducedMotion();
+  usePhaseHeadingFocus(currentPhase);
 
   // Preload only the active and likely-next phases to keep startup light.
   React.useEffect(() => {

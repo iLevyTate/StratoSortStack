@@ -3,7 +3,7 @@
  *
  * Drives the app against a profile with the REAL local models (junctioned in)
  * to verify the "needs runtime/QA" backlog items in docs/BACKLOG_CHECKLIST.md:
- *   TX-02  AI Configuration expand does nothing
+ *   TX-02  AI configuration expand does nothing
  *   A3     Simple -> Advanced re-enables embedding/graph sections
  *   A2     Chat: no duplicated "tail" while streaming
  *   A1     Graph similarity edge label/thickness not stuck at 0%
@@ -98,7 +98,7 @@ test.describe('QA runtime repro (real models)', () => {
     await fsp.rm(docsDir, { recursive: true, force: true });
   });
 
-  test('TX-02: AI Configuration collapsible expands to visible content', async () => {
+  test('TX-02: AI configuration collapsible expands to visible content', async () => {
     const nav = new NavigationPage(window);
     expect(await nav.openSettings()).toBe(true);
 
@@ -111,7 +111,7 @@ test.describe('QA runtime repro (real models)', () => {
       if (await collapseAll.isVisible().catch(() => false)) await collapseAll.click();
     }
 
-    const aiConfigHeader = window.locator('button:has-text("AI Configuration")').first();
+    const aiConfigHeader = window.locator('button:has-text("AI configuration")').first();
     await expect(aiConfigHeader).toBeVisible({ timeout: 5000 });
     await aiConfigHeader.click();
     await window.waitForTimeout(400);
@@ -127,7 +127,7 @@ test.describe('QA runtime repro (real models)', () => {
         sample: text.slice(0, 400)
       };
     });
-    expect(revealed.ok, `expanded AI Configuration shows content: ${revealed.sample}`).toBe(true);
+    expect(revealed.ok, `expanded AI configuration shows content: ${revealed.sample}`).toBe(true);
     await window.keyboard.press('Escape');
   });
 

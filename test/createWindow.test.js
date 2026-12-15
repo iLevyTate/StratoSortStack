@@ -134,7 +134,7 @@ describe('createWindow', () => {
           width: 1440,
           height: 900,
           minWidth: 800,
-          minHeight: 600
+          minHeight: 520
         })
       );
     });

@@ -12,6 +12,8 @@ import {
   FolderPlus
 } from 'lucide-react';
 import { useAppSelector } from '../../store/hooks';
+import Button from '../ui/Button';
+import IconButton from '../ui/IconButton';
 import { joinPath } from '../../utils/platform';
 import { useMoveFilesToFolder } from './hooks/useMoveFilesToFolder';
 import { useAtlasRebuildPoll } from './hooks/useAtlasRebuildPoll';
@@ -1106,17 +1108,17 @@ function AtlasTabContent({ isActive, openFile, revealFile, setError, simpleMode 
 
         {/* Selection panel */}
         {selected.length > 0 && (
-          <div className="absolute top-2 right-2 rounded-lg bg-white/95 shadow-lg p-2 text-xs max-w-[260px]">
+          <div className="absolute top-2 right-2 surface-card rounded-lg shadow-lg p-2 text-xs text-system-gray-900 max-w-[260px]">
             <div className="flex items-center justify-between gap-compact mb-1">
               <span className="font-medium">{selected.length} selected</span>
-              <button
-                type="button"
+              <IconButton
+                size="xs"
+                variant="ghost"
                 onClick={() => applySelection([])}
                 title="Clear selection"
                 aria-label="Clear selection"
-              >
-                <X size={14} />
-              </button>
+                icon={<X size={14} />}
+              />
             </div>
 
             {selectedInfo?.kind === 'file' && (
@@ -1125,34 +1127,34 @@ function AtlasTabContent({ isActive, openFile, revealFile, setError, simpleMode 
                   {selectedInfo.label}
                 </div>
                 <div className="flex gap-1">
-                  <button
-                    type="button"
-                    className="px-2 py-1 rounded bg-stratosort-indigo text-white disabled:opacity-50"
+                  <Button
+                    size="xs"
+                    variant="primary"
                     disabled={!selectedInfo.path}
                     onClick={() => selectedInfo.path && openFile?.(selectedInfo.path)}
                   >
                     Open
-                  </button>
-                  <button
-                    type="button"
-                    className="px-2 py-1 rounded bg-system-gray-100 text-system-gray-700 disabled:opacity-50"
+                  </Button>
+                  <Button
+                    size="xs"
+                    variant="secondary"
                     disabled={!selectedInfo.path}
                     onClick={() => selectedInfo.path && revealFile?.(selectedInfo.path)}
                   >
-                    Reveal
-                  </button>
+                    Show in folder
+                  </Button>
                 </div>
 
                 {/* Ranked nearest neighbours; clicking one flies to it */}
                 <div className="mt-2 pt-1 border-t border-system-gray-200/80">
                   <div className="font-medium text-system-gray-500 mb-1">Similar files</div>
                   {isLoadingSimilar && (
-                    <div className="flex items-center gap-1 text-system-gray-400">
+                    <div className="flex items-center gap-1 text-system-gray-500">
                       <Loader2 size={12} className="animate-spin" /> Finding…
                     </div>
                   )}
                   {!isLoadingSimilar && similar && similar.items.length === 0 && (
-                    <div className="text-system-gray-400">No similar files found.</div>
+                    <div className="text-system-gray-500">No similar files found.</div>
                   )}
                   {!isLoadingSimilar && similar && similar.items.length > 0 && (
                     <div className="max-h-44 overflow-y-auto space-y-0.5">
@@ -1162,10 +1164,10 @@ function AtlasTabContent({ isActive, openFile, revealFile, setError, simpleMode 
                           type="button"
                           onClick={() => focusSimilarItem(item.id)}
                           title={item.path || item.label}
-                          className="w-full flex items-center justify-between gap-compact px-1.5 py-1 rounded text-left hover:bg-system-gray-100"
+                          className="w-full flex items-center justify-between gap-compact px-1.5 py-1 rounded text-left hover:bg-system-gray-100 focus-visible:outline-2 focus-visible:outline-stratosort-blue"
                         >
                           <span className="truncate text-system-gray-700">{item.label}</span>
-                          <span className="shrink-0 text-system-gray-400">
+                          <span className="shrink-0 text-system-gray-500">
                             {Math.round((item.score || 0) * 100)}%
                           </span>
                         </button>
@@ -1188,30 +1190,33 @@ function AtlasTabContent({ isActive, openFile, revealFile, setError, simpleMode 
                   selection
                 </div>
                 <div className="flex flex-wrap gap-1">
-                  <button
-                    type="button"
+                  <Button
+                    size="xs"
+                    variant="primary"
                     onClick={handleBulkMove}
                     disabled={isBulkWorking || selectedFileIds.length === 0}
-                    className="flex items-center gap-1 px-2 py-1 rounded bg-stratosort-indigo text-white disabled:opacity-50"
+                    leftIcon={<FolderInput size={12} />}
                   >
-                    <FolderInput size={12} /> Move…
-                  </button>
-                  <button
-                    type="button"
+                    Move…
+                  </Button>
+                  <Button
+                    size="xs"
+                    variant="secondary"
                     onClick={() => setTagDraft(tagDraft == null ? '' : null)}
                     disabled={isBulkWorking || selectedFileIds.length === 0}
-                    className="flex items-center gap-1 px-2 py-1 rounded bg-system-gray-100 text-system-gray-700 disabled:opacity-50"
+                    leftIcon={<Tags size={12} />}
                   >
-                    <Tags size={12} /> Tag…
-                  </button>
-                  <button
-                    type="button"
+                    Tag…
+                  </Button>
+                  <Button
+                    size="xs"
+                    variant="secondary"
                     onClick={() => setFolderDraft(folderDraft == null ? 'Atlas selection' : null)}
                     disabled={isBulkWorking || selectedFileIds.length === 0}
-                    className="flex items-center gap-1 px-2 py-1 rounded bg-system-gray-100 text-system-gray-700 disabled:opacity-50"
+                    leftIcon={<FolderPlus size={12} />}
                   >
-                    <FolderPlus size={12} /> Smart folder…
-                  </button>
+                    Smart Folder…
+                  </Button>
                 </div>
                 {tagDraft != null && (
                   <form onSubmit={handleBulkTag} className="flex gap-1">
@@ -1220,15 +1225,11 @@ function AtlasTabContent({ isActive, openFile, revealFile, setError, simpleMode 
                       onChange={(e) => setTagDraft(e.target.value)}
                       placeholder="tags, comma separated"
                       aria-label="Tags to apply"
-                      className="flex-1 min-w-0 px-1.5 py-1 rounded border border-system-gray-200 focus:outline-none focus:ring-1 focus:ring-stratosort-blue/40"
+                      className="flex-1 min-w-0 h-7 px-2 rounded-md border border-border-soft bg-transparent text-system-gray-900 placeholder-system-gray-500 focus:outline-none focus-visible:ring-2 focus-visible:ring-stratosort-blue/60"
                     />
-                    <button
-                      type="submit"
-                      disabled={isBulkWorking}
-                      className="px-2 py-1 rounded bg-stratosort-indigo text-white disabled:opacity-50"
-                    >
+                    <Button type="submit" size="xs" variant="primary" disabled={isBulkWorking}>
                       Apply
-                    </button>
+                    </Button>
                   </form>
                 )}
                 {folderDraft != null && (
@@ -1236,17 +1237,13 @@ function AtlasTabContent({ isActive, openFile, revealFile, setError, simpleMode 
                     <input
                       value={folderDraft}
                       onChange={(e) => setFolderDraft(e.target.value)}
-                      placeholder="Smart folder name"
-                      aria-label="Smart folder name"
-                      className="flex-1 min-w-0 px-1.5 py-1 rounded border border-system-gray-200 focus:outline-none focus:ring-1 focus:ring-stratosort-blue/40"
+                      placeholder="Smart Folder name"
+                      aria-label="Smart Folder name"
+                      className="flex-1 min-w-0 h-7 px-2 rounded-md border border-border-soft bg-transparent text-system-gray-900 placeholder-system-gray-500 focus:outline-none focus-visible:ring-2 focus-visible:ring-stratosort-blue/60"
                     />
-                    <button
-                      type="submit"
-                      disabled={isBulkWorking}
-                      className="px-2 py-1 rounded bg-stratosort-indigo text-white disabled:opacity-50"
-                    >
+                    <Button type="submit" size="xs" variant="primary" disabled={isBulkWorking}>
                       Create…
-                    </button>
+                    </Button>
                   </form>
                 )}
                 {bulkStatus && <div className="text-system-gray-500">{bulkStatus}</div>}
@@ -1304,7 +1301,7 @@ function AtlasTabContent({ isActive, openFile, revealFile, setError, simpleMode 
       </div>
 
       {!simpleMode && (
-        <p className="pt-2 text-micro text-system-gray-400">
+        <p className="pt-2 text-micro text-system-gray-500">
           Nearby points are semantically similar. Click a file to light up its neighbours,
           shift-drag to lasso-select for bulk moves and tags, or use arrow keys to walk the map. A
           file far from its folder colour may be mis-filed.

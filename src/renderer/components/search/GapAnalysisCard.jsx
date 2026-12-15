@@ -92,7 +92,7 @@ function CoverageSection({ icon: Icon, title, items, colorClass, onSend }) {
         <Text as="span" variant="tiny" className="font-semibold text-system-gray-600">
           {title}
         </Text>
-        <Text as="span" variant="tiny" className="text-system-gray-400">
+        <Text as="span" variant="tiny" className="text-system-gray-500">
           ({items.length})
         </Text>
       </div>
@@ -108,7 +108,7 @@ function CoverageSection({ icon: Icon, title, items, colorClass, onSend }) {
           >
             <span className={`w-1.5 h-1.5 rounded-full ${colorClass.replace('text-', 'bg-')}`} />
             {item.topic}
-            <span className="text-system-gray-400">{item.count}</span>
+            <span className="text-system-gray-500">{item.count}</span>
           </Button>
         ))}
         {hiddenCount > 0 ? (

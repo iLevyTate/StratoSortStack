@@ -15,6 +15,7 @@ export {
 export {
   getZoomBucket,
   getDefaultGraphFitViewOptions,
+  graphMotionMs,
   GRAPH_FIT_VIEW_MIN_ZOOM,
   GRAPH_FIT_VIEW_MAX_ZOOM,
   buildUndirectedEdgeKey,

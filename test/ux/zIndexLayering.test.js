@@ -40,6 +40,16 @@ describe('z-index layering (styles.css)', () => {
     expect(token('--z-modal-consent')).toBeGreaterThan(token('--z-modal'));
   });
 
+  // A tooltip on a control inside the dialog itself would otherwise be drawn
+  // behind it: every tooltip in Settings was hidden.
+  test('a tooltip inside an open dialog stacks above it and below toasts', () => {
+    expect(token('--z-dialog-tooltip')).toBeGreaterThan(token('--z-modal-consent'));
+    expect(token('--z-dialog-tooltip')).toBeLessThan(token('--z-toast'));
+    expect(css).toMatch(
+      /\.tooltip-enhanced\.tooltip-in-dialog\s*\{\s*z-index:\s*var\(--z-dialog-tooltip\);/
+    );
+  });
+
   test('page tooltips stay below modal scrims', () => {
     expect(token('--z-tooltip')).toBeLessThan(token('--z-modal'));
   });

@@ -34,7 +34,7 @@ describe('settingsSearch', () => {
     expect(matchSettingsSections('concurrency').sectionIds.has('settings-performance')).toBe(true);
   });
 
-  test('finds "Reanalyze all" under AI Configuration', () => {
+  test('finds "Reanalyze all" under AI configuration', () => {
     const { sectionIds, revealAdvanced } = matchSettingsSections('reanalyze');
     expect(sectionIds.has('settings-ai')).toBe(true);
     expect(revealAdvanced).toBe(true);
@@ -58,7 +58,7 @@ describe('settingsSearch', () => {
   });
 
   // What leaves the computer sits with the provider it goes to, in both modes.
-  test('finds the video keyframe and image switches under AI Provider', () => {
+  test('finds the video keyframe and image switches under AI provider', () => {
     for (const query of ['video keyframes', 'images', 'send images to cloud']) {
       const { sectionIds, revealAdvanced } = matchSettingsSections(query);
       expect(sectionIds.has('settings-ai-provider')).toBe(true);

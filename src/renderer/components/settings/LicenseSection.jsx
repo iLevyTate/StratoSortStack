@@ -94,7 +94,7 @@ function LicenseSection() {
             rows={2}
             spellCheck={false}
             autoComplete="off"
-            className="flex-1 rounded-lg border border-border-soft bg-system-gray-50 px-3 py-2 font-mono text-xs text-system-gray-800 placeholder:text-system-gray-400"
+            className="flex-1 rounded-lg border border-border-soft bg-system-gray-50 px-3 py-2 font-mono text-xs text-system-gray-800 placeholder:text-system-gray-500"
           />
           <Button
             variant="primary"

@@ -549,6 +549,11 @@ function OrganizePhase() {
     0,
     (selectedFiles.size > 0 ? selectedFiles.size : readyFilesCount) - inPlaceForMove.skipped
   );
+  // Why both Move buttons are off: the page's and the bulk bar's.
+  const moveBlockedReason =
+    inPlaceForMove.undecided > 0
+      ? 'Choose what happens to the files already in their folder first.'
+      : null;
   const [progressLinger, setProgressLinger] = React.useState(false);
   const wasOrganizingRef = useRef(false);
   useEffect(() => {
@@ -606,6 +611,9 @@ function OrganizePhase() {
 
   const approveSelectedFiles = useCallback(() => {
     if (selectedFiles.size === 0) return;
+    // handleOrganizeFiles refuses the run too, but only after the stale-file
+    // dialog and with the selection already cleared.
+    if (moveBlockedReason) return;
     const filesToProcess = unprocessedFiles.filter(
       (f) => f && f.analysis && selectedFiles.has(toCanonicalPath(f.path))
     );
@@ -625,7 +633,8 @@ function OrganizePhase() {
     addNotification,
     handleOrganizeFiles,
     setSelectedFiles,
-    moveAfterStaleCheck
+    moveAfterStaleCheck,
+    moveBlockedReason
   ]);
 
   // Not license-gated (CP-19): moving already-analyzed files is the user's
@@ -708,7 +717,7 @@ function OrganizePhase() {
     >
       {/* Header */}
       <Stack className="text-center flex-shrink-0" gap="compact">
-        <Heading as="h1" variant="display">
+        <Heading as="h1" variant="h2">
           Review & <span className="text-gradient">Organize</span>
         </Heading>
         <Text variant="lead" className="max-w-xl mx-auto">
@@ -791,10 +800,13 @@ function OrganizePhase() {
               variant="secondary"
               size="sm"
               onClick={() => setShowFoldersModal(true)}
-              aria-label={`View ${safeSmartFolders.length} smart folders`}
+              aria-label={`View ${safeSmartFolders.length} Smart ${safeSmartFolders.length === 1 ? 'Folder' : 'Folders'}`}
             >
               <FolderOpen className="w-4 h-4" aria-hidden="true" />
-              <span>{safeSmartFolders.length} Smart Folders</span>
+              <span>
+                {safeSmartFolders.length} Smart{' '}
+                {safeSmartFolders.length === 1 ? 'Folder' : 'Folders'}
+              </span>
             </Button>
           )}
           <Button
@@ -854,6 +866,7 @@ function OrganizePhase() {
               onApplyBulkCategory={applyBulkCategoryChange}
               smartFolders={safeSmartFolders}
               isProcessing={isOrganizing}
+              approveDisabledReason={moveBlockedReason}
             />
           </Card>
         )}
@@ -863,7 +876,7 @@ function OrganizePhase() {
           <div className="flex items-center justify-between px-6 py-4 border-b border-border-soft/70 bg-system-gray-100/75 flex-shrink-0">
             <div className="flex items-center gap-cozy">
               <Heading as="h2" variant="h5">
-                Files ready for organization
+                Ready to organize
               </Heading>
               {unprocessedFiles.length > 0 && (
                 // A plain span: Text's tiny variant adds text-system-gray-500,
@@ -1077,11 +1090,7 @@ function OrganizePhase() {
                       inPlaceForMove.undecided > 0 ||
                       moveCount === 0
                     }
-                    title={
-                      inPlaceForMove.undecided > 0
-                        ? 'Choose what happens to the files already in their folder first.'
-                        : undefined
-                    }
+                    title={moveBlockedReason || undefined}
                     isLoading={isOrganizing}
                   >
                     {isOrganizing ? (
@@ -1113,7 +1122,7 @@ function OrganizePhase() {
           size="md"
           className="w-full sm:w-auto min-w-[180px]"
         >
-          ← Back to Discovery
+          ← Back to Discover
         </Button>
         <Button
           onClick={() => actions.advancePhase(PHASES?.COMPLETE ?? 'complete')}

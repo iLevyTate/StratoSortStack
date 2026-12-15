@@ -48,7 +48,7 @@ async function expandSettingsCollapsibleByHeading(window, headingText) {
     .locator('section')
     .filter({ has: window.locator(`h3:has-text("${headingText}")`) })
     .first();
-  const expand = section.locator('button[aria-label="Expand section"]');
+  const expand = section.locator('h3 button[aria-expanded="false"]');
   if (
     (await expand.count()) > 0 &&
     (await expand

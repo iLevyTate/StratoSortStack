@@ -176,7 +176,7 @@ test.describe('Settings Backup & Restore — UI', () => {
     const sections = await window.evaluate(() => {
       const body = document.body.textContent || '';
       return {
-        hasAIConfig: body.includes('AI Configuration') || body.includes('AI Engine'),
+        hasAIConfig: body.includes('AI configuration') || body.includes('AI Engine'),
         hasPerformance: body.includes('Performance'),
         hasDefaultLocations:
           body.includes('Default Location') || body.includes('Default locations'),

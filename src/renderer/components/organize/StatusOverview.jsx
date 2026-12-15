@@ -20,7 +20,7 @@ const StatusOverview = memo(function StatusOverview({
             variant="tiny"
             className="font-semibold text-stratosort-blue/80 uppercase tracking-wide"
           >
-            Ready to Organize
+            Ready to organize
           </Text>
         </div>
         <Heading as="div" variant="h3" className="text-stratosort-blue">

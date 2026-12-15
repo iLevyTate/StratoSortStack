@@ -129,7 +129,7 @@ async function renderLoaded() {
     render(<SetupPhase />);
   });
   expect(screen.getAllByTestId('folder-item')).toHaveLength(mockFolders.length);
-  return screen.getByRole('button', { name: 'Continue to Discovery' });
+  return screen.getByRole('button', { name: 'Continue to Discover' });
 }
 
 function badgeTexts() {

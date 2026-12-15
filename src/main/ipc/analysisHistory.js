@@ -341,7 +341,7 @@ function registerAnalysisHistoryIpc(servicesOrParams) {
               : [{ name: 'JSON Files', extensions: ['json'] }];
 
           const { filePath, canceled } = await dialog.showSaveDialog(win, {
-            title: 'Export Analysis History',
+            title: 'Export analysis history',
             defaultPath,
             filters
           });

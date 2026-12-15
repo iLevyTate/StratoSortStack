@@ -18,7 +18,10 @@ function BulkOperations({
   setBulkCategory,
   onApplyBulkCategory,
   smartFolders = [],
-  isProcessing = false
+  isProcessing = false,
+  // Why "Move selected" is off, shown as its tooltip; the same rule as the
+  // page's Move button, so the two never disagree.
+  approveDisabledReason = null
 }) {
   const selectableFolders = useMemo(() => getSelectableSmartFolders(smartFolders), [smartFolders]);
 
@@ -48,9 +51,15 @@ function BulkOperations({
 
         {selectedCount > 0 && (
           <Inline gap="cozy">
-            <Button onClick={onApproveSelected} variant="primary" size="sm" disabled={isProcessing}>
-              <Check className="w-4 h-4" aria-hidden="true" />
-              {isProcessing ? 'Processing...' : 'Approve selected'}
+            <Button
+              onClick={onApproveSelected}
+              variant="primary"
+              size="sm"
+              disabled={isProcessing || Boolean(approveDisabledReason)}
+              title={approveDisabledReason || undefined}
+              leftIcon={<Check className="w-4 h-4" aria-hidden="true" />}
+            >
+              {isProcessing ? 'Moving…' : 'Move selected'}
             </Button>
             <Button onClick={() => setBulkEditMode(!bulkEditMode)} variant="secondary" size="sm">
               <Pencil className="w-4 h-4" aria-hidden="true" />
@@ -119,6 +128,7 @@ BulkOperations.propTypes = {
   selectedCount: PropTypes.number,
   onSelectAll: PropTypes.func,
   onApproveSelected: PropTypes.func,
+  approveDisabledReason: PropTypes.string,
   bulkEditMode: PropTypes.bool,
   setBulkEditMode: PropTypes.func,
   bulkCategory: PropTypes.string,

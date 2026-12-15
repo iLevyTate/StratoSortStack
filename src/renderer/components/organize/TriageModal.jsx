@@ -316,7 +316,7 @@ export default function TriageModal({
               className="scrollbar-thin scrollbar-thumb-system-gray-300 scrollbar-track-transparent"
             />
           ) : (
-            <div className="flex flex-col items-center justify-center h-full text-system-gray-400">
+            <div className="flex flex-col items-center justify-center h-full text-system-gray-500">
               <FileText className="w-12 h-12 mb-2 opacity-50" />
               <Text>No files to review</Text>
             </div>

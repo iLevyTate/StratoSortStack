@@ -191,7 +191,7 @@ describe('SetupPhase destination advice', () => {
         /"GSC" is inside another Smart Folder, "Test Folder"\. Files sorted into "Test Folder" will sit next to the "GSC" folder\./
       )
     ).toBeInTheDocument();
-    expect(screen.getByText('Continue to Discovery')).not.toBeDisabled();
+    expect(screen.getByText('Continue to Discover')).not.toBeDisabled();
   });
 
   test('no nesting note for side-by-side folders', async () => {

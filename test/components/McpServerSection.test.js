@@ -2,7 +2,7 @@
  * @jest-environment jsdom
  */
 import React from 'react';
-import { render, screen, fireEvent, waitFor, act } from '@testing-library/react';
+import { render, screen, fireEvent, waitFor, act, within } from '@testing-library/react';
 import { Provider } from 'react-redux';
 import { configureStore } from '@reduxjs/toolkit';
 import '@testing-library/jest-dom';
@@ -96,7 +96,7 @@ describe('McpServerSection', () => {
 
   test('renders title and description', () => {
     renderSection({});
-    expect(screen.getByRole('heading', { name: /MCP Server/i })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: /MCP server/i })).toBeInTheDocument();
     expect(screen.getByText(/Let Claude, Cursor, Zed/i)).toBeInTheDocument();
   });
 
@@ -209,6 +209,10 @@ describe('McpServerSection', () => {
     );
     const rotateButton = screen.getByRole('button', { name: /Rotate/i });
     fireEvent.click(rotateButton);
+    // The app's own confirm dialog, not window.confirm.
+    const dialog = await screen.findByRole('dialog');
+    expect(global.window.confirm).not.toHaveBeenCalled();
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Rotate token' }));
     await waitFor(() => {
       expect(addNotification).toHaveBeenCalledWith('Token rotated.', 'success');
     });

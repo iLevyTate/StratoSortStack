@@ -454,7 +454,7 @@ function TierSection({
 
       {!collapsed && groups.length === 0 && (
         <div className="px-4 pb-4">
-          <Text variant="small" className="text-system-gray-400">
+          <Text variant="small" className="text-system-gray-500">
             No {cfg.label.toLowerCase()} found.
           </Text>
         </div>
@@ -762,7 +762,7 @@ export default function DuplicateResolutionModal({
         )}
 
         {normalizedGroups.length === 0 ? (
-          <div className="flex flex-col items-center justify-center h-full text-system-gray-400">
+          <div className="flex flex-col items-center justify-center h-full text-system-gray-500">
             <Check className="w-12 h-12 mb-2 text-stratosort-success opacity-50" />
             <Text>No duplicates found!</Text>
           </div>

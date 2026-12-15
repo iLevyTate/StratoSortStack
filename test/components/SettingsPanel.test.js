@@ -219,7 +219,7 @@ jest.mock('../../src/renderer/components/settings/DiagnosticsLogsSection', () =>
   <div>Diagnostics Logs Section</div>
 ));
 jest.mock('../../src/renderer/components/settings/AIProviderSection', () => () => (
-  <div>AI Provider Section</div>
+  <div>AI provider Section</div>
 ));
 jest.mock('../../src/renderer/components/settings/CloudContentSection', () => () => (
   <div>Sent To Cloud Section</div>

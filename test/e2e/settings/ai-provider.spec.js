@@ -1,5 +1,5 @@
 /**
- * AI Provider Configuration E2E Tests (T24)
+ * AI provider Configuration E2E Tests (T24)
  *
  * Verifies the multi-provider AI flow end-to-end through the real preload
  * bridge: paste API key → key persisted → set default → routing applied →
@@ -11,13 +11,13 @@
  * IPC bridge, persistence, and renderer-state plumbing that unit tests
  * can't.
  *
- * Run: npm run test:e2e -- --grep "AI Provider"
+ * Run: npm run test:e2e -- --grep "AI provider"
  */
 
 const { test, expect } = require('@playwright/test');
 const { launchApp, closeApp, waitForAppReady } = require('../helpers/electronApp');
 
-test.describe('AI Provider — IPC bridge', () => {
+test.describe('AI provider — IPC bridge', () => {
   let app;
   let window;
 
@@ -176,7 +176,7 @@ test.describe('AI Provider — IPC bridge', () => {
   });
 });
 
-test.describe('AI Provider — Settings UI', () => {
+test.describe('AI provider — Settings UI', () => {
   let app;
   let window;
 

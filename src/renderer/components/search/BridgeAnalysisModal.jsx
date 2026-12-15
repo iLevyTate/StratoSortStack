@@ -180,7 +180,7 @@ export default function BridgeAnalysisModal({
               </div>
             ))}
             {enrichedBridges.length === 0 && (
-              <div className="text-center py-8 text-system-gray-400">
+              <div className="text-center py-8 text-system-gray-500">
                 <Network className="w-8 h-8 mx-auto mb-2 opacity-50" />
                 <Text variant="small">No bridges found.</Text>
               </div>
@@ -316,7 +316,7 @@ export default function BridgeAnalysisModal({
               </div>
             </div>
           ) : (
-            <div className="flex flex-col items-center justify-center h-full text-system-gray-400">
+            <div className="flex flex-col items-center justify-center h-full text-system-gray-500">
               <Text>Select a connection to view details.</Text>
             </div>
           )}

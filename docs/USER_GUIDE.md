@@ -206,7 +206,12 @@ Tip: If you need maximum compatibility across apps and systems, prefer `kebab-ca
 {% include figure image_path="/assets/e2e-screenshots/36_knowledge_os_indexed.webp" alt="Knowledge OS Search" caption="Search files by meaning, not just keywords." %}
 
 Open **Knowledge OS** with **Ctrl+K** (Windows/Linux) or **Cmd+K** (macOS), or the Knowledge OS
-button in the nav.
+button in the nav. To open search while another program is in front, turn on **Settings →
+Application → Search from any app**; **Ctrl+Shift+F** (**Cmd+Shift+F**) then works from anywhere. It
+is off by default because, while it is on, other programs cannot use that shortcut.
+
+Zoom the whole app with **Ctrl+=** / **Ctrl+-** and reset with **Ctrl+0** (**Cmd** on macOS), or
+from the **View** menu.
 
 Tabs:
 

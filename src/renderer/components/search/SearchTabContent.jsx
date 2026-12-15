@@ -124,7 +124,7 @@ export default function SearchTabContent({
           <Text
             as="div"
             variant="tiny"
-            className="flex items-center gap-compact text-system-gray-400 shrink-0"
+            className="flex items-center gap-compact text-system-gray-500 shrink-0"
           >
             <RefreshCw className="h-4 w-4 animate-spin" />
             <span>Searching...</span>
@@ -447,7 +447,7 @@ export default function SearchTabContent({
                       </Text>
                     ))}
                     {tags.length > 6 && (
-                      <Text as="span" variant="tiny" className="text-system-gray-400">
+                      <Text as="span" variant="tiny" className="text-system-gray-500">
                         +{tags.length - 6} more
                       </Text>
                     )}
@@ -468,7 +468,7 @@ export default function SearchTabContent({
                     <Text
                       as="div"
                       variant="tiny"
-                      className="uppercase text-system-gray-400 font-semibold mb-1 tracking-wider"
+                      className="uppercase text-system-gray-500 font-semibold mb-1 tracking-wider"
                     >
                       Content Preview
                     </Text>

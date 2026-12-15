@@ -169,6 +169,9 @@ const DEFAULT_SETTINGS = {
   // Floating Live Activity panel (Settings → Diagnostics, Ctrl/Cmd+Shift+L).
   // Off by default: nothing is streamed from the logger while it is closed.
   showLiveActivity: false,
+  // Ctrl/Cmd+Shift+F opens search from any app (Settings → Application). Off
+  // by default: a global shortcut takes the key from every other program.
+  globalSearchShortcut: false,
   // Advanced-mode values parked while Simple mode is on. Simple mode
   // enforces SIMPLE_MODE_ENFORCED_VALUES over five hidden controls; the
   // user's own choices for those controls are kept here and put back when

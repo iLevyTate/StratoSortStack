@@ -266,7 +266,7 @@ function CompletePhase() {
             ease: [0.22, 1, 0.36, 1]
           }}
         >
-          <Heading as="h1" variant="display">
+          <Heading as="h1" variant="h2">
             Organization <span className="text-gradient">Complete</span>
           </Heading>
         </motion.div>

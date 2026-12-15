@@ -24,7 +24,7 @@ const ScopeItem = memo(function ScopeItem({ item, onRemove }) {
           <span className="text-sm font-medium truncate" title={item.path}>
             {item.name || 'Unknown'}
           </span>
-          <span className="text-xs text-system-gray-400 truncate">
+          <span className="text-xs text-system-gray-500 truncate">
             {formatDisplayPath(item.path, { redact: redactPaths, segments: 1 })}
           </span>
         </div>
@@ -169,7 +169,7 @@ export default function DocumentScopePanel({
         }`}
       >
         {scope.length === 0 ? (
-          <div className="flex flex-col items-center justify-center h-full text-center p-4 text-system-gray-400">
+          <div className="flex flex-col items-center justify-center h-full text-center p-4 text-system-gray-500">
             <FolderInput className="w-8 h-8 mb-2 opacity-20" />
             <Text variant="tiny" className="mb-2">
               Drag files or folders here to limit chat to specific documents.
