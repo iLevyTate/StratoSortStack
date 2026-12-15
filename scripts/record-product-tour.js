@@ -1859,7 +1859,7 @@ async function run() {
       await hold(window, 600);
       await shot(window, '02-setup-smart-folders');
 
-      const continueDiscover = window.getByRole('button', { name: /Continue to Discovery/i });
+      const continueDiscover = window.getByRole('button', { name: /Continue to Discover/i });
       if (await continueDiscover.isVisible().catch(() => false)) {
         await moveAndClick(window, continueDiscover);
       } else {

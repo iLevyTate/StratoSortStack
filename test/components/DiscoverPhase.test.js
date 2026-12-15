@@ -228,7 +228,7 @@ describe('DiscoverPhase premium guidance', () => {
     render(<DiscoverPhase />);
 
     expect(screen.getByText(/Step 3 of 5/i)).toBeInTheDocument();
-    expect(screen.getByText(/Files ready for review/i)).toBeInTheDocument();
+    expect(screen.getByText(/^Ready to organize$/i)).toBeInTheDocument();
   });
 
   test('the naming button says how files will be renamed', () => {

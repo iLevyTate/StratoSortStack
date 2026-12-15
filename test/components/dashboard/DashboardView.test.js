@@ -443,12 +443,14 @@ describe('DashboardView', () => {
       ).toBeInTheDocument();
     });
 
-    // Files waiting for the user are not work in progress.
-    test('ready files read "to review", never "in progress" or "in flight"', () => {
+    // Files waiting for the user are not work in progress, and the count is
+    // said once: the hero chip and the stage, not a badge and a footer too.
+    test('ready files read "ready to organize" once, never "in progress" or "in flight"', () => {
       setupState({ fileStats: { total: 273, ready: 273, failed: 0, pending: 0 } });
       render(<DashboardView />);
-      expect(screen.getByText('273 to review')).toBeInTheDocument();
-      expect(screen.getByText('273 files not organized yet')).toBeInTheDocument();
+      expect(screen.getAllByText('273 ready to organize')).toHaveLength(1);
+      expect(screen.queryByText(/not organized yet/)).not.toBeInTheDocument();
+      expect(screen.queryByText(/to review/)).not.toBeInTheDocument();
       expect(screen.queryByText(/in progress|in flight/)).not.toBeInTheDocument();
     });
 
@@ -458,10 +460,11 @@ describe('DashboardView', () => {
       expect(screen.getByText('4 to analyze')).toBeInTheDocument();
     });
 
-    test('one waiting file reads in the singular', () => {
-      setupState({ fileStats: { total: 1, ready: 1, failed: 0, pending: 0 } });
+    // The footer total is news only when files sit in both stages.
+    test('with files in both stages the footer gives the total not organized', () => {
+      setupState({ fileStats: { total: 3, ready: 2, failed: 0, pending: 1 } });
       render(<DashboardView />);
-      expect(screen.getByText('1 file not organized yet')).toBeInTheDocument();
+      expect(screen.getByText('3 files not organized yet')).toBeInTheDocument();
     });
 
     test('files the last run did not move are counted in the footer and lead to Organize', () => {
@@ -531,7 +534,6 @@ describe('DashboardView', () => {
       render(<DashboardView />);
       expect(screen.queryByRole('alert')).not.toBeInTheDocument();
       expect(screen.queryByText(/failed/)).not.toBeInTheDocument();
-      expect(screen.getByText('3 files not organized yet')).toBeInTheDocument();
     });
 
     test('the failed alert uses singular wording for a single failure', () => {
@@ -866,9 +868,11 @@ describe('DashboardView', () => {
   });
 
   describe('quick actions and routing semantics', () => {
-    test('renders the three quick actions', () => {
+    // "Add files" is the hero's primary action; a second tile for it made
+    // three ways to add files on one screen.
+    test('renders the quick actions without repeating the hero Add files', () => {
       render(<DashboardView />);
-      expect(screen.getByText('Add & analyze files')).toBeInTheDocument();
+      expect(screen.queryByText('Add & analyze files')).not.toBeInTheDocument();
       expect(screen.getByText('Review & organize')).toBeInTheDocument();
       expect(screen.getByText('Manage smart folders')).toBeInTheDocument();
     });
@@ -974,9 +978,9 @@ describe('DashboardView', () => {
         setupState({ currentPhase: 'welcome' });
         render(<DashboardView />);
 
-        // "Add & analyze files" routes to discover in one move; it must not
-        // also take the hub detour (no ['discover','discover']).
-        fireEvent.click(buttonFor('Add & analyze files'));
+        // "Add files" routes to discover in one move; it must not also take
+        // the hub detour (no ['discover','discover']).
+        fireEvent.click(buttonFor('Add files'));
         expect(phasePayloads()).toEqual(['discover']);
       } finally {
         jest.runOnlyPendingTimers();
@@ -984,18 +988,18 @@ describe('DashboardView', () => {
       }
     });
 
-    test('Add & analyze files opens the real file picker; on the current phase it only switches the view mode', () => {
+    test('Add files opens the real file picker; on the current phase it only switches the view mode', () => {
       jest.useFakeTimers();
       const dispatchSpy = jest.spyOn(window, 'dispatchEvent');
       try {
         setupState({ currentPhase: 'discover' });
         render(<DashboardView />);
 
-        fireEvent.click(buttonFor('Add & analyze files'));
+        fireEvent.click(buttonFor('Add files'));
         // Already on discover, so no redundant setPhase — only the view-mode flip.
         expect(mockDispatch).toHaveBeenCalledWith({ type: 'ui/setViewMode', payload: 'phased' });
         expect(phasePayloads()).toEqual([]);
-        // Its description ("Pick files...") promises a picker, so the bridge fires.
+        // "Add files" promises a picker, so the bridge fires.
         jest.runOnlyPendingTimers();
         const events = dispatchSpy.mock.calls.map(([e]) => e.type);
         expect(events).toContain('app:select-files');

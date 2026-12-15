@@ -604,7 +604,7 @@ function SetupPhase() {
     >
       {/* Header */}
       <Stack className="text-center flex-shrink-0" gap="compact">
-        <Heading as="h1" variant="display">
+        <Heading as="h1" variant="h2">
           Configure <span className="text-gradient">Smart Folders</span>
         </Heading>
         <Text variant="lead" className="max-w-xl mx-auto">
@@ -711,13 +711,23 @@ function SetupPhase() {
 
         <Inline gap="default">
           {smartFolders.length > 0 && (
-            <Button onClick={handleResetToDefaults} variant="ghost" size="sm">
-              <RotateCcw className="w-4 h-4 mr-1.5" />
+            <Button
+              onClick={handleResetToDefaults}
+              variant="ghost"
+              size="sm"
+              leftIcon={<RotateCcw className="w-4 h-4" />}
+            >
               Reset to defaults
             </Button>
           )}
-          <Button onClick={handleOpenAddModal} variant="primary" size="sm">
-            <Plus className="w-4 h-4 mr-1.5" />
+          {/* Primary only until a folder exists: after that, Continue is the
+              one primary action on the page. */}
+          <Button
+            onClick={handleOpenAddModal}
+            variant={smartFolders.length > 0 ? 'secondary' : 'primary'}
+            size="sm"
+            leftIcon={<Plus className="w-4 h-4" />}
+          >
             Add folder
           </Button>
         </Inline>
@@ -906,7 +916,7 @@ function SetupPhase() {
           aria-describedby={onlyFallbackFolder && !isLoading ? FALLBACK_ONLY_NOTE_ID : undefined}
           disabled={isLoading || smartFolders.length === 0}
         >
-          {isLoading ? 'Loading...' : 'Continue to Discovery'}
+          {isLoading ? 'Loading...' : 'Continue to Discover'}
         </Button>
       </ActionBar>
 

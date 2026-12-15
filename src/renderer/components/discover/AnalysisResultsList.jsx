@@ -346,7 +346,7 @@ const AnalysisResultRow = memo(function AnalysisResultRow({ index, style, data }
           onClick={stopPropAnd(() => handleAction?.('remove', file.path))}
           leftIcon={<Trash2 className="w-4 h-4 shrink-0" />}
         >
-          Remove from List
+          Remove from list
         </Button>
       </div>,
       document.body
@@ -437,8 +437,8 @@ const AnalysisResultRow = memo(function AnalysisResultRow({ index, style, data }
           {file.analysis?.isFallback && (
             <Text variant="tiny" className="text-stratosort-warning">
               {file.analysis?.analysisWarning
-                ? `Limited analysis (${String(file.analysis.analysisWarning).slice(0, 200)}). Suggested names may not match full vision output; check AI settings or re-analyze.`
-                : 'Limited analysis: suggested names may not match full vision output. Check AI settings or re-analyze after fixing models.'}
+                ? `Limited analysis (${String(file.analysis.analysisWarning).slice(0, 200)}). Suggested names may not match full vision output; check AI settings or reanalyze.`
+                : 'Limited analysis: suggested names may not match full vision output. Check AI settings or reanalyze after fixing models.'}
             </Text>
           )}
         </div>

@@ -116,7 +116,7 @@ test.describe('Full Pipeline — Analysis to Organize', () => {
       return {
         hasReviewOrganize: body.includes('Review') && body.includes('Organize'),
         hasSmartFolders: body.includes('Smart Folder'),
-        hasReadyForOrganization: body.includes('Files ready for organization'),
+        hasReadyForOrganization: body.includes('Ready to organize'),
         hasNoFilesReady: body.includes('No files ready yet')
       };
     });

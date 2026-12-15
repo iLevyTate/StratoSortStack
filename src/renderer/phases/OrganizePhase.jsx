@@ -717,7 +717,7 @@ function OrganizePhase() {
     >
       {/* Header */}
       <Stack className="text-center flex-shrink-0" gap="compact">
-        <Heading as="h1" variant="display">
+        <Heading as="h1" variant="h2">
           Review & <span className="text-gradient">Organize</span>
         </Heading>
         <Text variant="lead" className="max-w-xl mx-auto">
@@ -876,7 +876,7 @@ function OrganizePhase() {
           <div className="flex items-center justify-between px-6 py-4 border-b border-border-soft/70 bg-system-gray-100/75 flex-shrink-0">
             <div className="flex items-center gap-cozy">
               <Heading as="h2" variant="h5">
-                Files ready for organization
+                Ready to organize
               </Heading>
               {unprocessedFiles.length > 0 && (
                 // A plain span: Text's tiny variant adds text-system-gray-500,
@@ -1122,7 +1122,7 @@ function OrganizePhase() {
           size="md"
           className="w-full sm:w-auto min-w-[180px]"
         >
-          ← Back to Discovery
+          ← Back to Discover
         </Button>
         <Button
           onClick={() => actions.advancePhase(PHASES?.COMPLETE ?? 'complete')}
