@@ -7,6 +7,11 @@ StratoSort Stack is free for **personal and other noncommercial** use under the
 not a permitted noncommercial purpose under that license) requires a separate paid license from
 Kennedy Applied Sciences, Inc.
 
+This page summarizes our terms and how we read the license. It does not grant or remove any rights.
+The [LICENSE](https://github.com/iLevyTate/StratoSortStack/blob/main/LICENSE) governs free use, and
+the written license agreement you accept at purchase governs a commercial license. If this page and
+either of those differ, they control. This page is not legal advice.
+
 ## Price
 
 | Item                   | Price                                             |
@@ -14,13 +19,17 @@ Kennedy Applied Sciences, Inc.
 | Commercial license     | **$99 per seat, paid once**                       |
 | Updates                | 12 months of updates included                     |
 | Further updates        | Optional: $49 per seat for each further 12 months |
-| Veteran-owned business | 20% off                                           |
+| Veteran-owned business | 20% off, with proof of veteran ownership          |
 | Subscription           | None. There are no recurring charges              |
 
 A seat is licensed to one organization and covers one person using StratoSort on their own computer.
 The key never expires: the builds released during your update window keep working for as long as you
 use them. Builds released after the window still run, and Settings shows a notice that the key does
 not cover them; renew if you want to use those builds commercially.
+
+Prices are in US dollars and do not include sales or other taxes, which we add to the invoice where
+the law requires. Prices can change; the price on your invoice is the one you pay. For the veteran
+discount, send proof of majority veteran ownership, such as an SBA VetCert certification.
 
 ## Organizations
 
@@ -43,9 +52,9 @@ narrowly:
   their work for another organization, so each organization that does not qualify needs its own
   seat.
 
-If it is not clear that your organization qualifies, treat the use as commercial until we confirm
-otherwise in writing. To ask, email us what the organization is and what it does, with proof of its
-status (for example a charity registration or IRS determination letter).
+If it is not clear that your organization qualifies, we consider the use commercial unless we
+confirm otherwise in writing. To ask, email us what the organization is and what it does, with proof
+of its status (for example a charity registration or IRS determination letter).
 
 ## Evaluating before you buy
 
@@ -57,6 +66,7 @@ written permission first. Email us and we will grant it on these terms:
 - One computer per evaluation
 - Test documents only; no client work or production use during the evaluation
 - After 30 days, buy a license or stop using it for the organization’s work
+- The software is provided as is during the evaluation, with no warranty and no support commitment
 
 Nothing is charged and nothing needs to be activated.
 
@@ -73,10 +83,10 @@ Email **contact@kennedyappliedsciences.com** with:
 - Organization name
 - Number of seats
 - Whether you need a commercial license to the source, the packaged app, or both
-- Whether the business is veteran-owned
+- Whether the business is veteran-owned (and proof, if so)
 
-We reply with a quote and an invoice. Nothing is charged until you pay the invoice, and your key
-arrives by email after payment.
+We reply with a quote, the license agreement and an invoice. Nothing is charged until you pay the
+invoice, and your key arrives by email after payment.
 
 ## In the app
 
