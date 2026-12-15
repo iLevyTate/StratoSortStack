@@ -68,11 +68,14 @@ do on your behalf.
 
 ### Documentation
 
-- **Commercial license terms published.** `docs/COMMERCIAL.md` now lists the price ($99 per seat,
-  paid once, 12 months of updates, optional $49 renewal, 20% off for veteran-owned businesses), a
-  narrow reading of which organizations qualify for free use, and the terms of a 30-day evaluation
-  by written permission. It also corrects where the License card lives: **Settings → Application →
-  License**.
+- **Licensing terms published, and small businesses are now free.** A business with fewer than 10
+  people and under $1,000,000 in revenue may use StratoSort for its own work at no cost, under the
+  new `SMALL-BUSINESS.md` permission. Larger organizations need an organization license, priced by
+  quote, with priority email support (a first reply targeted within 2 business days) and a 30-day
+  refund. An optional $99 supporter license is available to anyone who wants a key and an invoice.
+  `docs/COMMERCIAL.md` sets out who is free, who pays, the 20% veteran-owned discount and the terms
+  of a 30-day evaluation by written permission. It also corrects where the License card lives:
+  **Settings → Application → License**.
 
 ## [5.4.2] - 2026-12-09
 

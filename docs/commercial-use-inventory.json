@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-15T07:08:38.912Z",
+  "generatedAt": "2026-12-15T13:39:13.030Z",
   "projectLicense": {
     "riskLevel": "allowed",
     "reason": "Project license is PolyForm Noncommercial 1.0.0 for personal/noncommercial use. Commercial rights are sold separately; third-party dependency obligations remain governed by their own licenses.",
@@ -22924,6 +22924,10 @@
       {
         "from": "LICENSE",
         "to": "LICENSE"
+      },
+      {
+        "from": "SMALL-BUSINESS.md",
+        "to": "SMALL-BUSINESS.md"
       },
       {
         "from": "PRIVACY.md",

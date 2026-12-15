@@ -3,7 +3,8 @@
  * Offline commercial-license status.
  *
  * StratoSort is free for personal and noncommercial use under PolyForm
- * Noncommercial 1.0.0; commercial use is sold separately as a signed key.
+ * Noncommercial 1.0.0, and for small businesses under SMALL-BUSINESS.md;
+ * larger organizations buy a license, delivered as a signed key.
  * This service only reports which of those applies. Nothing in the app is
  * gated on it: there is no trial, no expiry and no feature that stops working.
  *
@@ -34,7 +35,7 @@ const KEY_PREFIX = 'SSORT1-';
 const LICENSE_FILE = 'license.json';
 
 const LICENSE_STATES = Object.freeze({
-  /** No commercial key: free for personal and noncommercial use. */
+  /** No key: free for personal, noncommercial and small-business use. */
   FREE: 'free',
   LICENSED: 'licensed',
   VERSION_NOT_COVERED: 'version_not_covered'

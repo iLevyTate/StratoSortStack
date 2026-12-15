@@ -136,6 +136,7 @@ function buildCommercialInquiryMailtoUrl(info = {}) {
       'Please send a quote for a commercial license.',
       '',
       '- Organization name:',
+      '- People working for it (roughly):',
       '- Number of seats:',
       '- License for: packaged app / source / both',
       ''

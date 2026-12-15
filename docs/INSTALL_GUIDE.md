@@ -422,9 +422,9 @@ StratoSort Stack:
 - Runs AI locally after the one-time model download (cloud AI is optional and off by default).
 - Has no telemetry and does not upload your files. By default its only network call after setup is
   the app update check; see [Network Transparency](NETWORK_TRANSPARENCY.md).
-- Is licensed under PolyForm Noncommercial 1.0.0 (personal/noncommercial use is free; commercial use
-  needs a paid license). There is no trial lock and nothing expires. Source:
-  [github.com/iLevyTate/StratoSortStack](https://github.com/iLevyTate/StratoSortStack).
+- Is licensed under PolyForm Noncommercial 1.0.0 (personal, noncommercial and small-business use is
+  free; larger organizations need a paid license). There is no trial lock and nothing expires.
+  Source: [github.com/iLevyTate/StratoSortStack](https://github.com/iLevyTate/StratoSortStack).
 
 ---
 

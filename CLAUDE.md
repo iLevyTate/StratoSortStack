@@ -217,10 +217,11 @@ These are _recorded_ changes that move the project's distribution posture, calle
 contributors and reviewers can find the intent without `git blame`-archaeology.
 
 - **Project license: Proprietary internal-use → PolyForm Noncommercial 1.0.0 (2026-09-14).**
-  Personal/noncommercial use is free; commercial use requires a paid signed key. `package.json`
-  `"license": "PolyForm-Noncommercial-1.0.0"`. Runtime: no trial and no feature gate (both removed
-  2026-09-29 for the public release). `LicenseService` only reports `free`, `licensed` or
-  `version_not_covered` for Settings → License; nothing reads it to decide whether work may run.
+  Personal/noncommercial use is free, small businesses (under 10 people and $1,000,000 revenue) are
+  free under `SMALL-BUSINESS.md` (2026-12-15), and larger organizations need a paid signed key.
+  `package.json` `"license": "PolyForm-Noncommercial-1.0.0"`. Runtime: no trial and no feature gate
+  (both removed 2026-09-29 for the public release). `LicenseService` only reports `free`, `licensed`
+  or `version_not_covered` for Settings → License; nothing reads it to decide whether work may run.
   `classifyProjectLicense` treats PolyForm Noncommercial as `allowed` because commercial rights are
   sold separately. Third-party dependency obligations (LGPL FFmpeg attribution, etc.) are unchanged.
 - **FFmpeg distribution: GPL-3 `ffmpeg-static` (npm) → LGPL-3 bundled binary.** The viral GPL clause

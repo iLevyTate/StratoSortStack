@@ -17,7 +17,9 @@ issue or a pull request — contributions are accepted under the terms below so 
 ## License and Contribution Terms
 
 StratoSort Stack is licensed under the [PolyForm Noncommercial License 1.0.0](LICENSE). Personal and
-other noncommercial use is free. Commercial use requires a [paid license](docs/COMMERCIAL.md).
+other noncommercial use is free, and small businesses may use it free under the
+[small business permission](SMALL-BUSINESS.md). Larger organizations need a
+[paid license](docs/COMMERCIAL.md).
 
 We do, however, accept community **bug reports**, **feature requests**, and **pull requests** under
 the following terms:

@@ -4,7 +4,7 @@ title: 'StratoSort Stack'
 permalink: /
 excerpt:
   'Organize, search and chat with your files using AI that runs on your own computer. Free for
-  personal use.'
+  personal use and small businesses.'
 header:
   overlay_color: '#0b1220'
   actions:
@@ -127,4 +127,4 @@ platform, security prompts and troubleshooting.
 
 StratoSort Stack is free for personal and other noncommercial use under the
 [PolyForm Noncommercial License 1.0.0](https://github.com/iLevyTate/StratoSortStack/blob/main/LICENSE).
-Commercial use needs a [paid license](COMMERCIAL.html).
+Small businesses may also use it free. Larger organizations need a [paid license](COMMERCIAL.html).

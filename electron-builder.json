@@ -180,6 +180,10 @@
       "to": "LICENSE"
     },
     {
+      "from": "SMALL-BUSINESS.md",
+      "to": "SMALL-BUSINESS.md"
+    },
+    {
       "from": "PRIVACY.md",
       "to": "PRIVACY.md"
     },
