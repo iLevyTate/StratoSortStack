@@ -449,8 +449,12 @@ Personal and other noncommercial use is free under
 [PolyForm Noncommercial 1.0.0](https://github.com/iLevyTate/StratoSortStack/blob/main/LICENSE).
 There is no trial lock, nothing expires, and no feature needs a key.
 
-Commercial use (a company’s business, a paid product or service, or any use that is not a permitted
-noncommercial purpose) needs a paid license: $99 per seat, paid once, with 12 months of updates.
-Organizations need a commercial license unless they are one of the six kinds the license names. A
-30-day evaluation is available by written permission, one per person per organization. See
+A business with fewer than 10 people and under $1,000,000 in revenue may also use it free for its
+own work, under the
+[small business permission](https://github.com/iLevyTate/StratoSortStack/blob/main/SMALL-BUSINESS.md).
+Free use comes with no support commitment.
+
+Larger organizations need a paid organization license, priced by quote, unless they are one of the
+six kinds the license names. It includes priority email support. A 30-day evaluation is available to
+them by written permission, one per person per organization. See
 [Commercial licensing](COMMERCIAL.md) or email contact@kennedyappliedsciences.com.

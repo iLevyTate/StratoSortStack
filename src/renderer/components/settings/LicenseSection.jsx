@@ -51,7 +51,7 @@ function LicenseSection() {
   return (
     <SettingsCard
       title="License"
-      description="Personal and noncommercial use is free. Commercial use needs a paid key, verified entirely on this device."
+      description="Personal, noncommercial and small-business use is free. Larger organizations need a paid key, verified entirely on this device."
     >
       <div className="flex items-center gap-cozy">
         <StatusBadge appearance="label" variant={copy.variant}>
