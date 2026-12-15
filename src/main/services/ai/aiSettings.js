@@ -262,6 +262,66 @@ function sanitizeAiSettings(merged) {
  */
 
 /**
+ * Replace every incoming provider baseUrl with the stored one. A provider's
+ * address is owned by SET_PROVIDER_CONFIG, which confirms a new host in a
+ * native dialog and drops the key saved for the old one; a whole-settings
+ * save or import must not move it. Providers missing from an incoming
+ * `providers` object keep their stored config, so the persisted blob never
+ * loses a custom address to the default.
+ * @param {Record<string, any>} incoming
+ * @param {AiSettings} stored
+ * @returns {Record<string, any>}
+ */
+function pinStoredBaseUrls(incoming, stored) {
+  if (!isPlainObject(incoming.providers)) return incoming;
+  /** @type {Record<string, any>} */
+  const providers = {};
+  for (const [name, config] of Object.entries(incoming.providers)) {
+    if (!isPlainObject(config)) {
+      providers[name] = config;
+      continue;
+    }
+    const { baseUrl: _ignored, ...rest } = config;
+    const storedBaseUrl = stored.providers[name]?.baseUrl;
+    providers[name] = storedBaseUrl === undefined ? rest : { ...rest, baseUrl: storedBaseUrl };
+  }
+  for (const [name, config] of Object.entries(stored.providers)) {
+    if (!Object.hasOwn(providers, name)) providers[name] = config;
+  }
+  return { ...incoming, providers };
+}
+
+/**
+ * Drop every routing choice in an incoming blob that would send documents to
+ * a cloud provider the stored settings do not already send them to. An
+ * imported file can carry routing from another machine (or from someone
+ * else); turning cloud routing on stays a decision made in this app.
+ * @param {Record<string, any>} incoming
+ * @param {AiSettings} stored
+ * @returns {Record<string, any>}
+ */
+function dropNewCloudRouting(incoming, stored) {
+  if (!isPlainObject(incoming.routing)) return incoming;
+  const routing = { ...incoming.routing };
+  if (CLOUD_PROVIDERS.includes(routing.default) && routing.default !== stored.routing.default) {
+    routing.default = stored.routing.default;
+  }
+  for (const key of /** @type {const} */ (['perOperation', 'perFolder'])) {
+    if (!isPlainObject(routing[key])) continue;
+    /** @type {Record<string, any>} */
+    const storedMap = stored.routing[key] || {};
+    /** @type {Record<string, any>} */
+    const kept = {};
+    for (const [id, provider] of Object.entries(routing[key])) {
+      if (CLOUD_PROVIDERS.includes(provider) && storedMap[id] !== provider) continue;
+      kept[id] = provider;
+    }
+    routing[key] = kept;
+  }
+  return { ...incoming, routing };
+}
+
+/**
  * Gate for the whole-settings save and import paths, which carry the `ai`
  * blob alongside unrelated keys and therefore bypass the AI_PROVIDER.* IPC
  * handlers. The merged result (defaults ← stored ← incoming) must satisfy
@@ -269,11 +329,22 @@ function sanitizeAiSettings(merged) {
  * Consent is owned by ACKNOWLEDGE_CLOUD: a save can neither grant nor alter
  * it, so the stored value is carried through regardless of what was sent.
  * An incoming blob identical to the stored one is a no-op and never blocks.
+ *
+ * `pinBaseUrls` keeps every provider's stored address (saves and imports);
+ * `dropCloudRouting` ignores incoming routing that would newly send
+ * documents to a cloud provider (imports). Backup restore passes neither: a
+ * restored address cannot reach the stored key, which AIKeyStore binds to
+ * the origin it was saved for.
  * @param {unknown} incomingAi
  * @param {unknown} storedAi
+ * @param {{ pinBaseUrls?: boolean, dropCloudRouting?: boolean }} [options]
  * @returns {AiSettingsSaveResult}
  */
-function validateAiSettingsForSave(incomingAi, storedAi) {
+function validateAiSettingsForSave(
+  incomingAi,
+  storedAi,
+  { pinBaseUrls = false, dropCloudRouting = false } = {}
+) {
   if (!isPlainObject(incomingAi)) {
     return {
       ok: false,
@@ -297,25 +368,42 @@ function validateAiSettingsForSave(incomingAi, storedAi) {
   }
 
   const stored = mergeAiSettings(defaultAiSettings(), storedAi);
-  const pinned = { ...incomingAi, consent: stored.consent };
-  const merged = mergeAiSettings(stored, pinned);
+  // Validate the blob as sent first, so a disallowed address is refused
+  // loudly rather than silently replaced by the pin below.
+  const invalid = schemaFailure(
+    mergeAiSettings(stored, { ...incomingAi, consent: stored.consent })
+  );
+  if (invalid) return invalid;
 
-  const parsed = aiSettingsSchema.safeParse(merged);
-  if (!parsed.success) {
-    const validationErrors = parsed.error.issues.map(
-      (issue) => `ai.${issue.path.join('.')}: ${issue.message}`
-    );
-    return {
-      ok: false,
-      error: `Invalid AI provider settings: ${validationErrors[0]}`,
-      errorCode: 'AI_SETTINGS_INVALID',
-      validationErrors
-    };
-  }
+  let incoming = incomingAi;
+  if (pinBaseUrls) incoming = pinStoredBaseUrls(incoming, stored);
+  if (dropCloudRouting) incoming = dropNewCloudRouting(incoming, stored);
+  const pinned = { ...incoming, consent: stored.consent };
+  const merged = mergeAiSettings(stored, pinned);
+  const invalidPinned = schemaFailure(merged);
+  if (invalidPinned) return invalidPinned;
   if (settingsRequireCloudConsent(merged) && !hasCloudConsent(merged)) {
     return { ok: false, error: 'CONSENT_REQUIRED', errorCode: 'CONSENT_REQUIRED' };
   }
   return { ok: true, ai: pinned };
+}
+
+/**
+ * @param {AiSettings} merged
+ * @returns {AiSettingsSaveResult|null} the failure envelope, or null when valid
+ */
+function schemaFailure(merged) {
+  const parsed = aiSettingsSchema.safeParse(merged);
+  if (parsed.success) return null;
+  const validationErrors = parsed.error.issues.map(
+    (issue) => `ai.${issue.path.join('.')}: ${issue.message}`
+  );
+  return {
+    ok: false,
+    error: `Invalid AI provider settings: ${validationErrors[0]}`,
+    errorCode: 'AI_SETTINGS_INVALID',
+    validationErrors
+  };
 }
 
 module.exports = {

@@ -10,6 +10,7 @@ const {
 const { createTransport } = require('./transport');
 const { createAuthMiddleware } = require('./auth');
 const { createOriginGuard } = require('./originGuard');
+const { createHostGuard } = require('./hostGuard');
 const { createRateLimit } = require('./rateLimit');
 const { createBodyLimit } = require('./bodyLimit');
 const { TIMEOUTS } = require('../../../shared/performanceConstants');
@@ -20,6 +21,10 @@ const { registerSearchDocuments } = require('./tools/searchDocuments');
 const { registerChatWithDocuments } = require('./tools/chatWithDocuments');
 
 const SESSION_SWEEP_INTERVAL_MS = 60 * 1000;
+// Live sessions allowed at once. Each holds its own McpServer and transport,
+// and a client with the token could otherwise open them without limit. A new
+// session past the cap closes the one idle longest.
+const MAX_LIVE_SESSIONS = 16;
 
 /**
  * @typedef {import('@modelcontextprotocol/sdk/server/streamableHttp.js').StreamableHTTPServerTransport} SessionTransport
@@ -97,6 +102,7 @@ async function startMcpServer({
     const transport = new StreamableHTTPServerTransport({
       sessionIdGenerator: () => crypto.randomUUID(),
       onsessioninitialized: (/** @type {string} */ sessionId) => {
+        if (sessions.size >= MAX_LIVE_SESSIONS) closeLeastRecentSession();
         sessions.set(sessionId, { transport, mcp: sessionMcp, lastActivityAt: Date.now() });
       },
       onsessionclosed: forgetSession
@@ -108,6 +114,20 @@ async function startMcpServer({
     return { transport, mcp: sessionMcp };
   }
 
+  const closeLeastRecentSession = () => {
+    /** @type {SessionEntry | null} */
+    let oldest = null;
+    for (const entry of sessions.values()) {
+      if (!oldest || entry.lastActivityAt < oldest.lastActivityAt) oldest = entry;
+    }
+    if (!oldest) return;
+    logger?.warn?.('[mcp] session limit reached; closing the least recently used session', {
+      limit: MAX_LIVE_SESSIONS
+    });
+    // closeSession drops the map entry synchronously, before its first await.
+    void closeSession(oldest);
+  };
+
   const sweepIdleSessions = () => {
     const cutoff = Date.now() - sessionIdleMs;
     for (const entry of sessions.values()) {
@@ -116,8 +136,9 @@ async function startMcpServer({
   };
 
   const auth = createAuthMiddleware(getToken);
+  const host = createHostGuard();
   const origin = createOriginGuard();
-  const rate = createRateLimit({ limitPerMin: 60 });
+  const rate = createRateLimit();
   const bodyLimit = createBodyLimit();
 
   const sessionHandler = async (/** @type {any} */ req, /** @type {any} */ res) => {
@@ -159,28 +180,31 @@ async function startMcpServer({
     }
   };
 
-  // Auth runs before the rate limiter so unauthenticated callers cannot mint
-  // a fresh bucket per bogus credential; the limiter keys on the
-  // server-issued session id, which only exists past auth.
+  // The Host check runs first: a DNS-rebinding request is refused before
+  // anything else looks at it. Auth runs before the rate limiter so
+  // unauthenticated callers cannot drain the one shared bucket that token
+  // holders use.
   const requestHandler = (/** @type {any} */ req, /** @type {any} */ res) => {
-    origin(req, res, () =>
-      bodyLimit(req, res, () =>
-        auth(req, res, () =>
-          rate(req, res, () => {
-            Promise.resolve(sessionHandler(req, res)).catch((err) => {
-              logger?.warn?.('[mcp] request handler failed', { error: err?.message });
-              if (!res.headersSent) {
-                res.writeHead(500);
-                res.end();
-              }
-            });
-          })
+    host(req, res, () =>
+      origin(req, res, () =>
+        bodyLimit(req, res, () =>
+          auth(req, res, () =>
+            rate(req, res, () => {
+              Promise.resolve(sessionHandler(req, res)).catch((err) => {
+                logger?.warn?.('[mcp] request handler failed', { error: err?.message });
+                if (!res.headersSent) {
+                  res.writeHead(500);
+                  res.end();
+                }
+              });
+            })
+          )
         )
       )
     );
   };
 
-  const transport = await createTransport({ requestHandler, port, logger });
+  const transport = await createTransport({ requestHandler, port });
   // Started only once the port is bound: a failed bind throws above, and a
   // sweep started earlier would keep running with nothing to clear it.
   const sweepTimer = setInterval(
@@ -188,19 +212,25 @@ async function startMcpServer({
     Math.min(SESSION_SWEEP_INTERVAL_MS, sessionIdleMs)
   );
   sweepTimer.unref?.();
+  const closeAllSessions = async () => {
+    await Promise.all(Array.from(sessions.values(), closeSession));
+    sessions.clear();
+  };
   return {
     port: transport.port,
     toolNames,
     sessionCount: () => sessions.size,
+    // After a token rotation: every request is re-checked against the new
+    // token, but an SSE stream opened with the old one would stay attached.
+    closeAllSessions,
     close: async () => {
       clearInterval(sweepTimer);
       // Sessions first so open SSE streams end cleanly before the transport
       // tears down whatever connections remain.
-      await Promise.all(Array.from(sessions.values(), closeSession));
-      sessions.clear();
+      await closeAllSessions();
       await transport.close();
     }
   };
 }
 
-module.exports = { startMcpServer };
+module.exports = { startMcpServer, MAX_LIVE_SESSIONS };

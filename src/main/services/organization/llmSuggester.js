@@ -15,6 +15,7 @@ const { AI_DEFAULTS } = require('../../../shared/constants');
 const { getInstance: getLlamaService } = require('../LlamaService');
 const { globalDeduplicator } = require('../../utils/llmOptimization');
 const { extractAndParseJSON } = require('../../utils/jsonRepair');
+const { describeTextForLog } = require('../../utils/logFingerprint');
 const { attemptJsonRepairWithLlama } = require('../../utils/llmJsonRepair');
 const { isInteractiveTextRequestActive } = require('../textModelActivity');
 const {
@@ -351,10 +352,8 @@ STRICT OUTPUT REQUIREMENT:
     }
 
     if (!parsed) {
-      logger.warn('[LLMSuggester] Failed to parse JSON response', {
-        responseLength: responseText.length,
-        responsePreview: responseText.slice(0, 500)
-      });
+      // Length and fingerprint only: the response echoes document text.
+      logger.warn('[LLMSuggester] Failed to parse JSON response', describeTextForLog(responseText));
       return [];
     }
 

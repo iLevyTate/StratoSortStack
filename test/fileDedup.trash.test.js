@@ -70,6 +70,45 @@ describe('handleDuplicateMove removes the source through the trash', () => {
     expect(await fs.readFile(source, 'utf8')).toBe('same-bytes');
   });
 
+  test('on a network share with no trash, the source is kept and the move goes ahead', async () => {
+    mockTrashOne.mockResolvedValue({
+      success: false,
+      path: source,
+      code: 'NETWORK_NO_RECYCLE_BIN'
+    });
+    const removeEmbeddings = jest.fn();
+
+    const result = await handleDuplicateMove({
+      sourcePath: source,
+      destinationPath: duplicate,
+      logger: null,
+      removeEmbeddings
+    });
+
+    expect(result).toBeNull();
+    expect(removeEmbeddings).not.toHaveBeenCalled();
+    expect(await fs.readFile(source, 'utf8')).toBe('same-bytes');
+  });
+
+  test('a link that resolves to the source is never treated as its duplicate', async () => {
+    const link = path.join(testDir, 'alias.pdf');
+    try {
+      await fs.symlink(source, link);
+    } catch {
+      return; // symlinks need extra rights on some Windows setups
+    }
+
+    const result = await handleDuplicateMove({
+      sourcePath: source,
+      destinationPath: link,
+      logger: null,
+      removeEmbeddings: jest.fn()
+    });
+
+    expect(result).toBeNull();
+    expect(mockTrashOne).not.toHaveBeenCalled();
+  });
+
   test('when the trash refuses, the source is deleted and the result says so', async () => {
     mockTrashOne.mockResolvedValue({ success: false, path: source, code: 'TRASH_FAILED' });
 

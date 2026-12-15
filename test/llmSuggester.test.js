@@ -193,6 +193,23 @@ describe('llmSuggester', () => {
     expect(suggestions).toEqual([]);
   });
 
+  test('a parse failure logs the response length and fingerprint, never its text', async () => {
+    const { logger } = require('../src/shared/logger');
+    mockLlamaService.generateText.mockResolvedValue({
+      response: 'Invoice for Jane Roe, account 4417-1234, balance owed'
+    });
+    extractAndParseJSON.mockReturnValue(null);
+
+    const suggestions = await getLLMAlternativeSuggestions(testFile, testSmartFolders);
+
+    expect(suggestions).toEqual([]);
+    const call = logger.warn.mock.calls.find(([msg]) =>
+      String(msg).includes('Failed to parse JSON response')
+    );
+    expect(call[1]).toEqual({ responseLength: 53, responseSha256: expect.any(String) });
+    expect(JSON.stringify(logger.warn.mock.calls)).not.toContain('Jane Roe');
+  });
+
   test('drops hallucinated folders not present in smart folder config', async () => {
     extractAndParseJSON.mockReturnValueOnce({
       suggestions: [

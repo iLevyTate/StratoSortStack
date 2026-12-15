@@ -3,13 +3,15 @@ const path = require('path');
 const fs = require('fs');
 const { app } = require('electron');
 const { getAppRoot } = require('./bundledResourcePaths');
+const { devOnlyEnv } = require('./packagedEnv');
 
 function _getAppRoot() {
   return getAppRoot(app);
 }
 
 function resolveRuntimeRoot() {
-  const override = process.env.STRATOSORT_RUNTIME_DIR;
+  // Dev/test only: a packaged build always runs its own bundled binaries.
+  const override = devOnlyEnv('STRATOSORT_RUNTIME_DIR');
   if (override && override.trim()) {
     return override.trim();
   }

@@ -20,6 +20,7 @@ const DEFAULT_STATE = {
   port: null,
   tokenMasked: null,
   lastError: null,
+  notice: null,
   isWorking: false
 };
 
@@ -48,9 +49,32 @@ const STATUS_TEXT = {
   error: 'Not running. Untick the box, then tick it again to retry.'
 };
 
+// The copied setup holds the full bearer token. A minute after copying, it
+// is cleared from the clipboard if the clipboard still holds exactly that
+// text, so whatever the user copied since is left alone. Module-level so
+// leaving Settings doesn't cancel it. Reading needs the window focused (and
+// the clipboard-read permission main grants); if the read fails the
+// clipboard is left as it is and the note under the buttons still applies.
+const CLIPBOARD_CLEAR_MS = 60_000;
+let clipboardClearTimer = null;
+
+function scheduleClipboardClear(copiedText) {
+  if (clipboardClearTimer) clearTimeout(clipboardClearTimer);
+  clipboardClearTimer = setTimeout(async () => {
+    clipboardClearTimer = null;
+    try {
+      const clipboard = navigator.clipboard;
+      if (typeof clipboard?.readText !== 'function') return;
+      if ((await clipboard.readText()) === copiedText) await clipboard.writeText('');
+    } catch {
+      // Not focused or not permitted: nothing more we can do safely.
+    }
+  }, CLIPBOARD_CLEAR_MS);
+}
+
 function McpServerSection({ addNotification }) {
   const dispatch = useAppDispatch();
-  const { enabled, status, port, tokenMasked, lastError, isWorking } = useAppSelector(
+  const { enabled, status, port, tokenMasked, lastError, notice, isWorking } = useAppSelector(
     (s) => s.mcp || DEFAULT_STATE
   );
   const [showToken, setShowToken] = React.useState(false);
@@ -89,6 +113,7 @@ function McpServerSection({ addNotification }) {
       const result = await dispatch(getConfigSnippet(client)).unwrap();
       const snippet = result?.snippet || '';
       await navigator.clipboard.writeText(snippet);
+      if (snippet) scheduleClipboardClear(snippet);
       addNotification?.(
         client === 'other'
           ? 'Copied the server address and token.'
@@ -128,6 +153,13 @@ function McpServerSection({ addNotification }) {
       </SettingRow>
       {enabled && (
         <>
+          {/* The port was taken, so main replaced the token and moved the
+              server: every configured app needs the new setup. */}
+          {notice && (
+            <p role="status" className="text-stratosort-warning">
+              {notice}
+            </p>
+          )}
           <SettingRow label="Status">
             <div className="flex flex-col gap-compact sm:flex-row sm:items-center sm:gap-cozy">
               <span>
@@ -191,6 +223,10 @@ function McpServerSection({ addNotification }) {
                 Copy address and token (other apps)
               </Button>
             </div>
+            <p className="mt-2 text-system-gray-500">
+              The copied setup contains your access token. After a minute StratoSort clears it from
+              the clipboard, if it is still there and the StratoSort window is active.
+            </p>
           </SettingRow>
         </>
       )}

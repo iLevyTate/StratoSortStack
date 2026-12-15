@@ -27,6 +27,7 @@ const { createLogger } = require('../../shared/logger');
 const { ERROR_CODES } = require('../../shared/errorCodes');
 const { attachErrorCode } = require('../../shared/errorHandlingUtils');
 const { resolveRuntimePath } = require('../utils/runtimePaths');
+const { devOnlyEnv } = require('../utils/packagedEnv');
 
 const logger = createLogger('MediaTranscoder');
 
@@ -173,7 +174,8 @@ function _isExecutable(/** @type {any} */ binPath) {
 }
 
 function resolveFfmpegPath() {
-  const override = process.env.STRATOSORT_FFMPEG_PATH;
+  // Dev/test only: a packaged build never runs an ffmpeg named by the environment.
+  const override = devOnlyEnv('STRATOSORT_FFMPEG_PATH');
   if (override && override.trim()) {
     const trimmed = override.trim();
     if (!fsSync.existsSync(trimmed)) {

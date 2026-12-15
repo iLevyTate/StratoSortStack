@@ -152,6 +152,38 @@ describe('AIRouter', () => {
     }
   });
 
+  describe('unavailable folder overrides never reach a cloud provider they were not pinned to', () => {
+    test('a folder pinned to Local whose model is not ready throws rather than using a cloud default', () => {
+      settings.routing.default = 'anthropic';
+      settings.routing.perFolder['private-uuid'] = 'local';
+      providers.local.ready.mockReturnValue(false);
+      expect.assertions(2);
+      try {
+        router.choose({ operation: 'analyze', smartFolderId: 'private-uuid' });
+      } catch (e) {
+        expect(e).toBeInstanceOf(AIProviderError);
+        expect(e.code).toBe('NO_PROVIDER_READY');
+      }
+    });
+
+    test('a folder pinned to Local ignores a cloud per-operation entry while local loads', () => {
+      settings.routing.perOperation = { analyze: 'anthropic' };
+      settings.routing.perFolder['private-uuid'] = 'local';
+      providers.local.ready.mockReturnValue(false);
+      expect(() => router.choose({ operation: 'analyze', smartFolderId: 'private-uuid' })).toThrow(
+        expect.objectContaining({ code: 'NO_PROVIDER_READY' })
+      );
+    });
+
+    test('a folder pinned to one cloud provider falls back to local, not to another cloud default', () => {
+      settings.providers.openaiCompatible.enabled = true;
+      settings.routing.default = 'openaiCompatible';
+      settings.routing.perFolder['tax-uuid'] = 'anthropic';
+      providers.anthropic.ready.mockReturnValue(false);
+      expect(router.choose({ operation: 'analyze', smartFolderId: 'tax-uuid' }).id).toBe('local');
+    });
+  });
+
   describe('per-operation routing', () => {
     test('an operation entry beats the default for that operation only', () => {
       settings.routing.default = 'anthropic';

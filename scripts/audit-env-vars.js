@@ -10,6 +10,7 @@
  *   env.X                    — aliased (e.g. function param `env`)
  *   getEnvBool('X')          — helper functions in src/shared/envHelpers and friends
  *   envVar: 'X'              — config-schema declarations (configSchema.js)
+ *   devOnlyEnv('X')          — dev/test-only overrides ignored in packaged builds
  *
  * Derived (DERIVED_PATTERNS): some vars are read via a computed template key
  * (`process.env[`STRATOSORT_${name}_BACKEND`]`) the literal regexes above can
@@ -46,7 +47,9 @@ const PATTERNS = [
   /getEnvInt\(\s*['"](STRATOSORT_[A-Z0-9_]+)['"]/g,
   /getEnvOrDefault\(\s*['"](STRATOSORT_[A-Z0-9_]+)['"]/g,
   /readEnvFlag\(\s*['"](STRATOSORT_[A-Z0-9_]+)['"]/g,
-  /resolveCpuPoolThreads\(\s*['"](STRATOSORT_[A-Z0-9_]+)['"]/g
+  /resolveCpuPoolThreads\(\s*['"](STRATOSORT_[A-Z0-9_]+)['"]/g,
+  // Dev/test-only overrides a packaged build ignores (src/main/utils/packagedEnv.js)
+  /devOnlyEnv\(\s*['"](STRATOSORT_[A-Z0-9_]+)['"]/g
 ];
 
 // Patterns whose capture group is NOT the env-var name but an input from which
