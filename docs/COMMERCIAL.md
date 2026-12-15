@@ -19,7 +19,7 @@ either of those differ, they control. This page is not legal advice.
 | Commercial license     | **$99 per seat, paid once**                       |
 | Updates                | 12 months of updates included                     |
 | Further updates        | Optional: $49 per seat for each further 12 months |
-| Veteran-owned business | 20% off, with proof of veteran ownership          |
+| Veteran-owned business | 20% off, once veteran ownership is verified       |
 | Subscription           | None. There are no recurring charges              |
 
 A seat is licensed to one organization and covers one person using StratoSort on their own computer.
@@ -87,7 +87,7 @@ Email **contact@kennedyappliedsciences.com** with:
 - Organization name
 - Number of seats
 - Whether you need a commercial license to the source, the packaged app, or both
-- Whether the business is veteran-owned (and proof, if so)
+- Whether the business is veteran-owned, and where we can verify it
 
 We reply with a quote, the license agreement and an invoice. You accept the agreement in writing
 before we issue a key. We do not license where US export control or sanctions law prohibits it.
