@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-11T07:05:09.163Z",
+  "generatedAt": "2026-12-14T07:08:42.608Z",
   "projectLicense": {
     "riskLevel": "allowed",
     "reason": "Project license is PolyForm Noncommercial 1.0.0 for personal/noncommercial use. Commercial rights are sold separately; third-party dependency obligations remain governed by their own licenses.",
@@ -12045,7 +12045,7 @@
     },
     {
       "packageName": "caniuse-lite",
-      "version": "1.0.30001830",
+      "version": "1.0.30001832",
       "license": "CC-BY-4.0",
       "riskLevel": "allowed",
       "directRuntime": false,
@@ -12656,7 +12656,7 @@
     },
     {
       "packageName": "cssnano",
-      "version": "10.0.2",
+      "version": "10.1.0",
       "license": "MIT",
       "riskLevel": "allowed",
       "directRuntime": false,
@@ -13287,7 +13287,7 @@
     },
     {
       "packageName": "electron",
-      "version": "45.6.1",
+      "version": "45.7.0",
       "license": "MIT",
       "riskLevel": "allowed",
       "directRuntime": false,
@@ -13873,7 +13873,7 @@
     },
     {
       "packageName": "eslint-plugin-jest",
-      "version": "29.17.2",
+      "version": "29.17.4",
       "license": "MIT",
       "riskLevel": "allowed",
       "directRuntime": false,
@@ -14585,7 +14585,7 @@
     },
     {
       "packageName": "framer-motion",
-      "version": "15.0.1",
+      "version": "15.0.2",
       "license": "MIT",
       "riskLevel": "allowed",
       "directRuntime": false,
@@ -14749,7 +14749,7 @@
     },
     {
       "packageName": "get-tsconfig",
-      "version": "4.14.3",
+      "version": "4.14.6",
       "license": "MIT",
       "riskLevel": "allowed",
       "directRuntime": false,
@@ -17277,7 +17277,7 @@
     },
     {
       "packageName": "knip",
-      "version": "6.53.0",
+      "version": "6.55.0",
       "license": "ISC",
       "riskLevel": "allowed",
       "directRuntime": false,
@@ -17639,7 +17639,7 @@
     },
     {
       "packageName": "lucide-react",
-      "version": "1.88.0",
+      "version": "1.89.0",
       "license": "ISC",
       "riskLevel": "allowed",
       "directRuntime": false,
@@ -17881,7 +17881,7 @@
     },
     {
       "packageName": "minimatch",
-      "version": "11.0.11",
+      "version": "11.0.12",
       "license": "BlueOak-1.0.0",
       "riskLevel": "allowed",
       "directRuntime": true,
@@ -18031,7 +18031,7 @@
     },
     {
       "packageName": "motion-dom",
-      "version": "15.0.1",
+      "version": "15.0.2",
       "license": "MIT",
       "riskLevel": "allowed",
       "directRuntime": false,
@@ -21252,7 +21252,7 @@
     },
     {
       "packageName": "tar",
-      "version": "8.1.5",
+      "version": "8.1.7",
       "license": "BlueOak-1.0.0",
       "riskLevel": "allowed",
       "directRuntime": true,
@@ -21934,7 +21934,7 @@
     },
     {
       "packageName": "unpdf",
-      "version": "2.2.3",
+      "version": "3.0.0",
       "license": "MIT",
       "riskLevel": "allowed",
       "directRuntime": true,
@@ -22245,7 +22245,7 @@
     },
     {
       "packageName": "webpack-cli",
-      "version": "7.3.2",
+      "version": "7.3.3",
       "license": "MIT",
       "riskLevel": "allowed",
       "directRuntime": false,

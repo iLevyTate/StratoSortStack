@@ -36,7 +36,9 @@ describe('documentExtractors extractTextFromPdf (unpdf coverage)', () => {
   });
 
   test('extracts text with unpdf', async () => {
-    const { extractText } = require('unpdf');
+    const { extractText, getDocumentProxy } = require('unpdf');
+    const destroy = jest.fn();
+    getDocumentProxy.mockResolvedValue({ loadingTask: { destroy } });
     extractText.mockResolvedValue({
       text: 'hello from unpdf: a full line of body text long enough to be a real text layer'
     });
@@ -48,6 +50,7 @@ describe('documentExtractors extractTextFromPdf (unpdf coverage)', () => {
     const { extractTextFromPdf } = require('../src/main/analysis/documentExtractors');
     const res = await extractTextFromPdf('/tmp/a.pdf', 'a.pdf');
     expect(res).toContain('hello from unpdf');
+    expect(destroy).toHaveBeenCalledTimes(1);
   });
 
   test('throws PDF_NO_TEXT_CONTENT when unpdf returns empty text', async () => {

@@ -12,11 +12,12 @@
  *   - content: what the file contains matches it at CONFIDENT_CONTENT_SCORE
  *     or more, and no other folder comes within AMBIGUOUS_MARGIN
  *   - agreement: the analysis model labeled the file with this folder, the
- *     content's best match is this folder, and the model is one that answers
- *     "Uncategorized" when nothing fits (modelRegistry labelsCanAbstain).
- *     A whole document scores well under CONFIDENT_CONTENT_SCORE against a
- *     short folder description even when the folder is right, so the content
- *     score alone sends clear matches to review
+ *     content's best match is this folder, the model is one that answers
+ *     "Uncategorized" when nothing fits (modelRegistry labelsCanAbstain), and
+ *     the file's own text (its stored chunk vectors) matches this folder at
+ *     CONFIDENT_CONTENT_SCORE or more with the same margin. The content score
+ *     comes from a vector that embeds the model's summary and keywords, so on
+ *     its own it repeats the label; the text is the independent check
  *   - name: the folder claims the file's extension, is named outright by the
  *     file's type, or (in the routing modes that rank by the analysis label)
  *     is named outright by that label or by the file's vendor, organization,
@@ -308,6 +309,8 @@ function isLearned(candidate, learnedKeys) {
  * @property {{ kind: string, field?: string, value?: string }|null} nameMatch
  * @property {{ folder: string, score: number }|null} best - best content match
  * @property {{ folder: string, score: number }|null} runnerUp - next folder by content
+ * @property {{ folder: string, score: number }|null} textBest - best folder for the file's own text
+ * @property {{ folder: string, score: number }|null} textRunnerUp - next folder by the file's own text
  */
 
 /**
@@ -319,6 +322,8 @@ function isLearned(candidate, learnedKeys) {
  * @param {any[]} params.sourceSuggestions - canonicalized per-source suggestions, before merging
  * @param {any[]} [params.patternMatches] - learned user-pattern suggestions
  * @param {any[]} params.smartFolders
+ * @param {{ folder: string, path?: string, folderId?: string, score: number }[]} [params.textMatches] -
+ *   Smart Folders ranked against the file's own text, best first
  * @param {boolean} [params.useLabels] - the routing mode ranks by the analysis label
  * @returns {RoutingDecision}
  */
@@ -328,6 +333,7 @@ function decideRouting({
   sourceSuggestions,
   patternMatches = [],
   smartFolders,
+  textMatches = [],
   useLabels = true
 }) {
   const candidates = (Array.isArray(ranked) ? ranked : []).filter(isDestinationCandidate);
@@ -370,6 +376,23 @@ function decideRouting({
   const best = describe(byContent[0]);
   const runnerUp = describe(byContent[1]);
 
+  const textRanked = Array.isArray(textMatches) ? textMatches : [];
+  const textBest = textRanked[0] || null;
+  /** @param {any} match */
+  const describeText = (match) =>
+    match ? { folder: match.folder, score: Math.round(match.score * 100) / 100 } : null;
+  const textSummary = {
+    textBest: describeText(textBest),
+    textRunnerUp: describeText(textRanked[1])
+  };
+  // The text has to clear the same bar as a content match. Measured with
+  // Qwen2.5 7B on Search Console exports: under it the text sat 0-3 points
+  // nearer "Marketing" than the right folder as often as the other way round.
+  const textIsConfident =
+    !!textBest &&
+    textBest.score >= CONFIDENT_CONTENT_SCORE &&
+    textBest.score - (textRanked[1]?.score || 0) >= AMBIGUOUS_MARGIN;
+
   /**
    * @param {any} candidate
    * @param {string} basis
@@ -382,7 +405,8 @@ function decideRouting({
     candidate,
     nameMatch: basis === ROUTING_BASIS.NAME && nameMatch ? stripFolder(nameMatch) : null,
     best,
-    runnerUp
+    runnerUp,
+    ...textSummary
   });
 
   const top = candidates[0] || null;
@@ -404,14 +428,21 @@ function decideRouting({
     return route(contentBest, ROUTING_BASIS.CONTENT);
   }
 
-  const labelFolder = findTrustedLabelFolder(file, smartFolders);
-  if (contentBest && labelFolder && isSameFolder(contentBest, labelFolder)) {
-    return route(contentBest, ROUTING_BASIS.AGREEMENT);
-  }
-
   if (nameMatch) {
     const rankedNamed = candidates.find(isNamed);
     return route(rankedNamed || buildNameCandidate(nameMatch, file), ROUTING_BASIS.NAME);
+  }
+
+  // After the name rule, so a file a folder claims by name still goes there.
+  const labelFolder = findTrustedLabelFolder(file, smartFolders);
+  if (
+    contentBest &&
+    labelFolder &&
+    isSameFolder(contentBest, labelFolder) &&
+    textIsConfident &&
+    isSameFolder(textBest, labelFolder)
+  ) {
+    return route(contentBest, ROUTING_BASIS.AGREEMENT);
   }
 
   const topContent = byContent[0]?.score || 0;
@@ -426,7 +457,8 @@ function decideRouting({
     candidate: null,
     nameMatch: null,
     best: best || (top ? { folder: top.folder, score: 0 } : null),
-    runnerUp
+    runnerUp,
+    ...textSummary
   };
 }
 

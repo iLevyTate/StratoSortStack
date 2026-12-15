@@ -123,12 +123,19 @@ describe('the analysis label agrees with the content', () => {
   // Long documents against short folder descriptions score well under the
   // confident content score even when the folder is right.
   const weakA = () => [s(A, 0.46, 'semantic'), s(B, 0.41, 'semantic')];
-  const decide = (analysis, sources = weakA()) =>
+  // The file's own text against the folders (its stored chunk vectors); the
+  // summary vector behind `sources` is built from the model's own words.
+  const textA = () => [
+    { folder: 'Alpha', path: A.path, score: 0.62 },
+    { folder: 'Beta', path: B.path, score: 0.45 }
+  ];
+  const decide = (analysis, sources = weakA(), textMatches = textA()) =>
     decideRouting({
       file: file(analysis),
       ranked: sources,
       sourceSuggestions: sources,
       smartFolders: FOLDERS,
+      textMatches,
       useLabels: false
     });
 
@@ -143,6 +150,35 @@ describe('the analysis label agrees with the content', () => {
     const decision = decide({ category: 'Alpha', model: NEVER_ABSTAINS });
     expect(decision.needsReview).toBe(true);
     expect(decision.reason).toBe('weak_match');
+  });
+
+  test("needs review when the file's own text is closest to another folder", () => {
+    const textB = [
+      { folder: 'Beta', path: B.path, score: 0.64 },
+      { folder: 'Alpha', path: A.path, score: 0.41 }
+    ];
+    const decision = decide({ category: 'Alpha', model: ABSTAINS }, weakA(), textB);
+    expect(decision.needsReview).toBe(true);
+    expect(decision.textBest).toEqual({ folder: 'Beta', score: 0.64 });
+  });
+
+  test("needs review when the file's own text is a weak or close match", () => {
+    const agree = { category: 'Alpha', model: ABSTAINS };
+    // Measured: Search Console exports sat at 50-53% for "Marketing".
+    const weak = [
+      { folder: 'Alpha', path: A.path, score: 0.53 },
+      { folder: 'Beta', path: B.path, score: 0.4 }
+    ];
+    const close = [
+      { folder: 'Alpha', path: A.path, score: 0.6 },
+      { folder: 'Beta', path: B.path, score: 0.59 }
+    ];
+    expect(decide(agree, weakA(), weak).needsReview).toBe(true);
+    expect(decide(agree, weakA(), close).needsReview).toBe(true);
+  });
+
+  test('needs review when the file has no text of its own to check', () => {
+    expect(decide({ category: 'Alpha', model: ABSTAINS }, weakA(), []).needsReview).toBe(true);
   });
 
   test('needs review when the label names another folder', () => {

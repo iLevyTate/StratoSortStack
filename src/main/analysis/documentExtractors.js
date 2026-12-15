@@ -181,6 +181,22 @@ function ensurePromiseResolversPolyfill() {
   };
 }
 
+/**
+ * @param {{ loadingTask?: { destroy?: () => void | Promise<void> }, destroy?: () => void | Promise<void> } | null | undefined} pdf
+ */
+async function destroyPdfDocument(pdf) {
+  try {
+    // unpdf v3 exposes teardown on the PDF.js loading task.
+    if (typeof pdf?.loadingTask?.destroy === 'function') {
+      await pdf.loadingTask.destroy();
+    } else {
+      await pdf?.destroy?.();
+    }
+  } catch {
+    // PDF.js teardown errors should not mask extraction or OCR results.
+  }
+}
+
 async function getUnpdfRenderer() {
   if (unpdfRenderer) return unpdfRenderer;
   if (unpdfRendererInit) return unpdfRendererInit;
@@ -1258,13 +1274,9 @@ async function extractTextFromPdf(filePath, fileName, options = {}) {
     // such as isEvalSupported are honoured only via getDocumentProxy, so the
     // document must be opened here and torn down after extraction.
     const pdf = await getDocumentProxy(dataBuffer, { isEvalSupported: false });
-    const destroyPdf = async () => {
-      try {
-        await pdf?.destroy?.();
-      } catch {
-        // PDF.js proxy teardown errors are not actionable here.
-      }
-    };
+    /** @type {Promise<void> | undefined} */
+    let teardown;
+    const destroyPdf = () => (teardown ??= destroyPdfDocument(pdf));
     // pdf.js has no AbortSignal hook; destroying the proxy is the only way to
     // stop in-flight page work when the caller times out or cancels.
     const onAbort = () => {
@@ -1761,11 +1773,7 @@ async function ocrPdfWithCanvasRenderer(pdfBuffer, options = {}) {
   } finally {
     // eslint-disable-next-line no-useless-assignment -- drop strong reference so GC can reclaim the PDF bytes before OCR
     perPageRenderTarget = null;
-    try {
-      await pdfDoc?.destroy?.();
-    } catch {
-      // Ignore cleanup errors from PDF.js proxy teardown.
-    }
+    await destroyPdfDocument(pdfDoc);
   }
 
   const pageTexts = await mapWithConcurrency(

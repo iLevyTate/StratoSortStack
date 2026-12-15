@@ -144,12 +144,14 @@ describe('scanned-PDF OCR page coverage', () => {
     });
 
     test('reports the cap against the real page count', async () => {
-      unpdf.getDocumentProxy.mockResolvedValue({ numPages: 12, destroy: jest.fn() });
+      const destroy = jest.fn();
+      unpdf.getDocumentProxy.mockResolvedValue({ numPages: 12, loadingTask: { destroy } });
       const coverage = {};
 
       const text = await ocrPdfIfNeededRaw('/scans/manual.pdf', { coverage });
 
       expect(unpdf.renderPageAsImage).toHaveBeenCalledTimes(PDF_OCR_MAX_PAGES);
+      expect(destroy).toHaveBeenCalledTimes(1);
       expect(text).toContain('text of page-0');
       expect(coverage).toEqual({ pagesOcred: PDF_OCR_MAX_PAGES, totalPages: 12 });
     });
