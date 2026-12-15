@@ -105,7 +105,10 @@ function LegalNoticesSection({ addNotification }) {
       ) : (
         <pre
           className="mt-2 p-4 bg-system-gray-50 text-system-gray-800 text-xs leading-relaxed rounded-lg overflow-auto max-h-96 whitespace-pre-wrap break-words border border-border-soft/40"
+          role="region"
           aria-label="Third-party notices content"
+          // eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- Keyboard focus allows scrolling the notices.
+          tabIndex={0}
         >
           {loading && !content ? 'Loading…' : content}
         </pre>

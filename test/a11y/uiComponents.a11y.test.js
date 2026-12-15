@@ -16,7 +16,7 @@
  */
 'use strict';
 import React from 'react';
-import { render } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import { axe, toHaveNoViolations } from 'jest-axe';
 
 import Button from '../../src/renderer/components/ui/Button';
@@ -26,6 +26,7 @@ import StatusBadge from '../../src/renderer/components/ui/StatusBadge';
 import Input from '../../src/renderer/components/ui/Input';
 import Label from '../../src/renderer/components/ui/Label';
 import Switch from '../../src/renderer/components/ui/Switch';
+import Select from '../../src/renderer/components/ui/Select';
 import Modal from '../../src/renderer/components/ui/Modal';
 
 expect.extend(toHaveNoViolations);
@@ -67,6 +68,26 @@ describe('UI primitives accessibility (axe)', () => {
           Saving
         </Button>
       );
+    });
+  });
+
+  describe('Select', () => {
+    test('uses the caller’s name and description with no current selection', async () => {
+      const { baseElement } = render(
+        <>
+          <span id="date-format-help">Used for new file names.</span>
+          <Select aria-label="Date format" aria-describedby="date-format-help" value="unknown">
+            <option value="iso">YYYY-MM-DD</option>
+          </Select>
+        </>
+      );
+
+      const trigger = screen.getByRole('combobox', { name: 'Date format' });
+      expect(trigger.getAttribute('aria-describedby')).toBe('date-format-help');
+      expect(await axe(baseElement, FRAGMENT_AXE_OPTIONS)).toHaveNoViolations();
+
+      fireEvent.click(trigger);
+      expect(screen.getByRole('listbox', { name: 'Date format' })).toBeTruthy();
     });
   });
 

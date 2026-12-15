@@ -3,9 +3,9 @@
 # Ubuntu and Windows, and verify Electron-linked native modules load there.
 #
 # Push to long-lived branches (main/develop/RegressionFixes) runs the same gate on
-# all three OSes plus the E2E smoke. macOS and the E2E smoke are push-only to keep
-# Actions minutes down (macOS bills at ten times the Linux rate), so they report
-# after a merge, not before it: the ruleset "Main: required checks" requires only
+# all three OSes plus the E2E smoke. macOS stays push-only to keep Actions
+# minutes down. A pull request can also opt in to both E2E smoke lanes with its
+# validation checklist. The ruleset "Main: required checks" requires only
 # `ci (ubuntu-latest)`, `ci (windows-latest)` and `CodeQL`. Run `npm run local:gate`
 # and the smoke specs locally before pushing. The macos-latest runner builds x64
 # while production ships arm64 — the x64 run still exercises the rebuild toolchain;
@@ -103,7 +103,9 @@ jobs:
   # The full `npm run test:e2e` suite (including @live-llm specs) is run manually
   # before releases; there is no nightly E2E workflow.
   e2e-smoke:
-    if: github.event_name != 'pull_request'
+    if: >-
+      github.event_name != 'pull_request' ||
+      contains(github.event.pull_request.body, '- [x] Run Linux and Windows E2E smoke before merging')
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false

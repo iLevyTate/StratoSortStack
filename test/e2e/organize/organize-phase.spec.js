@@ -186,8 +186,8 @@ test.describe('Organize Phase - Quick Access Toolbar (requires navigation)', () 
 
   test('should have smart folders button when folders configured', async () => {
     // A fresh profile has the default Uncategorized folder.
-    const foldersButton = window.locator('button:has-text("Smart Folders")');
-    await expect(foldersButton.first()).toBeVisible();
+    const foldersButton = window.getByRole('button', { name: /^view \d+ smart folders?$/i });
+    await expect(foldersButton).toBeVisible();
   });
 });
 
@@ -314,7 +314,7 @@ test.describe('Organize Phase - Modals (requires navigation)', () => {
   });
 
   test('should open smart folders modal when available', async () => {
-    await window.locator('button:has-text("Smart Folders")').first().click();
+    await window.getByRole('button', { name: /^view \d+ smart folders?$/i }).click();
     const dialog = window.getByRole('dialog', { name: /target smart folders/i });
     await expect(dialog).toBeVisible({ timeout: 5000 });
 

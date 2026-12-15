@@ -218,6 +218,7 @@ function ChatPersonaSection({ settings, setSettings }) {
         description="Applies globally to chat responses."
       >
         <Select
+          aria-label="Persona preset"
           value={currentValue}
           onChange={(e) =>
             setSettings((prev) => ({
@@ -255,6 +256,7 @@ function ChatPersonaSection({ settings, setSettings }) {
         description="Default depth for chat answers. The search chat panel mirrors this and can override it per-session."
       >
         <Select
+          aria-label="Response detail"
           value={responseMode}
           onChange={(e) =>
             setSettings((prev) => ({
