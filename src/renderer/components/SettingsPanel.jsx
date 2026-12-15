@@ -1578,6 +1578,7 @@ const SettingsPanel = React.memo(function SettingsPanel() {
               {settingsLoadError && !settingsLoaded && (
                 <div role="alert">
                   <SettingsCard
+                    headingAs="h3"
                     title="Couldn't load your settings"
                     description={`The values below are the defaults, not your saved settings. Nothing will be saved until your settings load. (${settingsLoadError})`}
                     className="border-stratosort-danger/40 bg-stratosort-danger/8"
@@ -1596,6 +1597,7 @@ const SettingsPanel = React.memo(function SettingsPanel() {
               )}
               {pendingExternalSettings && (
                 <SettingsCard
+                  headingAs="h3"
                   title="External update detected"
                   description="Settings changed outside this panel while you were editing. Reload external settings or keep your local edits."
                   className="border-stratosort-warning/40 bg-stratosort-warning/8"
@@ -1613,6 +1615,7 @@ const SettingsPanel = React.memo(function SettingsPanel() {
               <div hidden={!isSectionVisible('settings-experience')}>
                 <SettingsCard
                   id="settings-experience"
+                  headingAs="h3"
                   title="Experience level"
                   description={EXPERIENCE_MODE_COPY[experienceMode] || EXPERIENCE_MODE_COPY.simple}
                 >

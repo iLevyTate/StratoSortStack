@@ -313,6 +313,7 @@ function ModelSelectionSection({
         >
           {hasTextModels ? (
             <Select
+              aria-label="Text model"
               value={settings.textModel}
               onChange={(e) =>
                 setSettings((prev) => ({
@@ -351,6 +352,7 @@ function ModelSelectionSection({
         >
           {hasVisionModels ? (
             <Select
+              aria-label="Vision model"
               value={settings.visionModel}
               onChange={(e) =>
                 setSettings((prev) => ({
@@ -390,6 +392,7 @@ function ModelSelectionSection({
           {hasEmbeddingModels ? (
             <div className="space-y-3">
               <Select
+                aria-label="Embedding model"
                 value={settings.embeddingModel}
                 onChange={handleEmbeddingModelChange}
                 disabled={isRebuilding}

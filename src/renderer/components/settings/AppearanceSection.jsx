@@ -53,6 +53,7 @@ function AppearanceSection() {
 
   return (
     <SettingsCard
+      headingAs="h3"
       title="Appearance"
       description="Choose the color palette for the app. Your choice is remembered across sessions."
     >

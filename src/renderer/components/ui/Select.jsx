@@ -27,7 +27,9 @@ const Select = memo(function Select({
   const generatedId = useId();
   const id = rest.id || `select-${generatedId}`;
   const labelId = label ? `${id}-label` : undefined;
+  const labelledBy = rest['aria-labelledby'] || labelId;
   const errorId = `${id}-error`;
+  const describedBy = [rest['aria-describedby'], error && errorId].filter(Boolean).join(' ');
   const listboxId = `${id}-listbox`;
   // Per-option IDs are stable across renders because they're derived from the
   // trigger ID plus the option index. This lets us wire aria-activedescendant
@@ -216,9 +218,10 @@ const Select = memo(function Select({
         role="combobox"
         className={`${classes} flex items-center justify-between text-left select-trigger`}
         aria-invalid={invalid || !!error}
-        aria-describedby={error ? errorId : undefined}
+        aria-describedby={describedBy || undefined}
         aria-required={required}
-        aria-labelledby={labelId}
+        aria-label={rest['aria-label']}
+        aria-labelledby={labelledBy}
         aria-haspopup="listbox"
         aria-expanded={isOpen}
         aria-controls={isOpen ? listboxId : undefined}
@@ -248,7 +251,8 @@ const Select = memo(function Select({
             id={listboxId}
             className="dropdown-menu fixed animate-dropdown-enter"
             role="listbox"
-            aria-labelledby={labelId}
+            aria-label={rest['aria-label']}
+            aria-labelledby={labelledBy}
             aria-activedescendant={
               options[highlightedIndex] ? getOptionId(highlightedIndex) : undefined
             }
