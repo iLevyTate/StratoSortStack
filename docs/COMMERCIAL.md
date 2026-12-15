@@ -16,19 +16,20 @@ license. If this page and any of those differ, they control. This page is not le
 
 ## Who pays
 
-| Who you are                                                          | Cost                 | Support                         |
-| -------------------------------------------------------------------- | -------------------- | ------------------------------- |
-| An individual, for personal use                                      | Free                 | Documentation and GitHub issues |
-| One of the six kinds of organization the license names               | Free                 | Documentation and GitHub issues |
-| A business with fewer than 10 people and under $1,000,000 in revenue | Free                 | Documentation and GitHub issues |
-| Any other organization                                               | Organization license | Priority email support          |
+| Who you are                                                                                | Cost                 | Support                         |
+| ------------------------------------------------------------------------------------------ | -------------------- | ------------------------------- |
+| An individual, for personal use                                                            | Free                 | Documentation and GitHub issues |
+| One of the six kinds of organization the license names                                     | Free                 | Documentation and GitHub issues |
+| A business or other organization with fewer than 10 people and under $1,000,000 in revenue | Free                 | Documentation and GitHub issues |
+| Any other organization                                                                     | Organization license | Priority email support          |
 
 A small business that wants a key and an invoice can buy an optional supporter license. It is not
 required.
 
 ## Small businesses
 
-A business may use StratoSort for its own internal work at no cost if it has both:
+A business, or any other organization whether or not it is run for profit, may use StratoSort for
+its own internal work at no cost if it has both:
 
 - fewer than 10 people in total working for it as employees and independent contractors, and
 - less than 1,000,000 US dollars in total revenue in its prior tax year.
