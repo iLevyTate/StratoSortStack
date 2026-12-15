@@ -61,7 +61,14 @@ const RESERVED_WINDOWS_NAMES = new Set([
   'LPT6',
   'LPT7',
   'LPT8',
-  'LPT9'
+  'LPT9',
+  // Windows also treats superscript digits as device numbers.
+  'COM¹',
+  'COM²',
+  'COM³',
+  'LPT¹',
+  'LPT²',
+  'LPT³'
 ]);
 
 /**

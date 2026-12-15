@@ -49,8 +49,50 @@ class AIKeyStore {
     return path.join(this._resolveDir(), `${provider}.enc`);
   }
 
-  async get(/** @type {any} */ provider) {
+  // The origin (scheme://host:port) the key was saved for. A key is only
+  // returned to a caller that asks for that same origin, so changing the
+  // provider's base URL (by import, a hand edit or a renderer) can never
+  // send the stored bearer key to a different host.
+  _resolveOriginPath(/** @type {any} */ provider) {
+    return path.join(this._resolveDir(), `${provider}.origin`);
+  }
+
+  /**
+   * @param {any} provider
+   * @param {{ origin?: string|null }} [opts] origin the key is about to be sent to
+   */
+  async get(provider, { origin } = {}) {
     _assertProvider(provider);
+    const key = await this._readKey(provider);
+    if (key === null || origin === undefined || origin === null) return key;
+    if (typeof origin !== 'string' || origin.length === 0) return null;
+    let boundOrigin = null;
+    try {
+      boundOrigin = String(
+        await fs.promises.readFile(this._resolveOriginPath(provider), 'utf8')
+      ).trim();
+    } catch (err) {
+      if (err.code !== 'ENOENT') throw err;
+    }
+    if (!boundOrigin) {
+      // Keys saved before origins were recorded: bind to the origin in use
+      // now (trust on first use), so any later change of host refuses it.
+      await fs.promises.writeFile(this._resolveOriginPath(provider), origin);
+      this._logger.info('[ai] bound stored key to its provider origin', { provider, origin });
+      return key;
+    }
+    if (boundOrigin !== origin) {
+      this._logger.warn('[ai] stored key withheld: provider origin differs from the saved one', {
+        provider,
+        origin,
+        boundOrigin
+      });
+      return null;
+    }
+    return key;
+  }
+
+  async _readKey(/** @type {any} */ provider) {
     try {
       const buf = await fs.promises.readFile(this._resolvePath(provider));
       const marker = await readEncryptionMarker(this._resolveMetaPath(provider));
@@ -85,7 +127,14 @@ class AIKeyStore {
   //
   // Returns { encryption: 'safeStorage' | 'plaintext' } so the IPC layer can
   // forward it to the renderer for UI display.
-  async set(/** @type {any} */ provider, /** @type {any} */ key, { allowPlaintext = false } = {}) {
+  //
+  // `origin` binds the key to the host it is meant for (see get()).
+  /**
+   * @param {any} provider
+   * @param {any} key
+   * @param {{ allowPlaintext?: boolean, origin?: string|null }} [opts]
+   */
+  async set(provider, key, { allowPlaintext = false, origin = null } = {}) {
     _assertProvider(provider);
     if (typeof key !== 'string' || key.length === 0) {
       throw new Error('AIKeyStore: key must be a non-empty string');
@@ -96,8 +145,8 @@ class AIKeyStore {
     // file mid-rename.
     const prev = this._writeChains.get(provider) || Promise.resolve();
     const next = prev.then(
-      () => this._writeOnce(provider, key, allowPlaintext),
-      () => this._writeOnce(provider, key, allowPlaintext)
+      () => this._writeOnce(provider, key, allowPlaintext, origin),
+      () => this._writeOnce(provider, key, allowPlaintext, origin)
     );
     this._writeChains.set(
       provider,
@@ -109,7 +158,8 @@ class AIKeyStore {
   async _writeOnce(
     /** @type {any} */ provider,
     /** @type {any} */ key,
-    /** @type {any} */ allowPlaintext
+    /** @type {any} */ allowPlaintext,
+    /** @type {string|null} */ origin = null
   ) {
     const encryptionAvailable = safeStorage.isEncryptionAvailable();
     if (!encryptionAvailable && !allowPlaintext) {
@@ -154,6 +204,11 @@ class AIKeyStore {
         this._resolveMetaPath(provider),
         serializeEncryptionMarker(encryptionAvailable)
       );
+      if (typeof origin === 'string' && origin.length > 0) {
+        await fs.promises.writeFile(this._resolveOriginPath(provider), origin);
+      } else {
+        await this._unlinkIfPresent(this._resolveOriginPath(provider));
+      }
     } catch (err) {
       // Clean up the .tmp on failure so plaintext fragments don't linger.
       if (handle) {
@@ -167,21 +222,26 @@ class AIKeyStore {
 
   async remove(/** @type {any} */ provider) {
     _assertProvider(provider);
+    await this._unlinkIfPresent(this._resolvePath(provider));
+    await this._unlinkIfPresent(this._resolveMetaPath(provider));
+    await this._unlinkIfPresent(this._resolveOriginPath(provider));
+  }
+
+  async _unlinkIfPresent(/** @type {string} */ filePath) {
     try {
-      await fs.promises.unlink(this._resolvePath(provider));
-    } catch (err) {
-      if (err.code !== 'ENOENT') throw err;
-    }
-    try {
-      await fs.promises.unlink(this._resolveMetaPath(provider));
+      await fs.promises.unlink(filePath);
     } catch (err) {
       if (err.code !== 'ENOENT') throw err;
     }
   }
 
-  async status(/** @type {any} */ provider) {
+  /**
+   * @param {any} provider
+   * @param {{ origin?: string|null }} [opts] as for get(): a key bound to another origin reads as absent
+   */
+  async status(provider, opts = {}) {
     _assertProvider(provider);
-    const key = await this.get(provider);
+    const key = await this.get(provider, opts);
     if (!key) return { hasKey: false, lastFour: null };
     return { hasKey: true, lastFour: key.slice(-4) };
   }

@@ -4,24 +4,12 @@
 // Shared with the main-thread extractor so both produce identical RTF and
 // HTML text (same tokenizer, same entity table).
 const { rtfToText } = require('../analysis/extractors/rtfText');
-const { decodeHtmlEntities } = require('../analysis/extractors/htmlEntities');
-
-const REGEX_PATTERNS = {
-  // End tags may carry whitespace or junk before '>' ("</script >",
-  // "</SCRIPT foo>"); browsers still close the element there, so match it too.
-  scriptTags: /<script[\s\S]*?<\/script\b[^>]*>/gi,
-  styleTags: /<style[\s\S]*?<\/style\b[^>]*>/gi,
-  htmlTags: /<[^>]+>/g,
-  whitespace: /\s+/g
-};
+const { htmlToText } = require('../analysis/extractors/htmlText');
 
 /** @param {string} html */
 function extractPlainTextFromHtml(html) {
   try {
-    const withoutScripts = html.replace(REGEX_PATTERNS.scriptTags, '');
-    const withoutStyles = withoutScripts.replace(REGEX_PATTERNS.styleTags, '');
-    const withoutTags = withoutStyles.replace(REGEX_PATTERNS.htmlTags, ' ');
-    return decodeHtmlEntities(withoutTags).replace(REGEX_PATTERNS.whitespace, ' ').trim();
+    return htmlToText(html);
   } catch {
     return html;
   }

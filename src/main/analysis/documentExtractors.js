@@ -260,12 +260,6 @@ const REGEX_PATTERNS = {
   rtfBraces: /[{}]/g,
   rtfControlWords: /\\[a-zA-Z]+-?\d* ?/g,
 
-  // HTML patterns. End tags may carry whitespace or junk before '>'
-  // ("</script >", "</SCRIPT foo>"); browsers still close the element there.
-  scriptTags: /<script[\s\S]*?<\/script\b[^>]*>/gi,
-  styleTags: /<style[\s\S]*?<\/style\b[^>]*>/gi,
-  htmlTags: /<[^>]+>/g,
-
   // Whitespace patterns
   whitespace: /\s+/g,
   doubleNewline: /\r?\n\r?\n/,
@@ -279,7 +273,7 @@ const REGEX_PATTERNS = {
 // Memory management constants
 // Note: MAX_FILE_SIZE is imported from shared/constants.js as LIMITS.MAX_FILE_SIZE
 const { rtfToText } = require('./extractors/rtfText');
-const { decodeHtmlEntities } = require('./extractors/htmlEntities');
+const { htmlToText } = require('./extractors/htmlText');
 
 const MAX_TEXT_LENGTH = 500000; // 500k characters max output
 const MAX_XLSX_ROWS = 10000; // Limit spreadsheet rows to prevent memory issues
@@ -345,6 +339,41 @@ function readZip64UncompressedSize(directory, extraStart, extraLength) {
         throw new Error('Malformed zip64 extra field');
       }
       return Number(directory.readBigUInt64LE(cursor + 4));
+    }
+    cursor += 4 + length;
+  }
+  throw new Error('Zip64 size marker without zip64 extra field');
+}
+
+/**
+ * Read the zip64 extended-information fields an entry's central header
+ * defers to it. The field holds, in order, only the values whose header
+ * slot is 0xFFFFFFFF: uncompressed size, compressed size, local header
+ * offset (APPNOTE.TXT §4.5.3).
+ * @param {Buffer} directory
+ * @param {number} extraStart
+ * @param {number} extraLength
+ * @param {{ uncompressed: boolean, compressed: boolean, offset: boolean }} wanted
+ * @returns {{ uncompressed?: number, compressed?: number, offset?: number }}
+ */
+function readZip64EntryFields(directory, extraStart, extraLength, wanted) {
+  const extraEnd = Math.min(extraStart + extraLength, directory.length);
+  let cursor = extraStart;
+  while (cursor + 4 <= extraEnd) {
+    const id = directory.readUInt16LE(cursor);
+    const length = directory.readUInt16LE(cursor + 2);
+    if (id === ZIP64_EXTRA_FIELD_ID) {
+      const end = Math.min(cursor + 4 + length, extraEnd);
+      let field = cursor + 4;
+      /** @type {{ uncompressed?: number, compressed?: number, offset?: number }} */
+      const out = {};
+      for (const key of /** @type {const} */ (['uncompressed', 'compressed', 'offset'])) {
+        if (!wanted[key]) continue;
+        if (field + 8 > end) throw new Error('Malformed zip64 extra field');
+        out[key] = Number(directory.readBigUInt64LE(field));
+        field += 8;
+      }
+      return out;
     }
     cursor += 4 + length;
   }
@@ -424,6 +453,95 @@ async function readZipCentralDirectory(
   }
 }
 
+/** Deflate's ceiling: one 258-byte match per ~2 bits, about 1032:1. */
+const DEFLATE_MAX_EXPANSION_RATIO = 1032;
+const ZIP_LOCAL_HEADER_SIGNATURE = 0x04034b50;
+const ZIP_LOCAL_HEADER_SIZE = 30;
+const ZIP_METHOD_DEFLATE = 8;
+
+/**
+ * Inflate one deflated entry, discarding the output, and resolve with the
+ * bytes produced, stopping as soon as `budget` is passed. A stream zlib
+ * cannot decode resolves with what it produced so far: the extractor will
+ * report the damage itself.
+ * @param {string} filePath
+ * @param {number} start
+ * @param {number} compressedSize
+ * @param {number} budget
+ * @returns {Promise<number>}
+ */
+function countInflatedEntryBytes(filePath, start, compressedSize, budget) {
+  const zlib = require('zlib');
+  const { createReadStream } = require('fs');
+  return new Promise((resolve) => {
+    let produced = 0;
+    let settled = false;
+    const source = createReadStream(filePath, {
+      start,
+      end: start + Math.max(0, compressedSize) - 1
+    });
+    const inflater = zlib.createInflateRaw();
+    const finish = () => {
+      if (settled) return;
+      settled = true;
+      source.destroy();
+      inflater.destroy();
+      resolve(produced);
+    };
+    inflater.on('data', (chunk) => {
+      produced += chunk.length;
+      if (produced > budget) finish();
+    });
+    inflater.on('end', finish);
+    inflater.on('error', finish);
+    source.on('error', finish);
+    source.pipe(inflater);
+  });
+}
+
+/**
+ * Total bytes a zip's entries really inflate to, stopping once `limit` is
+ * passed. Entries that are not deflated count their stored length.
+ * @param {string} filePath
+ * @param {Array<{ method: number, compressedSize: number, localHeaderOffset: number }>} entries
+ * @param {number} limit
+ * @returns {Promise<number>}
+ */
+async function countZipInflatedBytes(filePath, entries, limit) {
+  const handle = await fs.open(filePath, 'r');
+  let total = 0;
+  try {
+    for (const entry of entries) {
+      if (entry.method !== ZIP_METHOD_DEFLATE) {
+        total += entry.compressedSize;
+      } else {
+        let header;
+        try {
+          header = await readExactAt(handle, entry.localHeaderOffset, ZIP_LOCAL_HEADER_SIZE);
+        } catch {
+          continue;
+        }
+        if (header.readUInt32LE(0) !== ZIP_LOCAL_HEADER_SIGNATURE) continue;
+        const dataStart =
+          entry.localHeaderOffset +
+          ZIP_LOCAL_HEADER_SIZE +
+          header.readUInt16LE(26) +
+          header.readUInt16LE(28);
+        total += await countInflatedEntryBytes(
+          filePath,
+          dataStart,
+          entry.compressedSize,
+          limit - total
+        );
+      }
+      if (total > limit) return total;
+    }
+    return total;
+  } finally {
+    await handle.close();
+  }
+}
+
 /**
  * The fixed-size fields of the central directory header at `cursor`.
  * @param {Buffer} directory
@@ -440,7 +558,10 @@ function readZipCentralHeader(directory, cursor) {
   const extraLength = directory.readUInt16LE(cursor + 30);
   const commentLength = directory.readUInt16LE(cursor + 32);
   return {
+    method: directory.readUInt16LE(cursor + 10),
+    compressedSize: directory.readUInt32LE(cursor + 20),
     uncompressedSize: directory.readUInt32LE(cursor + 24),
+    localHeaderOffset: directory.readUInt32LE(cursor + 42),
     nameStart: cursor + ZIP_CENTRAL_HEADER_SIZE,
     nameLength,
     extraLength,
@@ -452,24 +573,38 @@ function readZipCentralHeader(directory, cursor) {
  * Sum the uncompressed sizes declared in a zip's central directory without
  * inflating anything or reading the payload. Stops early once the running
  * total exceeds `limit`. Throws on malformed or unsupported containers.
+ * When `entries` is given, each entry's method, compressed size and local
+ * header offset are pushed onto it for a later inflate check.
  * @param {string} filePath
  * @param {number} limit
+ * @param {Array<{ method: number, compressedSize: number, localHeaderOffset: number }>} [entries]
  * @returns {Promise<number>}
  */
-async function sumZipDeclaredUncompressedBytes(filePath, limit) {
+async function sumZipDeclaredUncompressedBytes(filePath, limit, entries) {
   const { directory, entryCount } = await readZipCentralDirectory(filePath);
   let total = 0;
   let cursor = 0;
   for (let i = 0; i < entryCount; i += 1) {
     const header = readZipCentralHeader(directory, cursor);
+    const extraStart = header.nameStart + header.nameLength;
     total +=
       header.uncompressedSize === ZIP_UINT32_MAX
-        ? readZip64UncompressedSize(
-            directory,
-            header.nameStart + header.nameLength,
-            header.extraLength
-          )
+        ? readZip64UncompressedSize(directory, extraStart, header.extraLength)
         : header.uncompressedSize;
+    if (entries) {
+      let { compressedSize, localHeaderOffset } = header;
+      const wanted = {
+        uncompressed: header.uncompressedSize === ZIP_UINT32_MAX,
+        compressed: compressedSize === ZIP_UINT32_MAX,
+        offset: localHeaderOffset === ZIP_UINT32_MAX
+      };
+      if (wanted.compressed || wanted.offset) {
+        const zip64 = readZip64EntryFields(directory, extraStart, header.extraLength, wanted);
+        if (wanted.compressed) compressedSize = zip64.compressed ?? compressedSize;
+        if (wanted.offset) localHeaderOffset = zip64.offset ?? localHeaderOffset;
+      }
+      entries.push({ method: header.method, compressedSize, localHeaderOffset });
+    }
     if (total > limit) return total;
     cursor = header.next;
   }
@@ -526,14 +661,26 @@ async function assertZipUncompressedCap(
   { maxUncompressedBytes = MAX_ZIP_UNCOMPRESSED_TOTAL } = {}
 ) {
   let total;
+  /** @type {Array<{ method: number, compressedSize: number, localHeaderOffset: number }>} */
+  const entries = [];
   try {
-    total = await sumZipDeclaredUncompressedBytes(filePath, maxUncompressedBytes);
+    total = await sumZipDeclaredUncompressedBytes(filePath, maxUncompressedBytes, entries);
   } catch (error) {
     logger.debug(`[${context}] Zip pre-scan skipped, deferring to extractor`, {
       filePath,
       error: error?.message
     });
     return;
+  }
+  // The declared sizes come from the archive itself, so a crafted file can
+  // understate them. When the archive is large enough that deflate could
+  // reach the cap, inflate it once, discarding the output, and count what
+  // really comes out.
+  if (total <= maxUncompressedBytes) {
+    const { size: fileSize } = await fs.stat(filePath);
+    if (fileSize * DEFLATE_MAX_EXPANSION_RATIO > maxUncompressedBytes) {
+      total = await countZipInflatedBytes(filePath, entries, maxUncompressedBytes);
+    }
   }
   if (total > maxUncompressedBytes) {
     throw new FileProcessingError('FILE_TOO_LARGE', filePath, {
@@ -3174,13 +3321,9 @@ async function extractPlainTextFromHtml(/** @type {any} */ html) {
   }
   // Fallback / small strings
   try {
-    const withoutScripts = html.replace(REGEX_PATTERNS.scriptTags, '');
-    const withoutStyles = withoutScripts.replace(REGEX_PATTERNS.styleTags, '');
-    const withoutTags = withoutStyles.replace(REGEX_PATTERNS.htmlTags, ' ');
-    // Numeric and named references both (the old six-entity table left
-    // caf&eacute; and it&#8217;s in the indexed text).
-    const entitiesDecoded = decodeHtmlEntities(withoutTags);
-    return entitiesDecoded.replace(REGEX_PATTERNS.whitespace, ' ').trim();
+    // One linear pass (extractors/htmlText.js); decodes numeric and named
+    // references both.
+    return htmlToText(html);
   } catch (error) {
     logger.debug('[HTML] Plain text extraction failed', { error: error.message });
     return html;
@@ -3361,6 +3504,35 @@ async function extractTextFromEml(/** @type {any} */ filePath) {
   return truncateText([subject, from, to, body].filter(Boolean).join('\n'));
 }
 
+/** Largest decompressed RTF body read from a .msg. */
+const MAX_RTF_DECOMPRESSED_BYTES = 32 * 1024 * 1024;
+
+/**
+ * LZFu turns each control byte plus eight 2-byte references into at most
+ * 8 * 17 bytes, a ratio under 8; 16 leaves room for the 207-byte preloaded
+ * dictionary and short bodies.
+ */
+const MAX_RTF_EXPANSION_RATIO = 16;
+
+/**
+ * Whether a PR_RTF_COMPRESSED header's declared raw size is one the payload
+ * could really produce. The decoder trusts that header as its loop bound and
+ * grows a plain array to it, so a 16-byte body declaring 2 GB runs the main
+ * process out of memory, which no try/catch can recover from.
+ * @param {Uint8Array} compressedRtf
+ * @returns {boolean}
+ */
+function isPlausibleCompressedRtfSize(compressedRtf) {
+  if (!compressedRtf || compressedRtf.length < 16) return false;
+  const buf = Buffer.from(compressedRtf.buffer, compressedRtf.byteOffset, compressedRtf.length);
+  const rawSize = buf.readUInt32LE(4);
+  const compType = buf.toString('latin1', 8, 12);
+  if (rawSize > MAX_RTF_DECOMPRESSED_BYTES) return false;
+  // 'MELA' bodies are stored uncompressed: the raw size cannot exceed the bytes present.
+  if (compType === 'MELA') return rawSize <= compressedRtf.length;
+  return rawSize <= compressedRtf.length * MAX_RTF_EXPANSION_RATIO + 4096;
+}
+
 /**
  * Plain text of a PR_RTF_COMPRESSED body: inflate with the decoder msgreader
  * itself depends on, then run the same RTF tokenizer .rtf files use. Returns
@@ -3370,6 +3542,12 @@ async function extractTextFromEml(/** @type {any} */ filePath) {
  */
 async function msgBodyFromCompressedRtf(compressedRtf) {
   try {
+    if (!isPlausibleCompressedRtfSize(compressedRtf)) {
+      logger.debug('[MSG] Compressed RTF body declares an implausible size; skipping it', {
+        compressedBytes: compressedRtf?.length ?? 0
+      });
+      return '';
+    }
     const { decompressRTF } = /** @type {any} */ (require('@kenjiuno/decompressrtf'));
     const bytes = decompressRTF(Array.from(compressedRtf));
     if (!Array.isArray(bytes) || bytes.length === 0) return '';

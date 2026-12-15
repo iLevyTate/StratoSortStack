@@ -24,18 +24,20 @@ const initialState = {
   port: null,
   tokenMasked: null,
   lastError: null,
+  notice: null,
   isWorking: false
 };
 
 // Single source of truth for merging an MCP status payload into state.
-// Allowlists only the three fields McpServerLifecycleService.status() emits so
+// Allowlists only the fields McpServerLifecycleService.status() emits so
 // neither the push event nor the refresh thunk can leak an unexpected payload
 // key (e.g. a future `token`/`isWorking`) into Redux state.
 function applyStatusPayload(/** @type {any} */ state, /** @type {any} */ payload) {
-  const { status, port, enabled } = payload || {};
+  const { status, port, enabled, notice } = payload || {};
   if (status) state.status = status;
   if (typeof port === 'number' || port === null) state.port = port;
   if (typeof enabled === 'boolean') state.enabled = enabled;
+  if (typeof notice === 'string' || notice === null) state.notice = notice;
 }
 
 const slice = createSlice({

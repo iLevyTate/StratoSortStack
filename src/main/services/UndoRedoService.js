@@ -11,6 +11,7 @@ const {
   durableWriteJson
 } = require('../../shared/atomicFileOperations');
 const { validateFileOperationPath } = require('../../shared/pathSanitization');
+const { refuseProtectedDestination } = require('../ipc/files/destinationPolicy');
 const { getInstance: getFileOperationTracker } = require('../../shared/fileOperationTracker');
 const { tryParse: tryJsonParse } = require('../../shared/safeJsonOps');
 const { withGhostCleanupDeferred } = require('../../shared/ghostCleanupGuard');
@@ -180,6 +181,13 @@ class UndoRedoService {
       destinationPath,
       'move-destination'
     );
+    // Undo puts files back where the saved history says they were. The
+    // history is a file on disk, so an edited entry must not land a file in
+    // a startup folder or the app's own data folder.
+    const refusal = await refuseProtectedDestination(normalizedDestination);
+    if (refusal) {
+      throw new Error(`Unsafe action path blocked (move-destination): ${refusal.error}`);
+    }
 
     // Preflight (fail closed). POSIX rename() silently overwrites an existing
     // destination, so a blind undo could destroy a file the user created or

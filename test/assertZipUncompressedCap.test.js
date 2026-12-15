@@ -40,7 +40,8 @@ const UINT32_MAX = 0xffffffff;
  * Build a stored (method 0) zip whose central directory declares
  * `declaredSize` for each entry regardless of the bytes actually present.
  * Sizes above 0xFFFFFFFF are written via the zip64 extended-information field.
- * @param {Array<{ name: string, data?: Buffer, declaredSize?: number }>} entries
+ * `method` 8 marks `data` as raw-deflated bytes (default 0, stored).
+ * @param {Array<{ name: string, data?: Buffer, declaredSize?: number, method?: number }>} entries
  * @param {string} [comment]
  */
 function buildZip(entries, comment = '') {
@@ -57,6 +58,7 @@ function buildZip(entries, comment = '') {
     const local = Buffer.alloc(30);
     local.writeUInt32LE(SIG_LOCAL, 0);
     local.writeUInt16LE(20, 4);
+    local.writeUInt16LE(entry.method ?? 0, 8);
     local.writeUInt32LE(data.length, 18);
     local.writeUInt32LE(data.length, 22);
     local.writeUInt16LE(name.length, 26);
@@ -74,6 +76,7 @@ function buildZip(entries, comment = '') {
     central.writeUInt32LE(SIG_CENTRAL, 0);
     central.writeUInt16LE(20, 4);
     central.writeUInt16LE(20, 6);
+    central.writeUInt16LE(entry.method ?? 0, 10);
     central.writeUInt32LE(data.length, 20);
     central.writeUInt32LE(needsZip64 ? UINT32_MAX : declared, 24);
     central.writeUInt16LE(name.length, 28);
@@ -163,6 +166,43 @@ describe('assertZipUncompressedCap', () => {
       code: 'FILE_TOO_LARGE',
       metadata: { fileSize: 300 * 1024 * 1024, maxSize: MAX_ZIP_UNCOMPRESSED_TOTAL }
     });
+  });
+
+  test('rejects a deflated entry that understates its size, by what it really inflates to', async () => {
+    // The directory says 100 bytes; the stream inflates to 1 MB. Mammoth and
+    // JSZip would inflate it all before noticing the mismatch.
+    const zlib = require('zlib');
+    const bytes = buildZip([
+      {
+        name: 'word/document.xml',
+        data: zlib.deflateRawSync(Buffer.alloc(1024 * 1024, 0x41)),
+        declaredSize: 100,
+        method: 8
+      }
+    ]);
+    const filePath = await writeFixture(bytes, '.docx');
+
+    await expect(
+      assertZipUncompressedCap(filePath, 'DOCX', { maxUncompressedBytes: 100 * 1024 })
+    ).rejects.toMatchObject({ code: 'FILE_TOO_LARGE', metadata: { maxSize: 100 * 1024 } });
+  });
+
+  test('accepts an honest deflated entry once its real size is counted', async () => {
+    const zlib = require('zlib');
+    const payload = Buffer.alloc(50 * 1024, 0x41);
+    const bytes = buildZip([
+      {
+        name: 'word/document.xml',
+        data: zlib.deflateRawSync(payload),
+        declaredSize: payload.length,
+        method: 8
+      }
+    ]);
+    const filePath = await writeFixture(bytes, '.docx');
+
+    await expect(
+      assertZipUncompressedCap(filePath, 'DOCX', { maxUncompressedBytes: 100 * 1024 })
+    ).resolves.toBeUndefined();
   });
 
   test('reads zip64 extended sizes when the header size is the 0xFFFFFFFF marker', async () => {

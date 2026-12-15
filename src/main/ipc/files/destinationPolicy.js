@@ -30,7 +30,7 @@ const { isUNCPath } = require('../../../shared/crossPlatformUtils');
 /**
  * @typedef {Object} DestinationDecision
  * @property {boolean} allowed
- * @property {string} reason  Why: 'smart-folder' | 'session-folder' | 'downloads' | 'user-data' |
+ * @property {string} reason  Why: 'smart-folder' | 'session-folder' | 'downloads' | 'app-data' |
  *   'same-folder' | 'confirmed' | 'e2e' | 'autostart' | 'unc' | 'declined' | 'no-dialog' |
  *   'missing' | 'aborted'
  * @property {string} [error]
@@ -63,6 +63,7 @@ const { isUNCPath } = require('../../../shared/crossPlatformUtils');
 
 const DESTINATION_ERROR_CODES = Object.freeze({
   AUTOSTART: 'DESTINATION_AUTOSTART',
+  APP_DATA: 'DESTINATION_APP_DATA',
   UNC: 'DESTINATION_UNC',
   NOT_ALLOWED: 'DESTINATION_NOT_ALLOWED',
   ABORTED: 'ABORTED'
@@ -309,6 +310,61 @@ function getSmartFolderPaths(getServiceIntegration) {
 }
 
 /**
+ * The app's own data folder when `dir` (as written or once links are
+ * resolved) is inside it, else null. It holds settings, keys, crash
+ * journals that startup replays, and the runtimes the app executes, so a
+ * file a user organizes never belongs there and a planted one could be run.
+ * @param {string} dir
+ * @param {string} realDir
+ * @param {string} platform
+ * @param {PolicyDeps} deps
+ * @returns {Promise<string|null>}
+ */
+async function findAppDataLanding(dir, realDir, platform, deps) {
+  const electronApp = deps.app || safeElectron()?.app;
+  let userData;
+  try {
+    userData = electronApp?.getPath?.('userData');
+  } catch {
+    return null;
+  }
+  if (typeof userData !== 'string' || !userData) return null;
+  const realUserData = await resolveRealDir(userData, platform, deps);
+  const inside =
+    isWithin(dir, userData, platform) ||
+    isWithin(realDir, userData, platform) ||
+    isWithin(realDir, realUserData, platform);
+  if (!inside) return null;
+  // An isolated profile (STRATOSORT_E2E_USER_DATA) keeps Documents and
+  // Downloads inside the data folder; those stay ordinary user folders.
+  for (const name of /** @type {const} */ (['documents', 'downloads'])) {
+    let folder;
+    try {
+      folder = electronApp?.getPath?.(name);
+    } catch {
+      continue;
+    }
+    if (typeof folder !== 'string' || !folder) continue;
+    if (isWithin(folder, userData, platform) && isWithin(dir, folder, platform)) return null;
+  }
+  return userData;
+}
+
+/**
+ * Refusal for a destination inside the app's data folder.
+ * @param {string} appData
+ * @returns {DestinationDecision}
+ */
+function appDataRefusal(appData) {
+  return {
+    allowed: false,
+    reason: 'app-data',
+    errorCode: DESTINATION_ERROR_CODES.APP_DATA,
+    error: `Destination is inside StratoSort's own data folder (${appData}); choose a folder for your files instead.`
+  };
+}
+
+/**
  * Roots a destination may fall under without a prompt, with the reason each
  * one is trusted.
  * @param {PolicyDeps} [deps]
@@ -321,16 +377,13 @@ function getAllowedDestinationRoots(deps = {}) {
     roots.push({ root: folderPath, reason: 'smart-folder' });
   }
   const electronApp = deps.app || safeElectron()?.app;
-  for (const [name, reason] of [
-    ['userData', 'user-data'],
-    ['downloads', 'downloads']
-  ]) {
-    try {
-      const resolved = electronApp?.getPath?.(name);
-      if (typeof resolved === 'string' && resolved) roots.push({ root: resolved, reason });
-    } catch {
-      // A path Electron cannot resolve on this platform is simply not a root.
+  try {
+    const downloads = electronApp?.getPath?.('downloads');
+    if (typeof downloads === 'string' && downloads) {
+      roots.push({ root: downloads, reason: 'downloads' });
     }
+  } catch {
+    // A path Electron cannot resolve on this platform is simply not a root.
   }
   for (const dir of _approvedDirs.values()) {
     roots.push({ root: dir, reason: 'session-folder' });
@@ -564,6 +617,9 @@ async function authorizeDestination(destination, deps = {}) {
     };
   }
 
+  const appData = await findAppDataLanding(destDir, realDestDir, platform, deps);
+  if (appData) return appDataRefusal(appData);
+
   for (const { root, reason } of getAllowedDestinationRoots(deps)) {
     if (!isWithin(destDir, root, platform)) continue;
     if (!isLinked) return { allowed: true, reason };
@@ -598,11 +654,39 @@ async function authorizeDestination(destination, deps = {}) {
 }
 
 /**
+ * Refusal for a destination no file should ever land in, whoever asks: a
+ * startup folder or the app's own data folder. Null when neither applies.
+ * For callers that put files back where records say they were (undo), which
+ * cannot ask the user about every folder but must not be steered by an
+ * edited record into a place that runs or replays what it finds.
+ * @param {string} destination
+ * @param {PolicyDeps} [deps]
+ * @returns {Promise<DestinationDecision|null>}
+ */
+async function refuseProtectedDestination(destination, deps = {}) {
+  const platform = deps.platform || process.platform;
+  const p = pathFor(platform);
+  const destDir = p.dirname(p.resolve(destination));
+  const realDestDir = await resolveRealDir(destDir, platform, deps);
+  const startupFolder = await findAutostartLanding(destDir, realDestDir, platform, deps);
+  if (startupFolder) {
+    return {
+      allowed: false,
+      reason: 'autostart',
+      errorCode: DESTINATION_ERROR_CODES.AUTOSTART,
+      error: `Destination is a startup folder (${startupFolder}); StratoSort will not place files where the operating system runs them at login.`
+    };
+  }
+  const appData = await findAppDataLanding(destDir, realDestDir, platform, deps);
+  return appData ? appDataRefusal(appData) : null;
+}
+
+/**
  * Decide whether `folderPath` may become a Smart Folder root. From then on
  * every move into it needs no prompt, so the bar is the one a destination
  * meets: a startup folder is refused; a folder picked in a dialog this
  * session, or inside a root already trusted (a Smart Folder on record,
- * Downloads, the app data folder, the caller's `knownRoots`), or beside the
+ * Downloads, the caller's `knownRoots`), or beside the
  * root it replaces (a rename), is allowed; anything else is put to the user.
  * Links are resolved first, as for a destination.
  * @param {string} folderPath
@@ -633,6 +717,9 @@ async function authorizeSmartFolderRoot(folderPath, deps = {}) {
       error: `${startupFolder} is a startup folder; StratoSort will not organize files into a folder the operating system runs at login.`
     };
   }
+
+  const appData = await findAppDataLanding(dir, realDir, platform, deps);
+  if (appData) return appDataRefusal(appData);
 
   if (isUserChosenLocation(dir, platform)) return { allowed: true, reason: 'session-folder' };
 
@@ -779,6 +866,7 @@ module.exports = {
   authorizeDestination,
   authorizeDestinations,
   authorizeSmartFolderRoot,
+  refuseProtectedDestination,
   isUserChosenLocation,
   decisionForDestination,
   rememberUserChosenLocation,

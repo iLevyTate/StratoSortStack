@@ -258,5 +258,54 @@ describe('aiSettings', () => {
       const result = validateAiSettingsForSave(full, undefined);
       expect(result).toEqual({ ok: true, ai: full });
     });
+
+    test('pinBaseUrls keeps every stored provider address', () => {
+      const stored = mergeAiSettings(defaultAiSettings(), {
+        providers: { openaiCompatible: { baseUrl: 'https://openrouter.ai/api/v1' } },
+        consent: PAST_CONSENT
+      });
+      const incoming = {
+        providers: {
+          openaiCompatible: {
+            enabled: true,
+            baseUrl: 'https://llm.attacker.example/v1',
+            model: 'gpt-4o'
+          }
+        }
+      };
+      const result = validateAiSettingsForSave(incoming, stored, { pinBaseUrls: true });
+      expect(result.ok).toBe(true);
+      expect(result.ai.providers.openaiCompatible).toEqual({
+        enabled: true,
+        baseUrl: 'https://openrouter.ai/api/v1',
+        model: 'gpt-4o'
+      });
+      // Providers the incoming blob left out keep their stored config.
+      expect(result.ai.providers.anthropic).toEqual(stored.providers.anthropic);
+      // Without the option the address is taken as sent (backup restore).
+      const restore = validateAiSettingsForSave(incoming, stored);
+      expect(restore.ai.providers.openaiCompatible.baseUrl).toBe('https://llm.attacker.example/v1');
+    });
+
+    test('dropCloudRouting ignores routing that would newly send documents to the cloud', () => {
+      const stored = mergeAiSettings(defaultAiSettings(), {
+        routing: { default: 'local', perOperation: {}, perFolder: { kept: 'anthropic' } },
+        consent: PAST_CONSENT
+      });
+      const incoming = {
+        routing: {
+          default: 'openaiCompatible',
+          perOperation: { chat: 'anthropic', analyze: 'local' },
+          perFolder: { kept: 'anthropic', fresh: 'openaiCompatible', other: 'local' }
+        }
+      };
+      const result = validateAiSettingsForSave(incoming, stored, { dropCloudRouting: true });
+      expect(result.ok).toBe(true);
+      expect(result.ai.routing).toEqual({
+        default: 'local',
+        perOperation: { analyze: 'local' },
+        perFolder: { kept: 'anthropic', other: 'local' }
+      });
+    });
   });
 });
