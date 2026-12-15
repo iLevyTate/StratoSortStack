@@ -3,7 +3,7 @@ import PropTypes from 'prop-types';
 import { useDispatch } from 'react-redux';
 import { createLogger } from '../../shared/logger';
 import { ACTIVATABLE_NOTIFICATION_TYPES } from '../../shared/notificationTypes';
-import { ToastContainer, useToast } from '../components/Toast';
+import { ToastContainer, useToast, DEFAULT_TOAST_DURATION_MS } from '../components/Toast';
 import {
   addNotification as addSystemNotification,
   markNotificationDismissed,
@@ -60,7 +60,13 @@ export function NotificationProvider({ children }) {
 
   const addNotification = useCallback(
     // meta.details: extra text the toast's Copy button adds after the message.
-    (message, severity = 'info', duration = 5200, groupKey = null, meta = null) => {
+    (
+      message,
+      severity = 'info',
+      duration = DEFAULT_TOAST_DURATION_MS,
+      groupKey = null,
+      meta = null
+    ) => {
       const toastId = addToast(message, severity, duration, groupKey, meta);
       const notificationId = createUniqueNotificationId();
       dispatch(
@@ -119,7 +125,7 @@ export function NotificationProvider({ children }) {
           notificationId: explicitNotificationId,
           message,
           severity,
-          duration = 6000,
+          duration = DEFAULT_TOAST_DURATION_MS,
           type,
           data,
           groupKey = null,

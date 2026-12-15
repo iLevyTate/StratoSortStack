@@ -480,7 +480,7 @@ function WelcomePhase() {
                 className="w-full max-w-md justify-center"
                 aria-describedby="organize-help"
               >
-                <FolderOpen className="w-5 h-5" />
+                <FolderOpen className="w-4 h-4" />
                 Organize files now
               </Button>
               <Text variant="small" className="text-center" id="organize-help">
@@ -495,7 +495,7 @@ function WelcomePhase() {
                 <Button
                   onClick={() => dispatch(openSettings())}
                   variant="secondary"
-                  className="w-full justify-center h-full py-4"
+                  className="w-full justify-center"
                   aria-describedby="ai-setup-help"
                 >
                   <Cpu className="w-4 h-4 text-stratosort-accent" />
@@ -511,7 +511,7 @@ function WelcomePhase() {
                 <Button
                   onClick={() => actions.advancePhase(PHASES?.SETUP ?? 'setup')}
                   variant="secondary"
-                  className="w-full justify-center h-full py-4"
+                  className="w-full justify-center"
                   aria-describedby="setup-help"
                 >
                   <Settings className="w-4 h-4" />

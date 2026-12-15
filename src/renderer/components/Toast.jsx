@@ -18,6 +18,10 @@ const MAX_STICKY_ERRORS = 3;
 const GROUP_WINDOW_MS = 2000; // merge toasts with same groupKey within 2s
 // A warning needs time to be read; shorter requests are raised to this.
 const MIN_WARNING_DURATION_MS = 10000;
+// How long an info or success toast stays when the caller does not say.
+// One value for every path: the component, the hook and main-process events
+// used 4500, 5200 and 6000ms.
+export const DEFAULT_TOAST_DURATION_MS = 5200;
 const COPIED_FEEDBACK_MS = 2000;
 
 /**
@@ -86,7 +90,7 @@ const getHighestSeverity = (a, b) => (severityRank(a) >= severityRank(b) ? a : b
 function Toast({
   message,
   severity = 'info',
-  duration = 4500,
+  duration = DEFAULT_TOAST_DURATION_MS,
   onClose,
   onActivate,
   actionable = false,
@@ -321,9 +325,9 @@ function Toast({
             handleClose();
           }}
           icon={<X className="w-3.5 h-3.5" aria-hidden="true" />}
-          size="sm"
+          size="xs"
           variant="ghost"
-          className="ml-1 h-6 w-6 text-current/70 hover:text-current hover:bg-current/10"
+          className="ml-1 text-current/70 hover:text-current hover:bg-current/10"
           aria-label="Dismiss"
         />
       </div>
@@ -493,7 +497,13 @@ export const useToast = () => {
   }, [toasts]);
 
   const addToast = useCallback(
-    (message, severity = 'info', duration = 5200, groupKey = null, meta = null) => {
+    (
+      message,
+      severity = 'info',
+      duration = DEFAULT_TOAST_DURATION_MS,
+      groupKey = null,
+      meta = null
+    ) => {
       const previousToasts = toastsRef.current;
       const now = Date.now();
       const existingGroupedToast = groupKey
@@ -592,7 +602,8 @@ export const useToast = () => {
   }, []);
 
   const showSuccess = useCallback(
-    (message, duration = 5200, meta = null) => addToast(message, 'success', duration, null, meta),
+    (message, duration = DEFAULT_TOAST_DURATION_MS, meta = null) =>
+      addToast(message, 'success', duration, null, meta),
     [addToast]
   );
   const showError = useCallback(
@@ -600,11 +611,13 @@ export const useToast = () => {
     [addToast]
   ); // Errors stay until dismissed (durationForSeverity)
   const showWarning = useCallback(
-    (message, duration = 5200, meta = null) => addToast(message, 'warning', duration, null, meta),
+    (message, duration = DEFAULT_TOAST_DURATION_MS, meta = null) =>
+      addToast(message, 'warning', duration, null, meta),
     [addToast]
   );
   const showInfo = useCallback(
-    (message, duration = 5200, meta = null) => addToast(message, 'info', duration, null, meta),
+    (message, duration = DEFAULT_TOAST_DURATION_MS, meta = null) =>
+      addToast(message, 'info', duration, null, meta),
     [addToast]
   ); // Info disappears quickly
 
