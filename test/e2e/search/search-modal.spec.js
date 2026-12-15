@@ -624,7 +624,7 @@ test.describe('Search Modal - Graph Visualization', () => {
     // behind the modal.
     const kosDialog = window.getByRole('dialog', { name: 'Knowledge OS' });
 
-    const relateTab = kosDialog.getByRole('button', { name: 'Relate' });
+    const relateTab = kosDialog.getByRole('tab', { name: 'Relate' });
     if ((await relateTab.count()) > 0) {
       await relateTab.first().click();
       // The first-run GraphTour scrim appears ~500ms after the graph opens and
@@ -634,7 +634,7 @@ test.describe('Search Modal - Graph Visualization', () => {
       await safeWaitForTimeout(window, 300);
     }
 
-    const discoverTab = kosDialog.getByRole('button', { name: 'Search', exact: true });
+    const discoverTab = kosDialog.getByRole('tab', { name: 'Search', exact: true });
     if ((await discoverTab.count()) > 0) {
       await discoverTab.first().click();
       await safeWaitForTimeout(window, 300);

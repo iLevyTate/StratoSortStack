@@ -26,6 +26,7 @@ jest.mock('react-redux', () => ({
 
 jest.mock('../src/renderer/components/Toast', () => ({
   ToastContainer: () => null,
+  DEFAULT_TOAST_DURATION_MS: 5200,
   useToast: () => ({
     toasts: [],
     addToast: mockAddToast,
@@ -132,7 +133,7 @@ describe('NotificationProvider', () => {
       );
     });
 
-    expect(mockAddToast).toHaveBeenCalledWith('Disk full', 'error', 6000, 'app-error', null);
+    expect(mockAddToast).toHaveBeenCalledWith('Disk full', 'error', 5200, 'app-error', null);
   });
 
   it('does not group distinct same-type IPC messages without an explicit groupKey (M8)', () => {
@@ -186,7 +187,7 @@ describe('NotificationProvider', () => {
       );
     });
 
-    expect(mockAddToast).toHaveBeenCalledWith('Could not move a.xlsx', 'error', 6000, 'g', {
+    expect(mockAddToast).toHaveBeenCalledWith('Could not move a.xlsx', 'error', 5200, 'g', {
       details: 'EPERM: operation not permitted'
     });
   });

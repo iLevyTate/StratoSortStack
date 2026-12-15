@@ -18,7 +18,7 @@ import {
 import { Heading, Text } from '../components/ui/Typography';
 import AlertBox from '../components/ui/AlertBox';
 import WatcherStatusLine from '../components/setup/WatcherStatusLine';
-import { ActionBar, Inline, Stack } from '../components/layout';
+import { ActionBar, Inline, PageHeader } from '../components/layout';
 import { SmartFolderSkeleton } from '../components/ui/LoadingSkeleton';
 import { SmartFolderItem, AddSmartFolderModal } from '../components/setup';
 import { Plus, ChevronDown, ChevronUp, RotateCcw, Folder } from 'lucide-react';
@@ -603,14 +603,14 @@ function SetupPhase() {
       data-testid="phase-setup-content"
     >
       {/* Header */}
-      <Stack className="text-center flex-shrink-0" gap="compact">
-        <Heading as="h1" variant="h2">
-          Configure <span className="text-gradient">Smart Folders</span>
-        </Heading>
-        <Text variant="lead" className="max-w-xl mx-auto">
-          Smart Folders are where your files go. You pick the files to sort on the next screen.
-        </Text>
-      </Stack>
+      <PageHeader
+        title={
+          <>
+            Configure <span className="text-gradient">Smart Folders</span>
+          </>
+        }
+        subtitle="Smart Folders are where your files go. You pick the files to sort on the next screen."
+      />
 
       <MinimizableGuideCard
         persistKey="setup_destinations_guide"

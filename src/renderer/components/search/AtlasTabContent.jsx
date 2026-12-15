@@ -989,19 +989,16 @@ function AtlasTabContent({ isActive, openFile, revealFile, setError, simpleMode 
         <div className="flex items-center gap-1 text-xs">
           <span className="text-system-gray-500">Colour by</span>
           {COLOR_MODES.map(({ mode, label }) => (
-            <button
+            <Button
               key={mode}
-              type="button"
+              size="xs"
+              variant={colorMode === mode ? 'secondary' : 'ghost'}
               onClick={() => setColorMode(mode)}
               aria-pressed={colorMode === mode}
-              className={`px-2 py-1 rounded-md ${
-                colorMode === mode
-                  ? 'bg-stratosort-indigo text-white'
-                  : 'bg-system-gray-100 text-system-gray-600 hover:bg-system-gray-200'
-              }`}
+              className={colorMode === mode ? 'text-stratosort-blue border-stratosort-blue/35' : ''}
             >
               {label}
-            </button>
+            </Button>
           ))}
           {colorMode === 'topics' && isClustering && (
             <span className="text-system-gray-500" role="status">
@@ -1021,14 +1018,14 @@ function AtlasTabContent({ isActive, openFile, revealFile, setError, simpleMode 
           <div className="relative">
             <Search
               size={13}
-              className="absolute left-2 top-1/2 -translate-y-1/2 text-system-gray-400 pointer-events-none"
+              className="absolute left-2 top-1/2 -translate-y-1/2 text-system-gray-500 pointer-events-none"
             />
             <input
               value={searchText}
               onChange={(e) => setSearchText(e.target.value)}
               placeholder="Search the map"
               aria-label="Search the map"
-              className="pl-7 pr-2 py-1 text-xs rounded-md bg-system-gray-100 text-system-gray-700 w-44 focus:outline-none focus:ring-2 focus:ring-stratosort-blue/40"
+              className="h-7 pl-7 pr-2 text-xs rounded-md border border-border-soft bg-transparent text-system-gray-900 placeholder-system-gray-500 w-44 focus:outline-none focus-visible:ring-2 focus-visible:ring-stratosort-blue/60"
             />
           </div>
           {isSearchingMap && <Loader2 size={13} className="animate-spin text-system-gray-400" />}
@@ -1038,27 +1035,26 @@ function AtlasTabContent({ isActive, openFile, revealFile, setError, simpleMode 
             </span>
           )}
           {(searchHits || searchText) && (
-            <button
-              type="button"
+            <IconButton
+              size="xs"
+              variant="ghost"
               onClick={clearMapSearch}
               aria-label="Clear map search"
-              className="p-1 rounded-md text-system-gray-500 hover:bg-system-gray-100"
-            >
-              <X size={13} />
-            </button>
+              icon={<X size={13} />}
+            />
           )}
         </form>
 
-        <button
-          type="button"
+        <Button
+          size="xs"
+          variant="secondary"
           onClick={() => loadProjection(true)}
           disabled={status === 'loading'}
-          className="flex items-center gap-1 px-2 py-1 text-xs rounded-md bg-system-gray-100 text-system-gray-600 hover:bg-system-gray-200 disabled:opacity-50"
           title="Recompute the projection from scratch"
+          leftIcon={<RefreshCw size={13} className={status === 'loading' ? 'animate-spin' : ''} />}
         >
-          <RefreshCw size={13} className={status === 'loading' ? 'animate-spin' : ''} />
           Rebuild
-        </button>
+        </Button>
         {meta ? (
           <span className="text-xs text-system-gray-500">
             {points?.count ?? 0} points · {meta.model || 'unknown'} ({meta.dim || '?'}d)
@@ -1279,7 +1275,7 @@ function AtlasTabContent({ isActive, openFile, revealFile, setError, simpleMode 
                 type="button"
                 onClick={() => setSmallHintDismissed(true)}
                 aria-label="Dismiss hint"
-                className="text-white/60 hover:text-white"
+                className="rounded text-white/60 hover:text-white focus:outline-none focus-visible:ring-2 focus-visible:ring-white/80"
               >
                 <X size={13} />
               </button>
@@ -1292,7 +1288,7 @@ function AtlasTabContent({ isActive, openFile, revealFile, setError, simpleMode 
             <button
               type="button"
               onClick={() => loadProjection(true)}
-              className="mt-1 px-3 py-1 rounded-md bg-white/15 hover:bg-white/25 text-sm"
+              className="mt-1 h-8 px-3 rounded-md bg-white/15 hover:bg-white/25 text-sm focus:outline-none focus-visible:ring-2 focus-visible:ring-white/80"
             >
               Retry
             </button>

@@ -29,7 +29,7 @@ import { setGraphInsightsSection, GRAPH_INSIGHTS_SECTION_KEYS } from '../../stor
 // glance; clicking a tile opens the matching action in the left "What's
 // interesting" panel so every insight still has a single home for actions.
 import GraphTour from './GraphTour';
-import TabButton from './TabButton';
+import TabButton, { handleTabListKeyDown } from './TabButton';
 import IndexHealthBanner from './IndexHealthBanner';
 import StatsDisplay from './StatsDisplay';
 import EmptyEmbeddingsBanner from './EmptyEmbeddingsBanner';
@@ -1635,8 +1635,17 @@ export default function UnifiedSearchModal({
         {/* Header - hide tab bar only when graph is maximized */}
         {!isGraphMaximized && (
           <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-cozy border-b border-system-gray-200/80 pb-3">
-            <div className="flex items-center gap-default">
+            <div
+              className="flex items-center gap-default"
+              role="tablist"
+              aria-label="Knowledge OS views"
+              // The tabs are the Tab stops; -1 only lets the list own the
+              // arrow-key handler without becoming one.
+              tabIndex={-1}
+              onKeyDown={handleTabListKeyDown}
+            >
               <TabButton
+                value="search"
                 active={activeTab === 'search'}
                 onClick={() => {
                   pendingInitialGraphTabRef.current = false;
@@ -1647,6 +1656,7 @@ export default function UnifiedSearchModal({
                 tooltip="Find files by keyword or meaning, as a text list"
               />
               <TabButton
+                value="chat"
                 active={activeTab === 'chat'}
                 onClick={() => {
                   pendingInitialGraphTabRef.current = false;
@@ -1657,6 +1667,7 @@ export default function UnifiedSearchModal({
                 tooltip="Ask questions about your files"
               />
               <TabButton
+                value="timeline"
                 active={activeTab === 'timeline'}
                 onClick={() => {
                   pendingInitialGraphTabRef.current = false;
@@ -1668,6 +1679,7 @@ export default function UnifiedSearchModal({
               />
               {graphViewEnabled && (
                 <TabButton
+                  value="graph"
                   active={activeTab === 'graph'}
                   onClick={() => {
                     pendingInitialGraphTabRef.current = false;
@@ -1680,6 +1692,7 @@ export default function UnifiedSearchModal({
               )}
               {graphViewEnabled && (
                 <TabButton
+                  value="atlas"
                   active={activeTab === 'atlas'}
                   onClick={() => {
                     pendingInitialGraphTabRef.current = false;
@@ -1742,102 +1755,112 @@ export default function UnifiedSearchModal({
           />
         )}
 
-        {/* Search Tab Content */}
-        {activeTab === 'search' && (
-          <SearchTabContent
-            search={searchTab}
-            stats={stats}
-            statsUnavailable={statsUnavailable}
-            error={error}
-            openFile={openFile}
-            revealFile={revealFile}
-            copyPath={copyPath}
-            showEmptyBanner={showEmptyBanner}
-            selectedDocumentDetails={selectedDocumentDetails}
-            isLoadingDocumentDetails={isLoadingDocumentDetails}
-            convertSearchToGraph={convertSearchToGraph}
-            moveSelectedToFolder={moveSelectedToFolder}
-            clearBulkSelection={clearBulkSelection}
-            toggleBulkSelection={toggleBulkSelection}
-            handleResultSelect={handleResultSelect}
-            resultListRef={resultListRef}
-            embeddingConfig={embeddingConfig}
-            rebuildFiles={rebuildFiles}
-            handleChatSend={handleChatSend}
-            handleGoToDiscover={handleGoToDiscover}
-            handleOpenSettings={handleOpenSettings}
-            setActiveTab={setActiveTab}
-            simpleMode={simpleMode}
-            graphViewEnabled={graphViewEnabled}
-          />
-        )}
+        {/* One tab panel for whichever view is selected; labelled by its tab. */}
+        <div
+          id="knowledge-os-panel"
+          role="tabpanel"
+          aria-labelledby={`knowledge-os-tab-${activeTab}`}
+          className="relative flex min-h-0 flex-1 flex-col"
+        >
+          {/* Search Tab Content */}
+          {activeTab === 'search' && (
+            <SearchTabContent
+              search={searchTab}
+              stats={stats}
+              statsUnavailable={statsUnavailable}
+              error={error}
+              openFile={openFile}
+              revealFile={revealFile}
+              copyPath={copyPath}
+              showEmptyBanner={showEmptyBanner}
+              selectedDocumentDetails={selectedDocumentDetails}
+              isLoadingDocumentDetails={isLoadingDocumentDetails}
+              convertSearchToGraph={convertSearchToGraph}
+              moveSelectedToFolder={moveSelectedToFolder}
+              clearBulkSelection={clearBulkSelection}
+              toggleBulkSelection={toggleBulkSelection}
+              handleResultSelect={handleResultSelect}
+              resultListRef={resultListRef}
+              embeddingConfig={embeddingConfig}
+              rebuildFiles={rebuildFiles}
+              handleChatSend={handleChatSend}
+              handleGoToDiscover={handleGoToDiscover}
+              handleOpenSettings={handleOpenSettings}
+              setActiveTab={setActiveTab}
+              simpleMode={simpleMode}
+              graphViewEnabled={graphViewEnabled}
+            />
+          )}
 
-        {/* Chat Tab Content */}
-        {activeTab === 'chat' && (
-          <ChatTabContent
-            chat={chatTab}
-            stats={stats}
-            statsUnavailable={statsUnavailable}
-            handleUseSourcesInGraph={handleUseSourcesInGraph}
-            hasLoadedStats={hasLoadedStats}
-            isLoadingStats={isLoadingStats}
-            isSearching={isSearching}
-            simpleMode={simpleMode}
-            graphViewEnabled={graphViewEnabled}
-            handleOpenSettings={handleOpenSettings}
-          />
-        )}
+          {/* Chat Tab Content */}
+          {activeTab === 'chat' && (
+            <ChatTabContent
+              chat={chatTab}
+              stats={stats}
+              statsUnavailable={statsUnavailable}
+              handleUseSourcesInGraph={handleUseSourcesInGraph}
+              hasLoadedStats={hasLoadedStats}
+              isLoadingStats={isLoadingStats}
+              isSearching={isSearching}
+              simpleMode={simpleMode}
+              graphViewEnabled={graphViewEnabled}
+              handleOpenSettings={handleOpenSettings}
+            />
+          )}
 
-        {/* Timeline Tab Content */}
-        {activeTab === 'timeline' && <TimelineTabContent {...timelineTab} onOpenFile={openFile} />}
+          {/* Timeline Tab Content */}
+          {activeTab === 'timeline' && (
+            <TimelineTabContent {...timelineTab} onOpenFile={openFile} />
+          )}
 
-        {/* Graph Tab Content — extracted to GraphTabContent.jsx (§I 5b) */}
-        {graphViewEnabled && activeTab === 'graph' && (
-          <GraphTabContent
-            graph={graphTab}
-            setActiveTab={setActiveTab}
-            isGraphMaximized={isGraphMaximized}
-            setIsGraphMaximized={setIsGraphMaximized}
-            openFile={openFile}
-            revealFile={revealFile}
-            setError={setError}
-            stats={stats}
-            statsUnavailable={statsUnavailable}
-            query={query}
-            setQuery={setQuery}
-            handleChatSend={handleChatSend}
-            setDocumentScope={setDocumentScope}
-            isLoadingDocumentDetails={isLoadingDocumentDetails}
-            selectedDocumentDetails={selectedDocumentDetails}
-            isLoadingRecommendations={isLoadingRecommendations}
-            pendingInitialGraphTabRef={pendingInitialGraphTabRef}
-            organizationalHealthRef={organizationalHealthRef}
-            graphFitViewTimeoutRef={graphFitViewTimeoutRef}
-            sidebarSections={sidebarSections}
-          />
-        )}
-
-        {/* Atlas Tab Content — keep mounted after first visit to avoid WebGL rebuild */}
-        {/* While hidden it is inert, so its controls leave the Tab order (display:none would collapse the canvas) */}
-        {graphViewEnabled && atlasMounted && (
-          <div
-            className={
-              activeTab === 'atlas'
-                ? 'relative flex min-h-0 flex-1 flex-col'
-                : 'pointer-events-none absolute inset-0 -z-10 opacity-0'
-            }
-            aria-hidden={activeTab !== 'atlas'}
-            inert={activeTab !== 'atlas'}
-          >
-            <AtlasTabContent
-              isActive={activeTab === 'atlas'}
+          {/* Graph Tab Content — extracted to GraphTabContent.jsx (§I 5b) */}
+          {graphViewEnabled && activeTab === 'graph' && (
+            <GraphTabContent
+              graph={graphTab}
+              setActiveTab={setActiveTab}
+              isGraphMaximized={isGraphMaximized}
+              setIsGraphMaximized={setIsGraphMaximized}
               openFile={openFile}
               revealFile={revealFile}
               setError={setError}
-              simpleMode={simpleMode}
+              stats={stats}
+              statsUnavailable={statsUnavailable}
+              query={query}
+              setQuery={setQuery}
+              handleChatSend={handleChatSend}
+              setDocumentScope={setDocumentScope}
+              isLoadingDocumentDetails={isLoadingDocumentDetails}
+              selectedDocumentDetails={selectedDocumentDetails}
+              isLoadingRecommendations={isLoadingRecommendations}
+              pendingInitialGraphTabRef={pendingInitialGraphTabRef}
+              organizationalHealthRef={organizationalHealthRef}
+              graphFitViewTimeoutRef={graphFitViewTimeoutRef}
+              sidebarSections={sidebarSections}
             />
-          </div>
-        )}
+          )}
+
+          {/* Atlas Tab Content — keep mounted after first visit to avoid WebGL rebuild */}
+          {/* While hidden it is inert, so its controls leave the Tab order (display:none would collapse the canvas) */}
+          {graphViewEnabled && atlasMounted && (
+            <div
+              className={
+                activeTab === 'atlas'
+                  ? 'relative flex min-h-0 flex-1 flex-col'
+                  : 'pointer-events-none absolute inset-0 -z-10 opacity-0'
+              }
+              aria-hidden={activeTab !== 'atlas'}
+              inert={activeTab !== 'atlas'}
+            >
+              <AtlasTabContent
+                isActive={activeTab === 'atlas'}
+                openFile={openFile}
+                revealFile={revealFile}
+                setError={setError}
+                simpleMode={simpleMode}
+              />
+            </div>
+          )}
+        </div>
       </div>
 
       {/* First-time user tour (or re-triggered via help button) */}

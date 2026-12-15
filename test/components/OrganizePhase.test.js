@@ -123,6 +123,13 @@ jest.mock('../../src/renderer/components/ErrorBoundary', () => ({
 }));
 
 jest.mock('../../src/renderer/components/layout', () => ({
+  PageHeader: ({ title, subtitle, children }) => (
+    <div>
+      <h1>{title}</h1>
+      {subtitle ? <p>{subtitle}</p> : null}
+      {children}
+    </div>
+  ),
   ActionBar: ({ children }) => <div>{children}</div>,
   Inline: ({ children, className }) => <div className={className}>{children}</div>,
   Stack: ({ children, className }) => <div className={className}>{children}</div>
@@ -149,7 +156,6 @@ jest.mock('../../src/renderer/components/organize', () => ({
   InPlaceMoveNotice: ({ moves }) =>
     moves?.length ? <div>IN_PLACE_NOTICE:{moves.length}</div> : null,
   VirtualizedFileGrid: () => <div>FILE_GRID</div>,
-  VirtualizedProcessedFiles: () => <div>PROCESSED_FILES</div>,
   RunResultsList: jest.requireActual('../../src/renderer/components/organize/RunResultsList')
     .default,
   UncategorizedActionsBar: () => <div>UNCATEGORIZED_ACTIONS_BAR</div>

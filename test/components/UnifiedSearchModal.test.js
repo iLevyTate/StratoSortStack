@@ -133,7 +133,27 @@ describe('UnifiedSearchModal', () => {
 
     // F-212 (K-31): only Search/Relate/Atlas had hotkeys; Chat and Timeline
     // needed the mouse. Tab buttons now also expose their active state.
-    test('Ctrl+4 / Ctrl+5 switch to Chat / Timeline and tabs expose aria-pressed', () => {
+    // WAI-ARIA tabs: one Tab stop for the list, arrows move and select.
+    test('arrow keys, Home and End move between the tabs and select them', () => {
+      renderWithRedux(<UnifiedSearchModal isOpen={true} onClose={jest.fn()} />);
+      const tabs = screen.getAllByRole('tab');
+      expect(screen.getByRole('tablist', { name: 'Knowledge OS views' })).toBeInTheDocument();
+      expect(tabs.filter((t) => t.tabIndex === 0)).toHaveLength(1);
+
+      tabs[0].focus();
+      fireEvent.keyDown(tabs[0], { key: 'ArrowRight' });
+      expect(screen.getAllByRole('tab')[1]).toHaveAttribute('aria-selected', 'true');
+      expect(screen.getAllByRole('tab')[1]).toHaveFocus();
+
+      fireEvent.keyDown(screen.getAllByRole('tab')[1], { key: 'Home' });
+      expect(screen.getAllByRole('tab')[0]).toHaveAttribute('aria-selected', 'true');
+      expect(screen.getByRole('tabpanel')).toHaveAttribute(
+        'aria-labelledby',
+        screen.getAllByRole('tab')[0].id
+      );
+    });
+
+    test('Ctrl+4 / Ctrl+5 switch to Chat / Timeline and the tabs report the selected one', () => {
       // The real Modal registers the overlay; the mocked one does not, and the
       // hotkey handler only fires for the top overlay.
       const {
@@ -143,27 +163,20 @@ describe('UnifiedSearchModal', () => {
       registerOverlay('knowledge-os-modal');
       try {
         renderWithRedux(<UnifiedSearchModal isOpen={true} onClose={jest.fn()} />);
-        // Accessible name = icon name + label (e.g. "List Search"); match the label at the
-        // end and pick the tab button (the only one carrying aria-pressed).
-        const tab = (name) => {
-          const match = screen
-            .getAllByRole('button', { name: new RegExp(`${name}$`, 'i') })
-            .find((el) => el.hasAttribute('aria-pressed'));
-          if (!match) throw new Error(`No tab button named ${name}`);
-          return match;
-        };
+        // Accessible name = icon name + label (e.g. "List Search"); match the label at the end.
+        const tab = (name) => screen.getByRole('tab', { name: new RegExp(`${name}$`, 'i') });
 
-        expect(tab('Search')).toHaveAttribute('aria-pressed', 'true');
+        expect(tab('Search')).toHaveAttribute('aria-selected', 'true');
 
         fireEvent.keyDown(document, { key: '4', ctrlKey: true });
-        expect(tab('Chat')).toHaveAttribute('aria-pressed', 'true');
-        expect(tab('Search')).toHaveAttribute('aria-pressed', 'false');
+        expect(tab('Chat')).toHaveAttribute('aria-selected', 'true');
+        expect(tab('Search')).toHaveAttribute('aria-selected', 'false');
 
         fireEvent.keyDown(document, { key: '5', ctrlKey: true });
-        expect(tab('Timeline')).toHaveAttribute('aria-pressed', 'true');
+        expect(tab('Timeline')).toHaveAttribute('aria-selected', 'true');
 
         fireEvent.keyDown(document, { key: '1', ctrlKey: true });
-        expect(tab('Search')).toHaveAttribute('aria-pressed', 'true');
+        expect(tab('Search')).toHaveAttribute('aria-selected', 'true');
       } finally {
         unregisterOverlay('knowledge-os-modal');
       }
@@ -221,7 +234,7 @@ describe('UnifiedSearchModal', () => {
       renderWithRedux(<UnifiedSearchModal isOpen={true} onClose={jest.fn()} initialTab="graph" />);
 
       // Find and click the Search tab
-      const searchTab = screen.getByRole('button', { name: /List Search/i });
+      const searchTab = screen.getByRole('tab', { name: /List Search/i });
       if (searchTab) {
         fireEvent.click(searchTab);
 
@@ -968,8 +981,8 @@ describe('UnifiedSearchModal - Integration', () => {
   test('should handle rapid tab switching', async () => {
     renderWithRedux(<UnifiedSearchModal isOpen={true} onClose={jest.fn()} />);
 
-    const graphTab = screen.getByRole('button', { name: /Relate/i });
-    const searchTab = screen.getByRole('button', { name: /List Search/i });
+    const graphTab = screen.getByRole('tab', { name: /Relate/i });
+    const searchTab = screen.getByRole('tab', { name: /List Search/i });
 
     // FIX: Both tabs should exist when graph feature is enabled
     expect(graphTab).toBeInTheDocument();
@@ -990,8 +1003,8 @@ describe('UnifiedSearchModal - Integration', () => {
   test('should reset focused result index when switching tabs', async () => {
     renderWithRedux(<UnifiedSearchModal isOpen={true} onClose={jest.fn()} />);
 
-    const graphTab = screen.getByRole('button', { name: /Relate/i });
-    const searchTab = screen.getByRole('button', { name: /List Search/i });
+    const graphTab = screen.getByRole('tab', { name: /Relate/i });
+    const searchTab = screen.getByRole('tab', { name: /List Search/i });
 
     // FIX: Both tabs should exist
     expect(graphTab).toBeInTheDocument();

@@ -92,6 +92,13 @@ jest.mock('../../src/renderer/components/UndoRedoSystem', () => ({
 }));
 
 jest.mock('../../src/renderer/components/layout', () => ({
+  PageHeader: ({ title, subtitle, children }) => (
+    <div>
+      <h1>{title}</h1>
+      {subtitle ? <p>{subtitle}</p> : null}
+      {children}
+    </div>
+  ),
   ActionBar: ({ children }) => <div>{children}</div>,
   Inline: ({ children, className }) => <div className={className}>{children}</div>,
   Stack: ({ children, className }) => <div className={className}>{children}</div>
