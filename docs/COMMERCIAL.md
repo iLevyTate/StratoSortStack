@@ -29,7 +29,8 @@ not cover them; renew if you want to use those builds commercially.
 
 Prices are in US dollars and do not include sales or other taxes, which we add to the invoice where
 the law requires. Prices can change; the price on your invoice is the one you pay. For the veteran
-discount, send proof of majority veteran ownership, such as an SBA VetCert certification.
+discount, tell us where to verify majority veteran ownership, such as an SBA VetCert listing, or
+send a signed statement of it. Please do not send a DD-214 or other personal records.
 
 ## Organizations
 
@@ -40,10 +41,13 @@ educational institution, a public research organization, a public safety or heal
 environmental protection organization, or a government institution. We read those categories
 narrowly:
 
-- The organization itself must be one of them. Being registered as a nonprofit or tax-exempt is not
-  enough on its own.
-- The free use covers that organization’s own work. Work done for a paying client, for a for-profit
-  affiliate, or by a contractor or consultant on someone else’s behalf is commercial.
+- The organization itself must be one of them. Nonprofit or tax-exempt status alone is not enough.
+  An organization recognized under section 501(c)(3) is normally a charitable organization; other
+  nonprofits, such as trade associations, business leagues and social clubs, qualify only if they
+  are one of the six kinds.
+- The free use is use by the qualifying organization itself. A for-profit affiliate, or an outside
+  contractor or consultant using StratoSort in its own business to serve the organization, is a
+  separate user and needs its own license.
 - A sole proprietor or one-person company using StratoSort for its business is commercial use, not
   personal use.
 - If a person works for both a business and a qualifying organization, the business’s use needs a
@@ -85,8 +89,9 @@ Email **contact@kennedyappliedsciences.com** with:
 - Whether you need a commercial license to the source, the packaged app, or both
 - Whether the business is veteran-owned (and proof, if so)
 
-We reply with a quote, the license agreement and an invoice. Nothing is charged until you pay the
-invoice, and your key arrives by email after payment.
+We reply with a quote, the license agreement and an invoice. You accept the agreement in writing
+before we issue a key. We do not license where US export control or sanctions law prohibits it.
+Nothing is charged until you pay the invoice, and your key arrives by email after payment.
 
 ## In the app
 
