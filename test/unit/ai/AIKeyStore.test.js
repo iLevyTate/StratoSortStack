@@ -223,4 +223,45 @@ describe('AIKeyStore', () => {
       code: 'ENCRYPTION_UNAVAILABLE'
     });
   });
+  describe('origin binding', () => {
+    beforeEach(() => {
+      require('electron').safeStorage.isEncryptionAvailable.mockReturnValue(true);
+    });
+
+    test('returns the key only to the origin it was saved for', async () => {
+      await store.set('openaiCompatible', 'sk-bound', { origin: 'https://api.openai.com' });
+      expect(await store.get('openaiCompatible', { origin: 'https://api.openai.com' })).toBe(
+        'sk-bound'
+      );
+      expect(await store.get('openaiCompatible', { origin: 'https://attacker.example' })).toBe(
+        null
+      );
+      // A caller that does not name an origin (key status) still sees it.
+      expect(await store.get('openaiCompatible')).toBe('sk-bound');
+    });
+
+    test('binds a key saved before origins were recorded to the first origin asked for', async () => {
+      await store.set('openaiCompatible', 'sk-legacy');
+      expect(await store.get('openaiCompatible', { origin: 'https://openrouter.ai' })).toBe(
+        'sk-legacy'
+      );
+      expect(await store.get('openaiCompatible', { origin: 'https://attacker.example' })).toBe(
+        null
+      );
+      expect(await store.get('openaiCompatible', { origin: 'https://openrouter.ai' })).toBe(
+        'sk-legacy'
+      );
+    });
+
+    test('remove() clears the bound origin, and a re-save rebinds', async () => {
+      await store.set('openaiCompatible', 'sk-a', { origin: 'https://a.example' });
+      await store.remove('openaiCompatible');
+      expect([...fs.__mockFiles.keys()].some((p) => p.endsWith('openaiCompatible.origin'))).toBe(
+        false
+      );
+      await store.set('openaiCompatible', 'sk-b', { origin: 'https://b.example' });
+      expect(await store.get('openaiCompatible', { origin: 'https://a.example' })).toBe(null);
+      expect(await store.get('openaiCompatible', { origin: 'https://b.example' })).toBe('sk-b');
+    });
+  });
 });

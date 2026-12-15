@@ -63,6 +63,16 @@ describe('TrashService', () => {
     expect(mockTrashItem).toHaveBeenCalledWith(path.resolve(file));
   });
 
+  test('trashOne refuses a folder instead of trashing it whole', async () => {
+    const folder = path.join(testDir, 'whole-folder');
+    await fs.mkdir(folder, { recursive: true });
+    await fs.writeFile(path.join(folder, 'inside.txt'), 'keep');
+
+    const result = await service.trashOne(folder);
+    expect(result).toMatchObject({ success: false, code: 'NOT_A_FILE' });
+    expect(mockTrashItem).not.toHaveBeenCalled();
+  });
+
   test('trashOne captures trashItem errors as structured failure', async () => {
     const file = path.join(testDir, 'stuck.txt');
     await fs.writeFile(file, 'locked');

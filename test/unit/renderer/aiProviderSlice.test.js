@@ -41,6 +41,25 @@ describe('aiProviderSlice', () => {
     expect(s.status.routing.default).toBe('anthropic');
   });
 
+  test('setProviderConfig.fulfilled clears the key status when main removed the key', () => {
+    let s = reducer(
+      undefined,
+      setProviderKey.fulfilled({ success: true }, 'req', {
+        provider: 'openaiCompatible',
+        key: 'sk-old-1234'
+      })
+    );
+    expect(s.keyStatus.openaiCompatible.hasKey).toBe(true);
+    s = reducer(
+      s,
+      setProviderConfig.fulfilled({ keyRemoved: true }, 'req', {
+        provider: 'openaiCompatible',
+        config: { baseUrl: 'https://openrouter.ai/api/v1' }
+      })
+    );
+    expect(s.keyStatus.openaiCompatible).toEqual({ hasKey: false, lastFour: null });
+  });
+
   test('setProviderConfig.fulfilled mirrors enabled/model into settings.providers', () => {
     const s = reducer(
       undefined,

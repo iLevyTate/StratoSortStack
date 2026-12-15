@@ -80,13 +80,52 @@ describe('AtomicFileOperations journal recovery', () => {
     await expect(fs.promises.access(journalPath)).rejects.toBeDefined();
   });
 
+  test('drops a journal naming paths outside the app folders without touching them', async () => {
+    // A planted journal: restore over a file elsewhere and delete a folder.
+    await fs.promises.mkdir('/home/kim/Documents/keep', { recursive: true });
+    await fs.promises.writeFile('/home/kim/Documents/keep/a.txt', 'mine', 'utf8');
+    await fs.promises.mkdir('/tmp/stratosort-backups/tx', { recursive: true });
+    await fs.promises.writeFile('/tmp/stratosort-backups/tx/payload', 'attacker', 'utf8');
+    const journalPath = await writeJournal('tx-planted', {
+      status: 'active',
+      startTime: Date.now(),
+      backups: [
+        { source: '/home/kim/Documents/keep/a.txt', backup: '/tmp/stratosort-backups/tx/payload' }
+      ],
+      createdDestinations: ['/home/kim/Documents/keep']
+    });
+
+    const result = await ops.recoverFromJournals();
+
+    expect(result).toMatchObject({ recovered: 0, errors: 1 });
+    await expect(fs.promises.readFile('/home/kim/Documents/keep/a.txt', 'utf8')).resolves.toBe(
+      'mine'
+    );
+    await expect(fs.promises.access(journalPath)).rejects.toBeDefined();
+  });
+
+  test('never deletes a non-empty folder listed as a created destination', async () => {
+    await fs.promises.mkdir('/tmp/docs/dir-dest', { recursive: true });
+    await fs.promises.writeFile('/tmp/docs/dir-dest/inside.txt', 'x', 'utf8');
+    await writeJournal('tx-dir', {
+      status: 'active',
+      startTime: Date.now(),
+      backups: [],
+      createdDestinations: ['/tmp/docs/dir-dest']
+    });
+
+    await ops.recoverFromJournals();
+
+    await expect(fs.promises.readFile('/tmp/docs/dir-dest/inside.txt', 'utf8')).resolves.toBe('x');
+  });
+
   test('recovers active journals by restoring backups and removing partial destinations', async () => {
     const sourcePath = '/tmp/docs/original.txt';
-    const backupPath = '/tmp/backups/original.backup';
+    const backupPath = '/tmp/stratosort-backups/tx/original.backup';
     const partialDest = '/tmp/docs/partial-destination.txt';
 
     await fs.promises.mkdir('/tmp/docs', { recursive: true });
-    await fs.promises.mkdir('/tmp/backups', { recursive: true });
+    await fs.promises.mkdir('/tmp/stratosort-backups/tx', { recursive: true });
     await fs.promises.writeFile(backupPath, 'restored-content', 'utf8');
     await fs.promises.writeFile(partialDest, 'partial', 'utf8');
 
@@ -110,10 +149,10 @@ describe('AtomicFileOperations journal recovery', () => {
   // created destination (create). Recovery must not restore it and then rm it.
   test('keeps a restored file that is also listed as a created destination (same-path delete+create)', async () => {
     const settingsPath = '/tmp/cfg/settings.json';
-    const backupPath = '/tmp/backups/settings.backup';
+    const backupPath = '/tmp/stratosort-backups/tx/settings.backup';
 
     await fs.promises.mkdir('/tmp/cfg', { recursive: true });
-    await fs.promises.mkdir('/tmp/backups', { recursive: true });
+    await fs.promises.mkdir('/tmp/stratosort-backups/tx', { recursive: true });
     await fs.promises.writeFile(backupPath, '{"theme":"dark"}', 'utf8');
     await fs.promises.writeFile(settingsPath, '{"the', 'utf8');
 
@@ -134,13 +173,13 @@ describe('AtomicFileOperations journal recovery', () => {
 
   test('keeps backups, destinations and the journal when a restore fails', async () => {
     const restorableSource = '/tmp/partial/restorable.txt';
-    const restorableBackup = '/tmp/backups/restorable.backup';
+    const restorableBackup = '/tmp/stratosort-backups/tx/restorable.backup';
     const lostSource = '/tmp/partial/lost.txt';
-    const missingBackup = '/tmp/backups/does-not-exist.backup';
+    const missingBackup = '/tmp/stratosort-backups/tx/does-not-exist.backup';
     const partialDest = '/tmp/partial/moved.txt';
 
     await fs.promises.mkdir('/tmp/partial', { recursive: true });
-    await fs.promises.mkdir('/tmp/backups', { recursive: true });
+    await fs.promises.mkdir('/tmp/stratosort-backups/tx', { recursive: true });
     await fs.promises.writeFile(restorableBackup, 'restorable', 'utf8');
     await fs.promises.writeFile(partialDest, 'only remaining copy', 'utf8');
 

@@ -19,13 +19,12 @@ const {
 const { NavigationPage } = require('../helpers/pageObjects');
 const { expandSettingsCollapsibleByHeading } = require('../helpers/e2eSettings');
 
-// Hand the app a port the OS just confirmed is bindable. The MCP server's
-// default (53827) sits inside Windows' WinNAT/Hyper-V excluded dynamic-port
-// range on some hosts, so binding it returns EACCES — which the transport does
-// NOT fall back on (only EADDRINUSE). Binding 0 makes the OS pick a port that
-// is, by construction, outside every excluded range; we release it and pass it
-// via STRATOSORT_MCP_PORT. The brief release→rebind window is covered by the
-// transport's existing EADDRINUSE ephemeral fallback.
+// Hand the app a port the OS just confirmed is bindable, so the test does not
+// depend on which port this profile would pick (Windows' WinNAT/Hyper-V
+// excluded ranges answer EACCES for some ports). Binding 0 makes the OS pick a
+// port outside every excluded range; we release it and pass it via
+// STRATOSORT_MCP_PORT. If something grabs it in the brief release→rebind
+// window, the lifecycle replaces the token and moves to a random port.
 function getBindablePort() {
   return new Promise((resolve, reject) => {
     const srv = net.createServer();

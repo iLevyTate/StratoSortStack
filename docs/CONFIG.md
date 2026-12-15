@@ -185,13 +185,18 @@ file. The log lines for each case are listed in
 
 ### Feature Flags
 
-| Variable                   | Default  | Description                                                                                                                                                                   |
-| :------------------------- | :------- | :---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `STRATOSORT_DEBUG`         | `0`      | Enable debug mode with verbose logging                                                                                                                                        |
-| `STRATOSORT_REDACT_PATHS`  | `0`      | Redact file/folder paths in the UI (demo-safe); the Live Activity panel also shows file names as "a file" (best effort)                                                       |
-| `STRATOSORT_TOUR_HEADED`   | `0`      | Show the Electron window while `npm run tour:record` captures the product tour (`scripts/record-product-tour.js`)                                                             |
-| `STRATOSORT_TOUR_ATLAS`    | `0`      | Set `1` to add the Atlas map shot to a non-`library` tour take. Atlas needs WebGPU and a library of a few hundred files, so the default six-file highlight tour leaves it out |
-| `STRATOSORT_GRAPH_ENABLED` | `1` / on | Master toggle for Knowledge Graph / advanced graph UI (`src/shared/featureFlags.js`; set `0` or `false` to disable)                                                           |
+| Variable                      | Default  | Description                                                                                                                                                                                                                                                   |
+| :---------------------------- | :------- | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `STRATOSORT_DEBUG`            | `0`      | Enable debug mode with verbose logging                                                                                                                                                                                                                        |
+| `STRATOSORT_REDACT_PATHS`     | `0`      | Redact file/folder paths in the UI (demo-safe); the Live Activity panel also shows file names as "a file" (best effort)                                                                                                                                       |
+| `STRATOSORT_TOUR_HEADED`      | `0`      | Show the Electron window while `npm run tour:record` captures the product tour (`scripts/record-product-tour.js`)                                                                                                                                             |
+| `STRATOSORT_TOUR_ATLAS`       | `0`      | Set `1` to add the Atlas map shot to a non-`library` tour take. Atlas needs WebGPU, and below 50 embedded files it shows a small-library hint, so pair it with `STRATOSORT_TOUR_LIBRARY_DIR`                                                                  |
+| `STRATOSORT_TOUR_CAPTURE`     | unset    | Set `screen` to record the tour window with the Windows desktop grabber (`ddagrab`) at 2560×1440, 60 fps (Quick Sync, NVENC fallback) into `tour-raw/app.mkv` instead of Playwright's 25 fps page video. Implies headed; leave the screen alone while it runs |
+| `STRATOSORT_TOUR_LIBRARY_DIR` | unset    | Folder whose files the tour analyzes off camera after the organize beat, so Knowledge OS search, graph and Atlas run on a real library. Only use files that are fine to show on screen                                                                        |
+| `STRATOSORT_TOUR_ROUTING`     | unset    | Smart Folder routing setting the tour applies before its take (`auto`, `embedding`, `hybrid` or `llm`, as in Settings)                                                                                                                                        |
+| `STRATOSORT_TOUR_THEME`       | unset    | App color theme the tour picks before its capture starts (`primary`, `light` or `dark`, as in Settings > Appearance)                                                                                                                                          |
+| `STRATOSORT_TOUR_MUSIC`       | unset    | Audio file `npm run tour:compose` lays under every output (same as `--music=<file>`), faded out under the end card and normalized to -16 LUFS                                                                                                                 |
+| `STRATOSORT_GRAPH_ENABLED`    | `1` / on | Master toggle for Knowledge Graph / advanced graph UI (`src/shared/featureFlags.js`; set `0` or `false` to disable)                                                                                                                                           |
 
 Other `STRATOSORT_GRAPH_*` names may appear in older docs; they are **not** read by the codebase.
 Graph behavior besides this master toggle is controlled in-app (experience mode and settings).
@@ -254,9 +259,9 @@ See [UPDATE_HOST.md](UPDATE_HOST.md) for hosting a custom feed.
 
 ### Runtime Configuration
 
-| Variable                 | Default | Description                                                                     |
-| :----------------------- | :------ | :------------------------------------------------------------------------------ |
-| `STRATOSORT_RUNTIME_DIR` | -       | Override bundled runtime root (deprecated; only used for embedded OCR binaries) |
+| Variable                 | Default | Description                                                                                                  |
+| :----------------------- | :------ | :----------------------------------------------------------------------------------------------------------- |
+| `STRATOSORT_RUNTIME_DIR` | -       | Override bundled runtime root (deprecated; only used for embedded OCR binaries). Ignored in packaged builds. |
 
 The AI stack runs fully in-process. No external runtime staging is required.
 
@@ -437,15 +442,20 @@ They are listed here for support engineers and contributors who need to debug ed
 
 ### llama.cpp binary management (security-sensitive)
 
-| Variable                             | Default         | Purpose                                                                                                                                                               |
-| :----------------------------------- | :-------------- | :-------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `STRATOSORT_LLAMA_CPP_TAG`           | `b9000`         | Pinned llama.cpp release tag downloaded on first run                                                                                                                  |
-| `STRATOSORT_LLAMA_CPP_URL`           | (auto)          | **Override the binary download URL.** Pair with `STRATOSORT_LLAMA_CPP_SHA256` to keep integrity checking — overriding without a matching SHA256 disables verification |
-| `STRATOSORT_LLAMA_CPP_SHA256`        | (auto)          | Expected SHA-256 of the downloaded binary; mismatches abort with a clear error                                                                                        |
-| `STRATOSORT_LLAMA_CPP_ALLOWED_HOSTS` | github releases | Comma-separated allowlist of hosts that may serve the binary download                                                                                                 |
-| `STRATOSORT_CUDA_VERSION`            | `12.4`          | CUDA release variant of the Windows GPU vision runtime to download (`12.4` or `13.1`)                                                                                 |
-| `STRATOSORT_LLM_GPU_BACKEND`         | (auto-detected) | `cuda`, `metal`, `vulkan`, or `cpu` — overrides backend autoselection; an explicit value also bypasses node-llama-cpp's supported-backend filter                      |
-| `STRATOSORT_LLAMA_SERVER_PATH`       | (bundled)       | Absolute path to the llama-server binary; bypasses the bundled download                                                                                               |
+| Variable                             | Default         | Purpose                                                                                                                                                                                                                                         |
+| :----------------------------------- | :-------------- | :---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `STRATOSORT_LLAMA_CPP_TAG`           | `b9000`         | Pinned llama.cpp release tag downloaded on first run. The installed (packaged) app ignores it and only runs the bundled binary or a release whose SHA-256 is pinned in `VisionService.js`; `setup:vision-runtime` still reads it at build time. |
+| `STRATOSORT_LLAMA_CPP_URL`           | (auto)          | **Override the binary download URL.** Pair with `STRATOSORT_LLAMA_CPP_SHA256` to keep integrity checking — overriding without a matching SHA256 disables verification. Ignored in packaged builds (build scripts still read it).                |
+| `STRATOSORT_LLAMA_CPP_SHA256`        | (auto)          | Expected SHA-256 of the downloaded binary; mismatches abort with a clear error. Ignored in packaged builds, which accept only the digests pinned in code.                                                                                       |
+| `STRATOSORT_LLAMA_CPP_ALLOWED_HOSTS` | github releases | Comma-separated allowlist of hosts that may serve the binary download. Ignored in packaged builds (build scripts still read it).                                                                                                                |
+| `STRATOSORT_CUDA_VERSION`            | `12.4`          | CUDA release variant of the Windows GPU vision runtime to download (`12.4` or `13.1`)                                                                                                                                                           |
+| `STRATOSORT_LLM_GPU_BACKEND`         | (auto-detected) | `cuda`, `metal`, `vulkan`, or `cpu` — overrides backend autoselection; an explicit value also bypasses node-llama-cpp's supported-backend filter                                                                                                |
+| `STRATOSORT_LLAMA_SERVER_PATH`       | (bundled)       | Absolute path to the llama-server binary; bypasses the bundled download. Ignored in packaged builds.                                                                                                                                            |
+
+A packaged build prefers its bundled `llama-server`. A runtime downloaded into userData (only when
+none was bundled) keeps its pinned release archive beside the extracted files, and before every
+start the archive is hashed against the pin and each extracted file is compared with it; a runtime
+that fails the check is not run.
 
 **Last-known-good GPU backend (`gpu-backend-cache.json`).** After the text and embedding engine
 settles on a GPU backend (`cuda`, `vulkan` or `metal`), the app saves it to `gpu-backend-cache.json`
@@ -523,7 +533,7 @@ platform matrix (see the script header for details): **Windows** (BtbN `win64-lg
 
 | Variable                             | Default        | Purpose                                                                                                                                                                                                                                                                                                                                                          |
 | :----------------------------------- | :------------- | :--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `STRATOSORT_FFMPEG_PATH`             | (bundled)      | Absolute path to a system-managed `ffmpeg` binary. Overrides the bundled lookup. Useful for tests and operators who maintain their own ffmpeg. Must exist on disk.                                                                                                                                                                                               |
+| `STRATOSORT_FFMPEG_PATH`             | (bundled)      | Absolute path to a system-managed `ffmpeg` binary. Overrides the bundled lookup. Useful for tests and operators who maintain their own ffmpeg. Must exist on disk. Ignored in packaged builds.                                                                                                                                                                   |
 | `STRATOSORT_FFMPEG_TAG`              | (per-platform) | Release tag pulled by `setup:ffmpeg-runtime`. Windows/Linux pull a BtbN/FFmpeg-Builds tag; macOS resolves the StratoSort self-hosted tag (`ffmpeg-lgpl-latest`). Pin for reproducibility.                                                                                                                                                                        |
 | `STRATOSORT_FFMPEG_URL`              | (auto)         | Override the download URL entirely. Hostname is allowlist-validated; arbitrary URLs are rejected.                                                                                                                                                                                                                                                                |
 | `STRATOSORT_FFMPEG_RUNTIME_PLATFORM` | host OS        | Override target platform (`win32`, `darwin`, `linux`) when packaging cross-platform.                                                                                                                                                                                                                                                                             |
@@ -614,9 +624,9 @@ The MCP server lets external [Model Context Protocol](https://modelcontextprotoc
 is **off by default** and must be explicitly enabled in Settings → MCP Server. See
 [MCP_SERVER.md](MCP_SERVER.md) for the full user-facing guide and tool reference.
 
-| Variable              | Default | Purpose                                                                                                                                                                         |
-| :-------------------- | :------ | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `STRATOSORT_MCP_PORT` | `53827` | Initial bind port. If taken, binds an OS-assigned ephemeral port (`listen(0)`) and reports the actual port. Loopback (`127.0.0.1`) only — non-loopback binds are not supported. |
+| Variable              | Default | Purpose                                                                                                                                                                                                                                                                                                                                                       |
+| :-------------------- | :------ | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `STRATOSORT_MCP_PORT` | unset   | Bind port, overriding the port saved for this install in `userData/mcp-port.json` (a random 20000-32767 port on new installs, `53827` on installs that enabled MCP before ports were saved). Not saved itself. If another program holds the port, the token is replaced and the server moves to a random port; Settings says so. Loopback (`127.0.0.1`) only. |
 
 The bearer token is generated locally on first enable and stored under `userData/mcp-token.bin`,
 encrypted via `safeStorage` when the OS keystore is available (DPAPI on Windows, Keychain on macOS,

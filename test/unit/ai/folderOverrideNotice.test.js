@@ -1,7 +1,8 @@
 /**
  * The notice for a Smart Folder whose AI provider is not ready names the
- * provider that actually runs: the router falls through to the default, and
- * the old text said "Using the local model" even when that was Claude.
+ * provider that actually runs. The router now always falls back to local for
+ * an unavailable folder override; the formatter still names whatever id it
+ * is given.
  */
 const { folderOverrideNotice } = require('../../../src/main/ipc/aiProvider');
 

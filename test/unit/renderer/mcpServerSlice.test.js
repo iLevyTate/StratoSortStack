@@ -4,7 +4,8 @@ const {
   enableMcpServer,
   disableMcpServer,
   rotateToken,
-  refreshStatus
+  refreshStatus,
+  statusPushed
 } = require('../../../src/renderer/store/slices/mcpServerSlice');
 
 describe('mcpServerSlice', () => {
@@ -16,8 +17,20 @@ describe('mcpServerSlice', () => {
       port: null,
       tokenMasked: null,
       lastError: null,
+      notice: null,
       isWorking: false
     });
+  });
+
+  test('a pushed status carries the port-moved notice, and a null clears it', () => {
+    const notice = 'Port 53827 was in use by another program, so StratoSort moved the server.';
+    let s = reducer(undefined, statusPushed({ status: 'running', port: 21000, notice }));
+    expect(s.notice).toBe(notice);
+    // A payload without the key leaves it alone.
+    s = reducer(s, statusPushed({ status: 'running', port: 21000 }));
+    expect(s.notice).toBe(notice);
+    s = reducer(s, statusPushed({ status: 'stopped', port: null, notice: null }));
+    expect(s.notice).toBeNull();
   });
 
   test('enable.fulfilled marks running with port and tokenMasked', () => {

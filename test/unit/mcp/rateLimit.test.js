@@ -1,5 +1,8 @@
 'use strict';
-const { createRateLimit } = require('../../../src/main/transports/mcp/rateLimit');
+const {
+  createRateLimit,
+  DEFAULT_LIMIT_PER_MIN
+} = require('../../../src/main/transports/mcp/rateLimit');
 
 describe('rateLimit', () => {
   const mockRes = () => ({
@@ -63,19 +66,37 @@ describe('rateLimit', () => {
     expect(res.statusCode).toBe(429);
   });
 
-  test('different session ids get independent buckets', () => {
+  // Opening more sessions must not multiply the limit for the token holder.
+  test('every session id, new or old, draws from the one bucket', () => {
     const mw = createRateLimit({ limitPerMin: 2 });
     const next = jest.fn();
     mw(request('a'), mockRes(), next);
-    mw(request('a'), mockRes(), next);
+    mw(request('b'), mockRes(), next);
     const limited = mockRes();
-    mw(request('a'), limited, next);
+    mw(request('c'), limited, next);
     expect(limited.statusCode).toBe(429);
+    const initLimited = mockRes();
+    mw(request(undefined), initLimited, next);
+    expect(initLimited.statusCode).toBe(429);
+    expect(next).toHaveBeenCalledTimes(2);
+  });
 
-    const other = mockRes();
-    mw(request('b'), other, next);
-    expect(other.statusCode).toBe(200);
-    expect(next).toHaveBeenCalledTimes(3);
+  test('defaults to 120 requests a minute shared by all clients', () => {
+    expect(DEFAULT_LIMIT_PER_MIN).toBe(120);
+    const mw = createRateLimit();
+    const next = jest.fn();
+    for (let i = 0; i < 121; i++) mw(request(`s${i}`), mockRes(), next);
+    expect(next).toHaveBeenCalledTimes(120);
+  });
+
+  test('the bucket refills over time', () => {
+    const mw = createRateLimit({ limitPerMin: 60 });
+    const next = jest.fn();
+    for (let i = 0; i < 61; i++) mw(request('s1'), mockRes(), next);
+    expect(next).toHaveBeenCalledTimes(60);
+    nowSpy.mockReturnValue(1_700_000_000_000 + 1000);
+    mw(request('s2'), mockRes(), next);
+    expect(next).toHaveBeenCalledTimes(61);
   });
 
   test('header-less requests share one init bucket regardless of Authorization', () => {

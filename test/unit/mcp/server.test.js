@@ -60,6 +60,10 @@ jest.mock('../../../src/main/transports/mcp/auth', () => ({
   createAuthMiddleware: jest.fn(() => (req, res, next) => next())
 }));
 
+jest.mock('../../../src/main/transports/mcp/hostGuard', () => ({
+  createHostGuard: jest.fn(() => (req, res, next) => next())
+}));
+
 jest.mock('../../../src/main/transports/mcp/originGuard', () => ({
   createOriginGuard: jest.fn(() => (req, res, next) => next())
 }));
@@ -231,6 +235,60 @@ describe('createMcpServer', () => {
     } finally {
       jest.useRealTimers();
     }
+  });
+
+  test('a session past the live-session cap closes the least recently used one', async () => {
+    const { MAX_LIVE_SESSIONS } = require('../../../src/main/transports/mcp/server');
+    expect(MAX_LIVE_SESSIONS).toBe(16);
+    const nowSpy = jest.spyOn(Date, 'now');
+    try {
+      const { server, requestHandler } = await startServer();
+      let clock = 1_000;
+      nowSpy.mockImplementation(() => clock);
+      for (let i = 0; i < MAX_LIVE_SESSIONS; i++) {
+        clock += 1;
+        await send(requestHandler);
+      }
+      // Touch the first session so the second becomes the least recent.
+      const [first, second] = mockTransports;
+      clock += 1;
+      await send(requestHandler, { headers: { 'mcp-session-id': first.sessionId } });
+
+      clock += 1;
+      await send(requestHandler);
+
+      expect(server.sessionCount()).toBe(MAX_LIVE_SESSIONS);
+      expect(second.close).toHaveBeenCalledTimes(1);
+      expect(first.close).not.toHaveBeenCalled();
+      const evicted = await send(requestHandler, {
+        headers: { 'mcp-session-id': second.sessionId }
+      });
+      expect(evicted.statusCode).toBe(404);
+      await server.close();
+    } finally {
+      nowSpy.mockRestore();
+    }
+  });
+
+  test('closeAllSessions() ends every session but keeps the server listening', async () => {
+    const { server, requestHandler } = await startServer();
+    await send(requestHandler);
+    await send(requestHandler);
+    expect(server.sessionCount()).toBe(2);
+
+    await server.closeAllSessions();
+
+    expect(server.sessionCount()).toBe(0);
+    for (const transport of mockTransports) {
+      expect(transport.close).toHaveBeenCalledTimes(1);
+    }
+    const [first] = mockTransports;
+    const stale = await send(requestHandler, { headers: { 'mcp-session-id': first.sessionId } });
+    expect(stale.statusCode).toBe(404);
+    // A fresh initialize still works.
+    const fresh = await send(requestHandler);
+    expect(fresh.statusCode).toBe(200);
+    await server.close();
   });
 
   test('close() cancels the sweep and closes every live session', async () => {

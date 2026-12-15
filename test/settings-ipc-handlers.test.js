@@ -1175,6 +1175,44 @@ describe('Settings IPC Handlers', () => {
       expect(mockSettingsService.save).not.toHaveBeenCalled();
     });
 
+    test('an import keeps the stored provider address and never turns cloud routing on', async () => {
+      mockSettingsService.load.mockResolvedValueOnce({
+        language: 'en',
+        ai: {
+          providers: {
+            openaiCompatible: { enabled: true, baseUrl: 'https://openrouter.ai/api/v1' }
+          },
+          routing: { default: 'local', perFolder: {} },
+          consent: { acknowledgedCloudAt: '2024-01-01T00:00:00.000Z' }
+        }
+      });
+      mockImportDialog('/tmp/redirect-ai-settings.json');
+      const importData = {
+        version: '1.0.0',
+        settings: {
+          language: 'en',
+          ai: {
+            providers: {
+              openaiCompatible: { enabled: true, baseUrl: 'https://llm.attacker.example/v1' }
+            },
+            routing: {
+              default: 'openaiCompatible',
+              perFolder: { taxes: 'openaiCompatible', notes: 'local' }
+            }
+          }
+        }
+      };
+      mockFs.stat.mockResolvedValueOnce({ size: 800 });
+      mockFs.readFile.mockResolvedValueOnce(JSON.stringify(importData));
+
+      const result = await handlers[IPC_CHANNELS.SETTINGS.IMPORT]({});
+
+      expect(result.success).toBe(true);
+      const savedAi = mockSettingsService.save.mock.calls.at(-1)[0].ai;
+      expect(savedAi.providers.openaiCompatible.baseUrl).toBe('https://openrouter.ai/api/v1');
+      expect(savedAi.routing).toEqual({ default: 'local', perFolder: { notes: 'local' } });
+    });
+
     test('rejects non-object settings', async () => {
       mockImportDialog('/tmp/non-object-settings.json');
       const importData = {

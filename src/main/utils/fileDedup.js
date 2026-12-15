@@ -157,14 +157,19 @@ function isPendingSource(pendingSources, filePath) {
 
 /**
  * Inode-level "same file" identity check — catches aliases the path compare
- * cannot (e.g. case variants on unusual filesystems, hardlinks). Requires
- * both inode numbers to be nonzero (some filesystems report 0).
+ * cannot (e.g. case variants on unusual filesystems, hardlinks, the same
+ * share reached through a mapped drive and a UNC path). Some filesystems
+ * (SMB and NAS servers, WebDAV, virtual cloud drives) report inode 0, and
+ * then identity cannot be told: that counts as the same file, because the
+ * caller removes the source when the two differ and it may be the only copy.
  * @param {any} a - fs.Stats-like
  * @param {any} b - fs.Stats-like
  * @returns {boolean}
  */
 function isSameFileByStat(a, b) {
-  return Boolean(a && b && a.ino && b.ino && a.ino === b.ino && a.dev === b.dev);
+  if (!a || !b) return false;
+  if (!a.ino || !b.ino) return true;
+  return a.ino === b.ino && a.dev === b.dev;
 }
 
 /**
@@ -482,14 +487,25 @@ async function handleDuplicateMove({
     return null;
   }
 
+  // Links, junctions and subst drives can make two paths name one file.
+  if (await resolvesToSameFile(sourcePath, duplicatePath)) {
+    logger?.warn?.('[DEDUP] Source and match are the same file on disk; moving instead', {
+      source: sourcePath,
+      destination: duplicatePath
+    });
+    return null;
+  }
+
   // The source is a duplicate the user never asked to delete. Put it in the
   // OS trash, where it can be recovered; a plain unlink is the fallback when
-  // the platform has no trash (Linux without gio) or the caller insists.
+  // the platform has no trash (Linux without gio) or the caller insists. A
+  // network share has no trash, and there it is kept: the move goes ahead.
   let sourceRemoval = 'deleted';
   if (typeof unlinkFn === 'function') {
     await unlinkFn(sourcePath);
   } else {
     sourceRemoval = await removeDuplicateSource(sourcePath, logger);
+    if (sourceRemoval === 'kept') return null;
   }
 
   // Only after the source is gone: if the unlink (or the access check above)
@@ -507,18 +523,41 @@ async function handleDuplicateMove({
 }
 
 /**
+ * Whether two paths resolve to one file once links are followed.
+ * @param {string} a
+ * @param {string} b
+ * @returns {Promise<boolean>}
+ */
+async function resolvesToSameFile(a, b) {
+  try {
+    const [realA, realB] = await Promise.all([fs.realpath(a), fs.realpath(b)]);
+    return pathsAreSameFilePath(realA, realB);
+  } catch {
+    // Cannot tell: the caller is about to remove one of them.
+    return true;
+  }
+}
+
+/**
  * Move a duplicate source to the OS trash, or delete it when the trash is
- * unavailable. Throws only when both fail, so the caller's "remove
- * embeddings after the source is gone" ordering holds.
+ * unavailable. On a network share, which has no trash, the source is kept
+ * ('kept') rather than deleted for good. Throws only when both fail, so the
+ * caller's "remove embeddings after the source is gone" ordering holds.
  * @param {string} sourcePath
  * @param {any} logger
- * @returns {Promise<'trashed'|'deleted'>}
+ * @returns {Promise<'trashed'|'deleted'|'kept'>}
  */
 async function removeDuplicateSource(sourcePath, logger) {
   try {
     const { TrashService } = require('../services/TrashService');
     const result = await new TrashService().trashOne(sourcePath);
     if (result?.success) return 'trashed';
+    if (result?.code === 'NETWORK_NO_RECYCLE_BIN') {
+      logger?.info?.('[DEDUP] Network share has no trash; keeping the duplicate source', {
+        source: sourcePath
+      });
+      return 'kept';
+    }
     logger?.debug?.('[DEDUP] Trash refused the duplicate source; deleting it instead', {
       source: sourcePath,
       code: result?.code,
