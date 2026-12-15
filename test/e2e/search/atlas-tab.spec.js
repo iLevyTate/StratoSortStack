@@ -65,7 +65,7 @@ test.describe('Knowledge OS Atlas tab', () => {
     const kosDialog = window.getByRole('dialog', { name: 'Knowledge OS' });
     await expect(kosDialog).toBeVisible({ timeout: 10000 });
 
-    const atlasTab = kosDialog.getByRole('button', { name: 'Atlas' });
+    const atlasTab = kosDialog.getByRole('tab', { name: 'Atlas' });
     await expect(atlasTab).toBeVisible({ timeout: 5000 });
     await atlasTab.click();
 

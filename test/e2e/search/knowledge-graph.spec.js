@@ -139,7 +139,7 @@ test.describe('Knowledge Graph — Relate Tab UI', () => {
     const kosDialog = window.getByRole('dialog', { name: 'Knowledge OS' });
     await kosDialog.waitFor({ state: 'visible', timeout: 15000 }).catch(() => {});
 
-    const relateTab = kosDialog.getByRole('button', { name: 'Relate' });
+    const relateTab = kosDialog.getByRole('tab', { name: 'Relate' });
     if (await relateTab.isVisible().catch(() => false)) {
       await relateTab.click();
       await window.waitForTimeout(800);
