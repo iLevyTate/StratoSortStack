@@ -21,6 +21,8 @@ either of those differ, they control. This page is not legal advice.
 | Further updates        | Optional: $49 per seat for each further 12 months |
 | Veteran-owned business | 20% off, once veteran ownership is verified       |
 | Subscription           | None. There are no recurring charges              |
+| Refund                 | Full refund within 30 days                        |
+| Support                | Priority email support during your update period  |
 
 A seat is licensed to one organization and covers one person using StratoSort on their own computer.
 The key never expires: the builds released during your update window keep working for as long as you
@@ -79,6 +81,31 @@ Nothing is charged and nothing needs to be activated.
 A signed offline license key (`SSORT1-…`) that the app verifies on your device. There is no account
 server. Each key records who it is licensed to, its seat count and its update window
 (`maintenanceUntil`).
+
+## Refunds
+
+- Full refund if you ask in writing within 30 days of the invoice date, no questions asked
+- You confirm that you have stopped using StratoSort for the organization’s work and removed the key
+- The same 30-day window applies to an update renewal
+- We refund the amount you paid, to the original payment method, within 10 business days
+- After 30 days there are no refunds, except where the law requires one
+- One refund per organization; a later purchase by that organization is final
+
+## Support
+
+A commercial license includes priority support by email at contact@kennedyappliedsciences.com for as
+long as your update period is active.
+
+- Priority means we handle licensed customers’ requests and bug reports ahead of those from people
+  using StratoSort free
+- We aim to send a first reply within 2 business days, and to acknowledge and log a bug report
+  within 5 business days
+- Business days are Monday to Friday, US Eastern time, excluding US federal holidays
+- These are targets, not guarantees, and we do not promise a fix date
+- Support covers installation, license keys and problems using the app’s features
+- It does not cover custom development, your hardware or network, third-party AI providers you
+  connect, or data recovery
+- Support is by email only
 
 ## How to buy
 

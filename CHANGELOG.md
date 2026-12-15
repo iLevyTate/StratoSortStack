@@ -73,6 +73,9 @@ do on your behalf.
   narrow reading of which organizations qualify for free use, and the terms of a 30-day evaluation
   by written permission. It also corrects where the License card lives: **Settings → Application →
   License**.
+- **Refund and support terms published.** `docs/COMMERCIAL.md` now states a 30-day refund and
+  defines priority support: email, a first reply targeted within 2 business days, for as long as the
+  update period is active.
 
 ## [5.4.2] - 2026-12-09
 
