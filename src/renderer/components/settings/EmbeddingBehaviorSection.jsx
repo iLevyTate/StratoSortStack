@@ -31,6 +31,7 @@ function EmbeddingBehaviorSection({ settings, setSettings, lockedBySimpleMode = 
           description="Which analyzed files should be stored in the vector index for search. All analyzed (recommended) so inbox files are searchable before they move. Smart folder only waits until a file already lives in a destination."
         >
           <Select
+            aria-label="Embedding scope"
             value={scope}
             onChange={(e) => setSettings((prev) => ({ ...prev, embeddingScope: e.target.value }))}
             className="w-full"
@@ -46,6 +47,7 @@ function EmbeddingBehaviorSection({ settings, setSettings, lockedBySimpleMode = 
           description="When to store the file vector. During analysis (recommended) so Search can use it immediately. After organize still lets Organize compare meaning during analysis; the stored search vector waits until the file is moved. Manual only stores vectors when you rebuild."
         >
           <Select
+            aria-label="Embedding timing"
             value={timing}
             onChange={(e) => setSettings((prev) => ({ ...prev, embeddingTiming: e.target.value }))}
             disabled={lockedBySimpleMode}
@@ -63,6 +65,7 @@ function EmbeddingBehaviorSection({ settings, setSettings, lockedBySimpleMode = 
           description="Applies to newly analyzed files. Embed locally (recommended) so Organize, Search, and Atlas share the same meaning index. Skip and web-only do not store local file vectors."
         >
           <Select
+            aria-label="Default embedding policy"
             value={policy}
             onChange={(e) =>
               setSettings((prev) => ({ ...prev, defaultEmbeddingPolicy: e.target.value }))
