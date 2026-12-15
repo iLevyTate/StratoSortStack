@@ -4,7 +4,7 @@ title: 'StratoSort Stack'
 permalink: /
 excerpt:
   'Organize, search and chat with your files using AI that runs on your own computer. Free for
-  personal use.'
+  personal use and small businesses.'
 header:
   overlay_color: '#0b1220'
   actions:

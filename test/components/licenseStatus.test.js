@@ -74,7 +74,7 @@ describe('LicenseSection', () => {
 
   test('free state says nothing is locked and has no trial or attestation copy', () => {
     renderSection(SNAPSHOTS.free);
-    expect(screen.getByText('Free for personal use')).toBeInTheDocument();
+    expect(screen.getByText('Free use')).toBeInTheDocument();
     expect(screen.getByText(/Every feature works without a key/)).toBeInTheDocument();
     expect(screen.queryByText(/trial/i)).not.toBeInTheDocument();
     expect(screen.queryByText(/days? remaining/i)).not.toBeInTheDocument();
@@ -95,7 +95,7 @@ describe('LicenseSection', () => {
 
   test('an unknown state from an older snapshot renders as free', () => {
     renderSection({ state: 'trial_expired', daysLeft: 0 });
-    expect(screen.getByText('Free for personal use')).toBeInTheDocument();
+    expect(screen.getByText('Free use')).toBeInTheDocument();
     expect(screen.queryByText(/trial/i)).not.toBeInTheDocument();
   });
 

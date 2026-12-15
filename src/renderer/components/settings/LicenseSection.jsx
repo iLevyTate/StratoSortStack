@@ -14,7 +14,7 @@ import {
 } from '../../store/slices/licenseSlice';
 
 const STATE_COPY = {
-  free: { label: 'Free for personal use', variant: 'success' },
+  free: { label: 'Free use', variant: 'success' },
   licensed: { label: 'Licensed', variant: 'success' },
   version_not_covered: { label: 'Update not covered', variant: 'warning' }
 };

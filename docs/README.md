@@ -32,11 +32,12 @@ Then keep these tabs open:
 
 ## Licensing
 
-| Doc                                                                                     | What it is                                                             |
-| --------------------------------------------------------------------------------------- | ---------------------------------------------------------------------- |
-| [`LICENSE`](https://github.com/iLevyTate/StratoSortStack/blob/main/LICENSE) (repo root) | Live grant: PolyForm Noncommercial 1.0.0 (personal/noncommercial free) |
-| [COMMERCIAL.md](COMMERCIAL.md)                                                          | Who is free, who pays, and how to buy                                  |
-| [COMMERCIAL_COMPLIANCE.md](COMMERCIAL_COMPLIANCE.md)                                    | Pre-release third-party license audit + appendices                     |
+| Doc                                                                                                         | What it is                                                             |
+| ----------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------- |
+| [`LICENSE`](https://github.com/iLevyTate/StratoSortStack/blob/main/LICENSE) (repo root)                     | Live grant: PolyForm Noncommercial 1.0.0 (personal/noncommercial free) |
+| [`SMALL-BUSINESS.md`](https://github.com/iLevyTate/StratoSortStack/blob/main/SMALL-BUSINESS.md) (repo root) | Additional permission: free use for small businesses                   |
+| [COMMERCIAL.md](COMMERCIAL.md)                                                                              | Who is free, who pays, and how to buy                                  |
+| [COMMERCIAL_COMPLIANCE.md](COMMERCIAL_COMPLIANCE.md)                                                        | Pre-release third-party license audit + appendices                     |
 
 ## Privacy and network
 
