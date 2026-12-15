@@ -564,7 +564,9 @@ function createMainWindow() {
     width: windowWidth,
     height: windowHeight,
     minWidth: 800,
-    minHeight: 600,
+    // 520, not 600: a 1366x768 screen at 125% scaling leaves about 566px
+    // above the taskbar, so a 600px minimum pushed the window off-screen.
+    minHeight: 520,
     // Frameless chrome with platform-sensitive styling
     frame: !!isMac,
     titleBarStyle: isMac ? 'hiddenInset' : 'hidden',

@@ -248,7 +248,7 @@ const {
   initializeTrayConfig,
   createSystemTray,
   updateTrayMenu,
-  registerGlobalShortcut
+  syncGlobalShortcut
 } = require('./core/systemTray');
 const { verifyIpcHandlersRegistered } = require('./core/ipcVerification');
 const {
@@ -850,6 +850,11 @@ function handleSettingsChanged(/** @type {any} */ settings, /** @type {any} */ m
     updateTrayMenu();
   } catch (error) {
     logger.warn('[SETTINGS] Failed to update tray menu:', error);
+  }
+  try {
+    syncGlobalShortcut(settings.globalSearchShortcut === true);
+  } catch (error) {
+    logger.warn('[SETTINGS] Failed to apply the global search shortcut:', error?.message);
   }
 }
 
@@ -2048,8 +2053,8 @@ app
             setIsQuitting
           });
           createSystemTray();
-          // Register global shortcut for quick semantic search
-          registerGlobalShortcut();
+          // The system-wide search shortcut, only when the user turned it on.
+          syncGlobalShortcut(currentSettings?.globalSearchShortcut === true);
         } catch (e) {
           logger.warn('[TRAY] Failed to initialize tray:', e.message);
         }

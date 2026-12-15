@@ -266,7 +266,12 @@ const SETTINGS_SECTION_INDEX = [
       'watch',
       'smart folder',
       'watcher',
-      'filesystem'
+      'filesystem',
+      'shortcut',
+      'hotkey',
+      'global',
+      'search from any app',
+      'ctrl+shift+f'
     ]
   },
   {

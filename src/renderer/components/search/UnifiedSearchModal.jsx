@@ -43,7 +43,8 @@ import {
   getMetadataName,
   nodeDeduplicationKey,
   buildRecommendationGraph,
-  getFileExtension
+  getFileExtension,
+  graphMotionMs
 } from './utils';
 
 import { useNotification } from '../../contexts/NotificationContext';
@@ -1189,12 +1190,12 @@ export default function UnifiedSearchModal({
         // Ctrl/Cmd + = / + : zoom in (= and + share the same key on most layouts)
         if (isCtrlOrCmd && (e.key === '=' || e.key === '+')) {
           e.preventDefault();
-          reactFlowInstance.current?.zoomIn?.({ duration: 200 });
+          reactFlowInstance.current?.zoomIn?.({ duration: graphMotionMs(200) });
         }
         // Ctrl/Cmd + - : zoom out
         if (isCtrlOrCmd && e.key === '-') {
           e.preventDefault();
-          reactFlowInstance.current?.zoomOut?.({ duration: 200 });
+          reactFlowInstance.current?.zoomOut?.({ duration: graphMotionMs(200) });
         }
         // Ctrl/Cmd + Z : undo last node selection
         if (isCtrlOrCmd && !e.shiftKey && e.key.toLowerCase() === 'z') {
@@ -1314,7 +1315,7 @@ export default function UnifiedSearchModal({
       const node = currentNodes.find((n) => n.id === nodeId);
       if (node && reactFlowInstance.current) {
         reactFlowInstance.current.setCenter(node.position.x + 100, node.position.y + 50, {
-          duration: 300,
+          duration: graphMotionMs(300),
           zoom: 1.2
         });
       }
@@ -1358,7 +1359,7 @@ export default function UnifiedSearchModal({
         const node = findTargetNode(currentNodes);
         if (node && reactFlowInstance.current) {
           reactFlowInstance.current.setCenter(node.position.x + 100, node.position.y + 50, {
-            duration: 300,
+            duration: graphMotionMs(300),
             zoom: 1.2
           });
         }

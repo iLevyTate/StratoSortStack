@@ -603,6 +603,12 @@
     @apply outline-none ring-2 ring-stratosort-blue/80 ring-offset-2 ring-offset-surface-primary;
   }
 
+  /* A phase heading receives focus after a phase change only so Tab
+     continues from the page (PhaseRenderer); it is not a control, so no ring. */
+  h1[tabindex='-1']:focus {
+    outline: none;
+  }
+
   /* Checkbox focus states */
   input[type='checkbox']:focus-visible {
     @apply outline-none ring-2 ring-stratosort-blue/80 ring-offset-2 ring-offset-surface-primary;
@@ -1137,7 +1143,6 @@
       inset 0 1px 0 color-mix(in srgb, white 26%, transparent);
   }
   .btn-primary:hover {
-    transform: translateY(-1px);
     box-shadow:
       0 12px 24px -4px color-mix(in srgb, var(--color-stratosort-accent) 34%, transparent),
       0 2px 4px rgba(0, 0, 0, 0.16),
@@ -1161,7 +1166,6 @@
     background-color: var(--surface-raised);
   }
   .btn-secondary:hover {
-    transform: translateY(-1px);
     background-color: var(--interactive-hover);
     border-color: color-mix(in srgb, var(--color-stratosort-blue) 24%, var(--border-soft));
     box-shadow: var(--shadow-elev-3);
@@ -1229,7 +1233,6 @@
       inset 0 1px 0 color-mix(in srgb, white 24%, transparent);
   }
   .btn-success:hover {
-    transform: translateY(-1px);
     box-shadow:
       0 12px 24px -4px color-mix(in srgb, var(--color-stratosort-success) 34%, transparent),
       0 2px 4px rgba(0, 0, 0, 0.16),
@@ -1256,7 +1259,6 @@
       inset 0 1px 0 color-mix(in srgb, white 24%, transparent);
   }
   .btn-danger:hover {
-    transform: translateY(-1px);
     box-shadow:
       0 12px 24px -4px color-mix(in srgb, var(--color-stratosort-danger) 34%, transparent),
       0 2px 4px rgba(0, 0, 0, 0.16),
@@ -1283,7 +1285,6 @@
       inset 0 1px 0 color-mix(in srgb, white 24%, transparent);
   }
   .btn-warning:hover {
-    transform: translateY(-1px);
     box-shadow:
       0 12px 24px -4px color-mix(in srgb, var(--color-stratosort-warning) 34%, transparent),
       0 2px 4px rgba(0, 0, 0, 0.16),
@@ -1310,7 +1311,6 @@
       inset 0 1px 0 color-mix(in srgb, white 24%, transparent);
   }
   .btn-info:hover {
-    transform: translateY(-1px);
     box-shadow:
       0 12px 24px -4px color-mix(in srgb, var(--color-stratosort-blue) 34%, transparent),
       0 2px 4px rgba(0, 0, 0, 0.16),

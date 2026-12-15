@@ -51,6 +51,12 @@ const mockShell = {
   openPath: jest.fn().mockResolvedValue('')
 };
 
+const mockGlobalShortcut = {
+  register: jest.fn().mockReturnValue(true),
+  unregister: jest.fn(),
+  unregisterAll: jest.fn()
+};
+
 const mockBrowserWindow = {
   getAllWindows: jest.fn().mockReturnValue([mockWindow])
 };
@@ -61,7 +67,8 @@ jest.mock('electron', () => ({
   app: mockApp,
   BrowserWindow: mockBrowserWindow,
   nativeImage: mockNativeImage,
-  shell: mockShell
+  shell: mockShell,
+  globalShortcut: mockGlobalShortcut
 }));
 
 jest.mock('../src/shared/platformUtils', () => ({
@@ -339,6 +346,41 @@ describe('systemTray', () => {
       systemTray.createSystemTray();
 
       expect(systemTray.getTray()).toBe(mockTrayInstance);
+    });
+  });
+
+  // Off by default: a global shortcut takes Ctrl+Shift+F from every other app.
+  describe('syncGlobalShortcut', () => {
+    beforeEach(() => {
+      mockApp.on = jest.fn();
+    });
+
+    test('registers nothing while the setting is off', () => {
+      systemTray.syncGlobalShortcut(false);
+      expect(mockGlobalShortcut.register).not.toHaveBeenCalled();
+    });
+
+    test('registers once when turned on, and releases the key when turned off', () => {
+      systemTray.syncGlobalShortcut(true);
+      systemTray.syncGlobalShortcut(true);
+      expect(mockGlobalShortcut.register).toHaveBeenCalledTimes(1);
+      expect(mockGlobalShortcut.register).toHaveBeenCalledWith(
+        systemTray.SEARCH_SHORTCUT,
+        expect.any(Function)
+      );
+
+      systemTray.syncGlobalShortcut(false);
+      expect(mockGlobalShortcut.unregister).toHaveBeenCalledWith(systemTray.SEARCH_SHORTCUT);
+
+      systemTray.syncGlobalShortcut(true);
+      expect(mockGlobalShortcut.register).toHaveBeenCalledTimes(2);
+    });
+
+    test('a key another app holds is retried the next time the setting is applied', () => {
+      mockGlobalShortcut.register.mockReturnValueOnce(false);
+      systemTray.syncGlobalShortcut(true);
+      systemTray.syncGlobalShortcut(true);
+      expect(mockGlobalShortcut.register).toHaveBeenCalledTimes(2);
     });
   });
 });

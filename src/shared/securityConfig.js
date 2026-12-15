@@ -258,6 +258,8 @@ const SETTINGS_VALIDATION = {
     'sendImagesToCloud',
     // Live Activity panel on/off (Settings → Diagnostics)
     'showLiveActivity',
+    // System-wide search shortcut on/off (Settings → Application)
+    'globalSearchShortcut',
     // Advanced-mode values parked while Simple mode is on (internal-only)
     'advancedModeValues'
   ]),

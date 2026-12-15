@@ -172,6 +172,19 @@ describe('applicationMenu', () => {
       expect(reload.role).toBe('reload');
     });
 
+    // The custom menu had dropped Electron's default zoom roles, so the app
+    // could not be zoomed at all.
+    test('has page zoom in, out and reset', () => {
+      createApplicationMenu(mockGetMainWindow);
+
+      const viewMenu = capturedTemplate.find((item) => item.label === 'View');
+      const byRole = (role) => viewMenu.submenu.find((item) => item.role === role);
+
+      expect(byRole('zoomIn').accelerator).toBe('CmdOrCtrl+=');
+      expect(byRole('zoomOut').accelerator).toBe('CmdOrCtrl+-');
+      expect(byRole('resetZoom').accelerator).toBe('CmdOrCtrl+0');
+    });
+
     test('has Toggle Fullscreen action', () => {
       createApplicationMenu(mockGetMainWindow);
 

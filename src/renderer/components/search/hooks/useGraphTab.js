@@ -51,6 +51,7 @@ import {
   getParentFolderName,
   getZoomBucket,
   getDefaultGraphFitViewOptions,
+  graphMotionMs,
   nodeDeduplicationKey,
   buildRecommendationGraph,
   regroupClustersForMode,
@@ -1470,7 +1471,7 @@ export function useGraphTab(
       const node = currentNodes.find((/** @type {any} */ n) => n.id === nodeId);
       if (node && reactFlowInstance.current) {
         reactFlowInstance.current.setCenter(node.position.x + 100, node.position.y + 50, {
-          duration: 350,
+          duration: graphMotionMs(350),
           zoom
         });
       }
