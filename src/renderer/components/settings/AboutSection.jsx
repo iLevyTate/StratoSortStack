@@ -174,7 +174,7 @@ function AboutSection({ addNotification }) {
         )}
 
         {loadError && (
-          <p className="text-sm text-red-600" role="alert">
+          <p className="text-sm text-stratosort-danger" role="alert">
             {loadError}
           </p>
         )}

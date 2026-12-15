@@ -96,10 +96,10 @@ test.describe('Settings Subcategories Smoke', () => {
     if (await expandAllButton.isVisible().catch(() => false)) {
       await expandAllButton.click();
     } else {
-      const sectionExpandButtons = window.getByRole('button', { name: 'Expand section' });
-      const expandCount = await sectionExpandButtons.count();
-      for (let i = 0; i < expandCount; i += 1) {
-        await sectionExpandButtons.nth(i).click();
+      // Each section's heading button toggles it; open every closed one.
+      const closedSections = window.locator('section h3 button[aria-expanded="false"]');
+      while ((await closedSections.count()) > 0) {
+        await closedSections.first().click();
       }
     }
 

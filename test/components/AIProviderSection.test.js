@@ -87,9 +87,9 @@ const renderSection = () => {
   );
 };
 
-test('renders the AI Provider section header', () => {
+test('renders the AI provider section header', () => {
   renderSection();
-  expect(screen.getByText(/AI Provider/i)).toBeInTheDocument();
+  expect(screen.getByText(/AI provider/i)).toBeInTheDocument();
 });
 
 test('shows the three default-provider radio options', async () => {

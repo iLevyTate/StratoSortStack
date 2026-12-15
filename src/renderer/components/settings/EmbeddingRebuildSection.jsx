@@ -347,7 +347,7 @@ function EmbeddingRebuildSection({ addNotification }) {
           addNotification(
             modelName
               ? `Required AI model not available. Download it first: ${modelName}`
-              : 'A required AI model is not available. Check model downloads in AI Configuration.',
+              : 'A required AI model is not available. Check model downloads in AI configuration.',
             'error'
           );
         } else {

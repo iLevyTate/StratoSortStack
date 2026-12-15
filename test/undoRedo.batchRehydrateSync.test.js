@@ -42,6 +42,7 @@ jest.mock('../src/renderer/components/ui/StateMessage', () => ({
 }));
 
 jest.mock('../src/renderer/components/ui/Typography', () => ({
+  Heading: ({ children, as: Tag = 'h2' }) => <Tag>{children}</Tag>,
   Text: ({ children }) => <span>{children}</span>
 }));
 

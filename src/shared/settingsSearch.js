@@ -50,7 +50,7 @@ const SETTINGS_SECTION_INDEX = [
   },
   {
     id: 'settings-ai-provider',
-    title: 'AI Provider',
+    title: 'AI provider',
     keywords: [
       'ai',
       'provider',
@@ -92,7 +92,7 @@ const SETTINGS_SECTION_INDEX = [
   },
   {
     id: 'settings-mcp',
-    title: 'MCP Server',
+    title: 'MCP server',
     keywords: [
       'mcp',
       'server',
@@ -109,7 +109,7 @@ const SETTINGS_SECTION_INDEX = [
   },
   {
     id: 'settings-ai',
-    title: 'AI Configuration',
+    title: 'AI configuration',
     keywords: ['ai', 'llama', 'model', 'models', 'configuration', 'inference']
   },
   {
@@ -241,7 +241,7 @@ const SETTINGS_SECTION_INDEX = [
   },
   {
     id: 'settings-defaults',
-    title: 'Default Locations',
+    title: 'Default locations',
     keywords: ['folder', 'destination', 'naming', 'path', 'default', 'location', 'smart folder']
   },
   {
@@ -297,7 +297,7 @@ const SETTINGS_SECTION_INDEX = [
   },
   {
     id: 'settings-history',
-    title: 'Analysis History',
+    title: 'Analysis history',
     keywords: ['history', 'log', 'past', 'previous', 'analysis', 'results', 'statistics']
   },
   {

@@ -1,7 +1,7 @@
 /**
  * @jest-environment jsdom
  *
- * The AI Configuration health badge used to read "Ready (cuda)" while a
+ * The AI configuration health badge used to read "Ready (cuda)" while a
  * circuit breaker refused every request or the engine had dropped to CPU.
  */
 import React from 'react';

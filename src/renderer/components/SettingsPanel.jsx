@@ -1653,7 +1653,7 @@ const SettingsPanel = React.memo(function SettingsPanel() {
                   title={
                     <div className="flex items-center gap-compact">
                       <Cloud className="h-4 w-4 text-stratosort-blue" aria-hidden="true" />
-                      <span>AI Provider</span>
+                      <span>AI provider</span>
                     </div>
                   }
                   defaultOpen={false}
@@ -1670,7 +1670,7 @@ const SettingsPanel = React.memo(function SettingsPanel() {
                   title={
                     <div className="flex items-center gap-compact">
                       <Plug className="h-4 w-4 text-stratosort-blue" aria-hidden="true" />
-                      <span>MCP Server</span>
+                      <span>MCP server</span>
                     </div>
                   }
                   defaultOpen={false}
@@ -1684,7 +1684,7 @@ const SettingsPanel = React.memo(function SettingsPanel() {
                   title={
                     <div className="flex items-center gap-compact">
                       <Brain className="h-4 w-4 text-stratosort-blue" aria-hidden="true" />
-                      <span>AI Configuration</span>
+                      <span>AI configuration</span>
                     </div>
                   }
                   defaultOpen={false}
