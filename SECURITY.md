@@ -11,8 +11,8 @@ Security fixes land in the latest minor release line. Older lines are not back-p
 
 | Version | Supported          |
 | ------- | ------------------ |
-| 5.3.x   | :white_check_mark: |
-| < 5.3   | :x:                |
+| 5.5.x   | :white_check_mark: |
+| < 5.5   | :x:                |
 
 ## Security Design Principles
 
@@ -146,7 +146,7 @@ the maintainers’ key in an initial advisory-only message. The project may publ
 
 ## Security Updates
 
-Security updates will be released as patch versions (e.g., 5.4.2, 5.4.3) and announced via:
+Security updates will be released as patch versions (e.g., 5.5.1, 5.5.2) and announced via:
 
 - GitHub Releases
 - In-app update notifications (if auto-update is enabled)
@@ -158,4 +158,4 @@ Contributors who report valid security issues will be acknowledged here (with pe
 
 ---
 
-_Last updated: 2026-12-09 — applies to StratoSort Stack 5.4.2._
+_Last updated: 2026-12-15 — applies to StratoSort Stack 5.5.0._

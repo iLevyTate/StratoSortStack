@@ -12,6 +12,69 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [5.5.0] - 2026-12-15
+
+### Added
+
+- **Send images to cloud AI** (off by default). With a cloud provider doing Analysis, photos and
+  other still images can now be described in the cloud too. An image is sent only when the setting
+  is on and your consent names still images; consent given earlier for video keyframes does not
+  cover them. Both settings live on a new **Sent to cloud AI** card under AI Provider, also shown in
+  Simple mode.
+- **Files the model and the text agree on are filed.** A file whose content match falls just under
+  the routing bar now goes to a Smart Folder when three things name the same folder: its best
+  content match, the analysis model's own label, and the file's extracted text on its own. The bar
+  and margin are not lowered, and files without enough text (images, very short files) are never
+  filed this way. It applies to analyses made by Qwen2.5 7B, the model measured to answer
+  "Uncategorized" when nothing fits.
+- **Zoom.** View → Zoom In, Zoom Out and Actual Size (Ctrl/Cmd + `=`, `-`, `0`).
+- **"Search from any app"** in Settings → Application turns the system-wide Ctrl/Cmd+Shift+F search
+  shortcut on or off, and takes effect immediately.
+
+### Changed
+
+- **Cloud analysis runs 8 files at a time instead of 4**, and rate-limit replies are waited out (as
+  the provider asks, or 1, 2 then 4 seconds) before a file fails. Reanalyze all skips cached results
+  and runs cloud work in parallel.
+- **The system-wide search shortcut is off by default.** Ctrl/Cmd+Shift+F used to be claimed from
+  every other app on each start without being mentioned anywhere. Turn it on with "Search from any
+  app".
+- **Settings are regrouped.** A new **Organizing** section holds Auto-organize, Naming, Exclusion
+  rules and Feedback memory; Graph retrieval moves to AI Configuration. Each section opens from a
+  single header, titles are in sentence case, and Settings search finds the new cards.
+- **One size for buttons and fields.** Buttons, icon buttons, inputs and menus follow one height
+  scale, so controls side by side line up. The dashboard's actions are smaller, Quick Actions no
+  longer stretch, and the Setup, Discover and Organize screens share one page header.
+- **The title bar is quieter.** The thin progress line under the steps is gone, the controls on the
+  right are one size, and the window buttons are flat with the standard close red.
+- **Clearer wording.** "Ready to organize", "Continue to Discover", "Remove from list" and
+  "reanalyze" are used throughout. Organize's bulk **Move selected** (was "Approve selected")
+  follows the same rule as the single Move button.
+- **Notifications stay up for the same time** (5.2 seconds by default), whether they come from the
+  app or from a background task.
+- **Archives are filed by what they contain.** A zip is filed by the kind of files inside, ignoring
+  previews, readmes and licences, rather than by its name. Zips are read from their file list, so
+  their size no longer matters and the archive size limit in file selection is gone.
+- **Motion follows your system setting.** With reduced motion turned on in the operating system,
+  screen transitions and graph camera moves are instant. Buttons no longer lift on hover.
+
+### Fixed
+
+- **Light theme contrast.** Blue, green, red and amber text and buttons meet the WCAG AA contrast
+  ratio, text on amber buttons is dark, and secondary text is no longer too faint to read.
+- **Keyboard and screen reader fixes.** After Continue or Back changes the screen, focus moves to
+  the new screen's title instead of the top of the window. The Knowledge OS views are real tabs
+  (arrow keys, Home and End move between them). Tooltips inside a dialog show above it and close
+  with Escape. Windows High Contrast shows a focus outline. Settings drop-downs have names.
+- **Move selected no longer clears your selection when the move is refused.** It used to ask about
+  stale files and clear the selection before refusing to move files that were already in place.
+- **The Atlas selection panel follows the theme.** It was white, with light text, in the dark theme.
+- **Rotating the MCP token and deleting a chat persona ask first**, in the app's own dialog.
+- **"1 Smart Folder"** is singular.
+- **Theme changes at startup no longer collide** ("Atomic write failed").
+- **Long documents are no longer reported as truncated** every time they are summarized for search.
+- **A stopped file is logged as cancelled**, not as a failure.
+
 ### Security
 
 Fixes from an internal security review. None needs a change from you; a few change what the app will
@@ -76,6 +139,11 @@ do on your behalf.
   `docs/COMMERCIAL.md` sets out who is free, who pays, the 20% veteran-owned discount and the terms
   of a 30-day evaluation by written permission. It also corrects where the License card lives:
   **Settings → Application → License**.
+
+### Dependencies
+
+- Electron 45.7.0, unpdf 3 (PDF text and OCR), framer-motion 15, tar 8.1.7, chokidar 6.0.1 and
+  minimatch 11.0.12, plus minor and patch updates to the build and test tools.
 
 ## [5.4.2] - 2026-12-09
 
@@ -1879,7 +1947,8 @@ notes.
 Note: versions before 5.0.0 were released from predecessor repositories whose tags are not part of
 this repository's history, so they are listed without links.
 
-[Unreleased]: https://github.com/iLevyTate/StratoSortStack/compare/v5.4.2...HEAD
+[Unreleased]: https://github.com/iLevyTate/StratoSortStack/compare/v5.5.0...HEAD
+[5.5.0]: https://github.com/iLevyTate/StratoSortStack/compare/v5.4.2...v5.5.0
 [5.4.2]: https://github.com/iLevyTate/StratoSortStack/compare/v5.4.1...v5.4.2
 [5.4.1]: https://github.com/iLevyTate/StratoSortStack/compare/v5.4.0...v5.4.1
 [5.4.0]: https://github.com/iLevyTate/StratoSortStack/compare/v5.3.1...v5.4.0
