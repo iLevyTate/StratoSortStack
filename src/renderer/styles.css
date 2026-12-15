@@ -105,6 +105,9 @@
   /* Page tooltips sit below modal scrims (an open dialog should mask them). */
   --z-tooltip: 500;
   --z-modal: 600;
+  /* A tooltip whose control is inside the open dialog: above the dialog,
+     below toasts. Set by TooltipManager (tooltip-in-dialog). */
+  --z-dialog-tooltip: 650;
   /* Consent / security prompts opened on top of an existing modal (Settings configure, etc.) */
   --z-modal-consent: 610;
   /* Toasts stack ABOVE all modals (2026-07-12, reverses the earlier
@@ -1642,6 +1645,10 @@
     );
     border: 1px solid color-mix(in srgb, var(--color-stratosort-blue) 30%, transparent);
     color: var(--color-stratosort-blue);
+  }
+
+  .tooltip-enhanced.tooltip-in-dialog {
+    z-index: var(--z-dialog-tooltip);
   }
 
   .tooltip-enhanced {
