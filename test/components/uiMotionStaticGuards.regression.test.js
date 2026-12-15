@@ -108,12 +108,11 @@ describe('transition-all stays off fixed hot paths (J-004 / U-T13)', () => {
     'components/search/ConversationSidebar.jsx',
     'components/search/DocumentScopePanel.jsx',
     'components/search/BaseEdgeTooltip.jsx',
-    // U-T13 — the last six, each narrowed to its real animated property set
+    // U-T13 — each narrowed to its real animated property set
     'components/search/ClusterNode.jsx',
     'components/search/GraphTour.jsx',
     'components/search/nodes/FileNode.jsx',
     'components/search/SimilarityEdge.jsx',
-    'components/organize/OrganizationSuggestions.jsx',
     'components/UndoRedoSystem.jsx'
   ];
 

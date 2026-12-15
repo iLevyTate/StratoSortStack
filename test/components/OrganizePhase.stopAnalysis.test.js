@@ -163,7 +163,6 @@ jest.mock('../../src/renderer/components/organize', () => ({
   InPlaceMoveNotice: ({ moves }) =>
     moves?.length ? <div>IN_PLACE_NOTICE:{moves.length}</div> : null,
   VirtualizedFileGrid: () => <div>FILE_GRID</div>,
-  VirtualizedProcessedFiles: () => <div>PROCESSED_FILES</div>,
   RunResultsList: jest.requireActual('../../src/renderer/components/organize/RunResultsList')
     .default,
   UncategorizedActionsBar: () => <div>UNCATEGORIZED_ACTIONS_BAR</div>
