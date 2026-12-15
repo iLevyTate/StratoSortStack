@@ -142,7 +142,8 @@ jest.mock('../../../src/renderer/components/ui/Typography', () => ({
   // Honor `as` so heading-outline oracles (U-T8) see the real tag levels.
   Heading: ({ children, as: Component = 'h2' }) => <Component>{children}</Component>,
   Text: ({ children }) => <span>{children}</span>,
-  Caption: ({ children }) => <small>{children}</small>
+  Caption: ({ children }) => <small>{children}</small>,
+  SectionLabel: ({ children, as: Component = 'h2' }) => <Component>{children}</Component>
 }));
 
 // Any lucide icon resolves to an empty span so icon names never need to be

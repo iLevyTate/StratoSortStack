@@ -16,12 +16,14 @@ const VARIANT_TO_CLASS = {
   subtle: 'btn-subtle'
 };
 
-// Size variants - sm size uses px-3 py-1.5 for compact buttons in file action rows
+// Heights 28 / 32 / 36 / 40px, shared with IconButton, Input and Select
+// (styles.css, "One height scale for every control"). md is the page action,
+// sm a toolbar, xs a control inside a row.
 const SIZE_TO_CLASS = {
-  xs: 'text-xs px-2 py-1 h-7',
-  sm: 'text-sm px-3 py-1.5 h-9',
-  md: 'text-base px-6 py-2.5',
-  lg: 'text-lg px-8 py-3'
+  xs: 'btn-size-xs',
+  sm: 'btn-size-sm',
+  md: 'btn-size-md',
+  lg: 'btn-size-lg'
 };
 
 function extractAccessibleText(node) {

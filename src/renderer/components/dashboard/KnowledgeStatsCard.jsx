@@ -4,17 +4,7 @@ import { CalendarRange, Archive, HardDrive, Tags } from 'lucide-react';
 import { formatBytes } from '../../utils/format';
 import { isIsoDateOnly } from '../../../shared/contentDateSanity';
 import Card from '../ui/Card';
-import { Text } from '../ui/Typography';
-
-// Mirrors the module-private SectionLabel in DashboardView (importing it back
-// would create a cycle: DashboardView -> KnowledgeStatsCard -> DashboardView).
-function SectionLabel({ children }) {
-  return (
-    <h2 className="text-sm font-semibold uppercase tracking-wide text-system-gray-700">
-      {children}
-    </h2>
-  );
-}
+import { SectionLabel, Text } from '../ui/Typography';
 
 // How often a bare startup answer is asked again before the card says the
 // stats are unavailable: about 9 s, longer than the history service takes to

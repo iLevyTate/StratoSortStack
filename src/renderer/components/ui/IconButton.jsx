@@ -6,7 +6,8 @@ import PropTypes from 'prop-types';
  * Provides consistent styling for icon-only buttons across the app
  *
  * @param {ReactNode} icon - The icon to display (can be SVG, emoji, or icon component)
- * @param {string} size - The button size (sm, md, lg)
+ * @param {string} size - The button size (xs, sm, md, lg: 28 / 32 / 36 / 40px, the
+ *   same heights as Button)
  * @param {string} variant - The button variant (default, primary, secondary, ghost)
  * @param {string} className - Additional CSS classes
  * @param {string} aria-label - Required for accessibility - describes the button action
@@ -22,9 +23,10 @@ function IconButton({
   ...props
 }) {
   const sizeClasses = {
-    sm: 'h-9 w-9 text-sm',
-    md: 'h-10 w-10 text-base',
-    lg: 'h-12 w-12 text-lg'
+    xs: 'icon-btn-size-xs',
+    sm: 'icon-btn-size-sm',
+    md: 'icon-btn-size-md',
+    lg: 'icon-btn-size-lg'
   };
 
   const variantClasses = {
@@ -51,7 +53,7 @@ function IconButton({
         rounded-full transition-colors transition-shadow [transition-duration:var(--motion-duration-fast)] [transition-timing-function:var(--motion-ease-standard)]
         focus:outline-none focus-visible:ring-2 focus-visible:ring-stratosort-blue focus-visible:ring-offset-2
         disabled:opacity-50 disabled:cursor-not-allowed
-        ${sizeClasses[size]}
+        ${sizeClasses[size] || sizeClasses.md}
         ${variantClasses[variant]}
         ${className}
       `}
@@ -67,7 +69,7 @@ function IconButton({
 
 IconButton.propTypes = {
   icon: PropTypes.node.isRequired,
-  size: PropTypes.oneOf(['sm', 'md', 'lg']),
+  size: PropTypes.oneOf(['xs', 'sm', 'md', 'lg']),
   variant: PropTypes.oneOf(['default', 'primary', 'secondary', 'ghost']),
   className: PropTypes.string,
   disabled: PropTypes.bool,

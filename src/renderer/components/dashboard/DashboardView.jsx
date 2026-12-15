@@ -41,7 +41,7 @@ import StatusBadge from '../ui/StatusBadge';
 import AlertBox from '../ui/AlertBox';
 import StateMessage from '../ui/StateMessage';
 import Stack from '../layout/Stack';
-import { Heading, Text, Caption } from '../ui/Typography';
+import { Heading, Text, Caption, SectionLabel } from '../ui/Typography';
 import AnalysisProgress from '../discover/AnalysisProgress';
 import OrganizeSummaryBanner from '../organize/OrganizeSummaryBanner';
 import KnowledgeStatsCard from './KnowledgeStatsCard';
@@ -109,24 +109,6 @@ const ACTION_TONE = Object.freeze({
 // a single fixed delay dropped the action on cold renderers (same pattern as
 // useKeyboardShortcuts' dispatchDiscoverEvent).
 const PICKER_BRIDGE_DELAY = TIMEOUTS.WINDOW_LOAD_DELAY || 100;
-
-// Section headers need to rank one tier above body copy so the eye can pick out
-// the pipeline / quick-actions / smart-folders blocks at a glance. Caption bakes
-// in text-xs + gray-500, and a className color override can't reliably win the
-// Tailwind cascade — so write the classes directly here instead. Rendered as a
-// real h2 (under HeroBand's h1) so the sections exist in the screen-reader
-// outline; preflight zeroes heading font/margin so pixels match the old span.
-function SectionLabel({ children }) {
-  return (
-    <h2 className="text-sm font-semibold uppercase tracking-wide text-system-gray-700">
-      {children}
-    </h2>
-  );
-}
-
-SectionLabel.propTypes = {
-  children: PropTypes.node.isRequired
-};
 
 /**
  * HeroBand — left-aligned masthead. It pairs an adaptive status pill + at-a-glance

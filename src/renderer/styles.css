@@ -804,10 +804,6 @@
 
   /* Knowledge Graph: consistent rounding, typography, spacing */
   .search-modal {
-    --ko-radius-sm: 0.375rem; /* 6px - chips, badges, kbd */
-    --ko-radius-md: 0.5rem; /* 8px - small cards, stat boxes */
-    --ko-radius-lg: 0.75rem; /* 12px - cards, content blocks */
-    --ko-radius-xl: 1rem; /* 16px - panels */
     --ko-text-micro: 0.6875rem; /* 11px - compact labels */
     --ko-text-caption: 0.75rem; /* 12px - captions, badges */
     color: var(--text-primary);
@@ -1086,7 +1082,6 @@
 
   .btn-base {
     @apply inline-flex items-center justify-center rounded-full font-medium focus:outline-none focus-visible:ring-2 focus-visible:ring-stratosort-blue focus-visible:ring-offset-2 disabled:opacity-50 disabled:cursor-not-allowed;
-    padding: 0.65rem 1.5rem;
     transition-property: background-color, border-color, color, box-shadow, opacity;
     transition-duration: var(--motion-duration-fast);
     transition-timing-function: var(--motion-ease-standard);
@@ -1095,7 +1090,6 @@
 
   .btn-primary {
     @apply inline-flex items-center justify-center rounded-full font-medium focus:outline-none focus-visible:ring-2 focus-visible:ring-stratosort-blue focus-visible:ring-offset-2 disabled:opacity-50 disabled:cursor-not-allowed;
-    padding: 0.65rem 1.5rem;
     transition-property: background-color, border-color, color, box-shadow, transform, opacity;
     transition-duration: var(--motion-duration-fast);
     transition-timing-function: var(--motion-ease-standard);
@@ -1130,7 +1124,6 @@
 
   .btn-secondary {
     @apply inline-flex items-center justify-center rounded-full font-medium focus:outline-none focus-visible:ring-2 focus-visible:ring-stratosort-blue focus-visible:ring-offset-2 disabled:opacity-50 disabled:cursor-not-allowed;
-    padding: 0.65rem 1.5rem;
     transition-property: background-color, border-color, color, box-shadow, transform, opacity;
     transition-duration: var(--motion-duration-fast);
     transition-timing-function: var(--motion-ease-standard);
@@ -1151,7 +1144,6 @@
 
   .btn-ghost {
     @apply inline-flex items-center justify-center rounded-full font-medium focus:outline-none focus-visible:ring-2 focus-visible:ring-stratosort-blue focus-visible:ring-offset-2 disabled:opacity-50 disabled:cursor-not-allowed;
-    padding: 0.65rem 1.5rem;
     transition-property: background-color, border-color, color, box-shadow, opacity;
     transition-duration: var(--motion-duration-fast);
     transition-timing-function: var(--motion-ease-standard);
@@ -1168,7 +1160,6 @@
 
   .btn-outline {
     @apply inline-flex items-center justify-center rounded-full font-medium focus:outline-none focus-visible:ring-2 focus-visible:ring-stratosort-blue focus-visible:ring-offset-2 disabled:opacity-50 disabled:cursor-not-allowed;
-    padding: 0.65rem 1.5rem;
     transition-property: background-color, border-color, color, box-shadow, opacity;
     transition-duration: var(--motion-duration-fast);
     transition-timing-function: var(--motion-ease-standard);
@@ -1181,7 +1172,6 @@
 
   .btn-subtle {
     @apply inline-flex items-center justify-center rounded-full font-medium focus:outline-none focus-visible:ring-2 focus-visible:ring-stratosort-blue focus-visible:ring-offset-2 disabled:opacity-50 disabled:cursor-not-allowed;
-    padding: 0.65rem 1.5rem;
     transition-property: background-color, border-color, color, box-shadow, opacity;
     transition-duration: var(--motion-duration-fast);
     transition-timing-function: var(--motion-ease-standard);
@@ -1199,7 +1189,6 @@
 
   .btn-success {
     @apply inline-flex items-center justify-center rounded-full font-medium focus:outline-none focus-visible:ring-2 focus-visible:ring-stratosort-blue focus-visible:ring-offset-2 disabled:opacity-50 disabled:cursor-not-allowed;
-    padding: 0.65rem 1.5rem;
     transition-property: background-color, border-color, color, box-shadow, transform, opacity;
     transition-duration: var(--motion-duration-fast);
     transition-timing-function: var(--motion-ease-standard);
@@ -1227,7 +1216,6 @@
 
   .btn-danger {
     @apply inline-flex items-center justify-center rounded-full font-medium focus:outline-none focus-visible:ring-2 focus-visible:ring-stratosort-blue focus-visible:ring-offset-2 disabled:opacity-50 disabled:cursor-not-allowed;
-    padding: 0.65rem 1.5rem;
     transition-property: background-color, border-color, color, box-shadow, transform, opacity;
     transition-duration: var(--motion-duration-fast);
     transition-timing-function: var(--motion-ease-standard);
@@ -1255,7 +1243,6 @@
 
   .btn-warning {
     @apply inline-flex items-center justify-center rounded-full font-medium focus:outline-none focus-visible:ring-2 focus-visible:ring-stratosort-warning focus-visible:ring-offset-2 disabled:opacity-50 disabled:cursor-not-allowed;
-    padding: 0.65rem 1.5rem;
     transition-property: background-color, border-color, color, box-shadow, transform, opacity;
     transition-duration: var(--motion-duration-fast);
     transition-timing-function: var(--motion-ease-standard);
@@ -1283,7 +1270,6 @@
 
   .btn-info {
     @apply inline-flex items-center justify-center rounded-full font-medium focus:outline-none focus-visible:ring-2 focus-visible:ring-stratosort-blue focus-visible:ring-offset-2 disabled:opacity-50 disabled:cursor-not-allowed;
-    padding: 0.65rem 1.5rem;
     transition-property: background-color, border-color, color, box-shadow, transform, opacity;
     transition-duration: var(--motion-duration-fast);
     transition-timing-function: var(--motion-ease-standard);
@@ -1313,9 +1299,59 @@
     @apply inline-flex items-center;
   }
 
+  /*
+   * One height scale for every control, so a Button, an IconButton, an Input
+   * and a Select line up in a row: xs 28px, sm 32px, md 36px, lg 40px.
+   * These live in the components layer on purpose: a caller's utility
+   * (h-auto, px-0, w-full) always wins over them. While the sizes were
+   * utilities themselves, which of two height utilities won was down to
+   * Tailwind's ordering, and the secondary variant's border made md 46px
+   * beside a 44px primary.
+   */
+  .btn-size-xs {
+    @apply h-7 px-2.5 text-xs;
+  }
+  .btn-size-sm {
+    @apply h-8 px-3 text-sm;
+  }
+  .btn-size-md {
+    @apply h-9 px-4 text-sm;
+  }
+  .btn-size-lg {
+    @apply h-10 px-5 text-base;
+  }
+  .icon-btn-size-xs {
+    @apply h-7 w-7 text-xs;
+  }
+  .icon-btn-size-sm {
+    @apply h-8 w-8 text-sm;
+  }
+  .icon-btn-size-md {
+    @apply h-9 w-9 text-sm;
+  }
+  .icon-btn-size-lg {
+    @apply h-10 w-10 text-base;
+  }
+
+  /*
+   * Card padding, also in the components layer so a caller's p-0 / p-3 wins.
+   * As utilities, the sm: step (every window is wider than 640px) overrode
+   * whatever padding the caller set.
+   */
+  .card-pad {
+    @apply p-4 sm:p-6;
+  }
+  .card-pad-compact {
+    @apply p-3 sm:p-4;
+  }
+  .card-pad-hero {
+    @apply p-6 sm:p-8;
+  }
+
   .form-input-enhanced {
     @apply w-full rounded-xl border border-border-soft text-system-gray-900 placeholder-system-gray-500 shadow-sm focus:border-stratosort-blue/60 focus:ring-2 focus:ring-stratosort-blue/20;
-    @apply px-4 py-3;
+    /* The md control height, so a field and a button in one row line up. */
+    @apply h-9 px-3 text-sm;
     background-color: var(--surface-raised);
     transition-property: border-color, box-shadow, background-color;
     transition-duration: var(--motion-duration-fast);
@@ -2055,6 +2091,14 @@
    sat at z-auto while the tokens claimed 600). Only tokens consumed as
    classes need an entry; inline `style={{ zIndex: 'var(--z-…)' }}` sites
    read the theme variable directly. Guarded by test/ux/zIndexLayering. */
+/* Named radii: a card and a panel each have one curvature, whatever the variant. */
+@utility rounded-card {
+  border-radius: var(--radius-card);
+}
+@utility rounded-panel {
+  border-radius: var(--radius-panel);
+}
+
 @utility z-overlay {
   z-index: var(--z-overlay);
 }

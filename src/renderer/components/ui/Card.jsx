@@ -1,19 +1,21 @@
 import React, { memo, useMemo } from 'react';
 import PropTypes from 'prop-types';
 
+// Padding comes from the card-pad classes (styles.css), which a caller's own
+// padding utility overrides: className="p-0" means no padding.
 const VARIANT_TO_CLASS = {
-  default: 'surface-card p-4 sm:p-6',
-  static: 'surface-card rounded-xl p-4 sm:p-6 hover:shadow-sm',
-  compact: 'surface-card p-3 sm:p-4',
-  elevated: 'surface-card shadow-lg border-border-strong/60 p-4 sm:p-6',
-  hero: 'glass-panel rounded-2xl shadow-2xl border border-border-soft/90 p-6 sm:p-8',
+  default: 'surface-card card-pad',
+  static: 'surface-card card-pad hover:shadow-sm',
+  compact: 'surface-card card-pad-compact',
+  elevated: 'surface-card shadow-lg border-border-strong/60 card-pad',
+  hero: 'glass-panel rounded-2xl shadow-2xl border border-border-soft/90 card-pad-hero',
   success:
-    'bg-gradient-to-br from-success-muted to-success-muted/90 border border-stratosort-success/30 rounded-xl p-4 sm:p-6 shadow-sm',
+    'bg-gradient-to-br from-success-muted to-success-muted/90 border border-stratosort-success/30 rounded-card card-pad shadow-sm',
   error:
-    'bg-gradient-to-br from-danger-muted to-danger-muted/90 border border-stratosort-danger/30 rounded-xl p-4 sm:p-6 shadow-sm',
+    'bg-gradient-to-br from-danger-muted to-danger-muted/90 border border-stratosort-danger/30 rounded-card card-pad shadow-sm',
   warning:
-    'bg-gradient-to-br from-warning-muted to-warning-muted/90 border border-stratosort-warning/30 rounded-xl p-4 sm:p-6 shadow-sm',
-  interactive: 'surface-card p-4 sm:p-6 cursor-pointer'
+    'bg-gradient-to-br from-warning-muted to-warning-muted/90 border border-stratosort-warning/30 rounded-card card-pad shadow-sm',
+  interactive: 'surface-card card-pad cursor-pointer'
 };
 
 const Card = memo(function Card({
