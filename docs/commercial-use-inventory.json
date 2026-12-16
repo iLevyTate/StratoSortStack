@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-16T02:01:44.795Z",
+  "generatedAt": "2026-12-16T07:28:43.849Z",
   "projectLicense": {
     "riskLevel": "allowed",
     "reason": "Project license is PolyForm Noncommercial 1.0.0 for personal/noncommercial use. Commercial rights are sold separately; third-party dependency obligations remain governed by their own licenses.",
@@ -11192,7 +11192,7 @@
     },
     {
       "packageName": "app-builder-lib/node_modules/@electron/get/node_modules/semver",
-      "version": "6.3.1",
+      "version": "6.3.2",
       "license": "ISC",
       "riskLevel": "allowed",
       "directRuntime": false,
@@ -13803,7 +13803,7 @@
     },
     {
       "packageName": "eslint-import-resolver-webpack/node_modules/semver",
-      "version": "5.7.2",
+      "version": "5.7.3",
       "license": "ISC",
       "riskLevel": "allowed",
       "directRuntime": false,
@@ -15944,7 +15944,7 @@
     },
     {
       "packageName": "istanbul-lib-instrument/node_modules/@babel/core/node_modules/semver",
-      "version": "6.3.1",
+      "version": "6.3.2",
       "license": "ISC",
       "riskLevel": "allowed",
       "directRuntime": false,
@@ -16834,7 +16834,7 @@
     },
     {
       "packageName": "jest-snapshot/node_modules/@babel/core/node_modules/semver",
-      "version": "6.3.1",
+      "version": "6.3.2",
       "license": "ISC",
       "riskLevel": "allowed",
       "directRuntime": false,
@@ -17629,7 +17629,7 @@
     },
     {
       "packageName": "lucide-react",
-      "version": "1.90.0",
+      "version": "1.91.0",
       "license": "ISC",
       "riskLevel": "allowed",
       "directRuntime": false,
@@ -17871,7 +17871,7 @@
     },
     {
       "packageName": "minimatch",
-      "version": "11.0.12",
+      "version": "11.0.13",
       "license": "BlueOak-1.0.0",
       "riskLevel": "allowed",
       "directRuntime": true,
@@ -19763,7 +19763,7 @@
     },
     {
       "packageName": "react-window",
-      "version": "2.5.5",
+      "version": "2.5.6",
       "license": "MIT",
       "riskLevel": "allowed",
       "directRuntime": false,
@@ -20105,7 +20105,7 @@
     },
     {
       "packageName": "rimraf",
-      "version": "6.1.4",
+      "version": "6.1.5",
       "license": "BlueOak-1.0.0",
       "riskLevel": "allowed",
       "directRuntime": false,
@@ -20316,7 +20316,7 @@
     },
     {
       "packageName": "semver",
-      "version": "6.3.1",
+      "version": "6.3.2",
       "license": "ISC",
       "riskLevel": "allowed",
       "directRuntime": false,
@@ -21242,7 +21242,7 @@
     },
     {
       "packageName": "tar",
-      "version": "8.1.7",
+      "version": "8.1.8",
       "license": "BlueOak-1.0.0",
       "riskLevel": "allowed",
       "directRuntime": true,
@@ -21402,7 +21402,7 @@
     },
     {
       "packageName": "tiny-async-pool/node_modules/semver",
-      "version": "5.7.2",
+      "version": "5.7.3",
       "license": "ISC",
       "riskLevel": "allowed",
       "directRuntime": false,
@@ -21924,7 +21924,7 @@
     },
     {
       "packageName": "unpdf",
-      "version": "3.0.0",
+      "version": "3.1.0",
       "license": "MIT",
       "riskLevel": "allowed",
       "directRuntime": true,
