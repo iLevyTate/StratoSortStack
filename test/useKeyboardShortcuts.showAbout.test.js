@@ -110,17 +110,19 @@ describe("'show-about' menu action", () => {
     expect(uiReducer(undefined, dispatched[0]).settingsScrollTargetId).toBeNull();
   });
 
-  test('the deep-link target renders AboutSection and is an expandable section', () => {
-    // The scroll target is a DOM id in SettingsPanel; pin it so a rename there
-    // does not silently turn the About menu item back into a no-op.
+  test('the deep-link target is a sidebar category that renders AboutSection', () => {
+    // The scroll target is a category id in SettingsPanel (its section renders
+    // with id={category.id}); pin it so a rename there does not silently turn
+    // the About menu item back into a no-op.
     const source = fs.readFileSync(
       path.join(__dirname, '../src/renderer/components/SettingsPanel.jsx'),
       'utf8'
     );
-    const start = source.indexOf('id="settings-app"');
+    expect(source).toMatch(/SETTINGS_CATEGORIES\s*=\s*\[[\s\S]*?id: 'settings-app'/);
+    expect(source).toContain('id={category.id}');
+    const start = source.indexOf("case 'settings-app':");
     expect(start).toBeGreaterThan(-1);
-    const end = source.indexOf('</Collapsible>', start);
+    const end = source.indexOf('case ', start + 1);
     expect(source.slice(start, end)).toContain('<AboutSection');
-    expect(source).toMatch(/SECTION_KEYS\s*=\s*\[[^\]]*'settings-app'/);
   });
 });

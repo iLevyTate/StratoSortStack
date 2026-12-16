@@ -11,10 +11,7 @@
 const { test, expect } = require('@playwright/test');
 const { launchApp, closeApp, waitForAppReady } = require('../helpers/electronApp');
 const { NavigationPage } = require('../helpers/pageObjects');
-const {
-  openSettingsAdvancedUI,
-  expandSettingsCollapsibleByHeading
-} = require('../helpers/e2eSettings');
+const { openSettingsAdvancedUI, openSettingsCategory } = require('../helpers/e2eSettings');
 
 test.describe('Settings Backup & Restore — API', () => {
   let app;
@@ -134,7 +131,7 @@ test.describe('Settings Backup & Restore — UI', () => {
 
   test('should show backup section in Settings > Application', async () => {
     await openSettingsAdvancedUI(window);
-    await expandSettingsCollapsibleByHeading(window, 'Application');
+    await openSettingsCategory(window, 'Application');
 
     const backupUI = await window.evaluate(() => {
       const body = document.body.textContent || '';
@@ -154,7 +151,7 @@ test.describe('Settings Backup & Restore — UI', () => {
 
   test('should show log export in Settings > Application', async () => {
     await openSettingsAdvancedUI(window);
-    await expandSettingsCollapsibleByHeading(window, 'Diagnostics');
+    await openSettingsCategory(window, 'Diagnostics');
 
     const logsUI = await window.evaluate(() => {
       const body = document.body.textContent || '';

@@ -11,6 +11,7 @@ import ErrorBoundary from './components/ErrorBoundary';
 import _PhaseErrorBoundary from './components/PhaseErrorBoundary';
 import _AppShell from './components/layout/AppShell';
 import DegradedStateBanner from './components/layout/DegradedStateBanner';
+import FirstContentSignal from './components/FirstContentSignal';
 import { LazyLoadingSpinner, ModalLoadingOverlay } from './components/ui/LoadingSkeleton';
 import { updateSettings } from './store/slices/uiSlice';
 import { fetchLicenseStatus } from './store/slices/licenseSlice';
@@ -136,37 +137,17 @@ function AppContent() {
     // `flex-1` is required here — each phase is a windowed scroller (its Card/body uses
     // `flex-1 min-h-0 overflow-y-auto`) that needs an ancestor with a resolved height to
     // size against. Dropping flex-1 collapses the chain to 0px and clips the whole view.
-    const baseClasses = 'flex flex-col min-h-0 flex-1 w-full mx-auto';
+    const baseClasses = 'flex flex-col min-h-0 flex-1 w-full mx-auto px-4 sm:px-6 lg:px-8';
 
     if (effectiveDashboard) {
-      return `${baseClasses} px-4 sm:px-6 lg:px-8 py-4 max-w-screen-2xl`;
+      return `${baseClasses} py-4 max-w-page`;
     }
-
-    switch (currentPhase) {
-      case PHASES?.WELCOME:
-      case 'welcome':
-        // Welcome phase handles its own vertical padding/centering
-        return `${baseClasses} px-4 sm:px-6 lg:px-8 py-0 max-w-5xl`;
-
-      case PHASES?.SETUP:
-      case 'setup':
-        return `${baseClasses} px-4 sm:px-6 lg:px-8 py-6 max-w-screen-2xl`;
-
-      case PHASES?.DISCOVER:
-      case 'discover':
-        return `${baseClasses} px-4 sm:px-6 lg:px-8 py-6 max-w-screen-2xl`;
-
-      case PHASES?.ORGANIZE:
-      case 'organize':
-        return `${baseClasses} px-4 sm:px-6 lg:px-8 py-6 max-w-screen-2xl`;
-
-      case PHASES?.COMPLETE:
-      case 'complete':
-        return `${baseClasses} px-4 sm:px-6 lg:px-8 py-6 max-w-screen-2xl`;
-
-      default:
-        return `${baseClasses} px-4 sm:px-6 lg:px-8 py-6 max-w-screen-2xl`;
+    // Welcome is a centred hero that handles its own vertical padding; every
+    // other phase grows with the window up to --container-page.
+    if (currentPhase === PHASES?.WELCOME || currentPhase === 'welcome') {
+      return `${baseClasses} py-0 max-w-5xl`;
     }
+    return `${baseClasses} py-6 max-w-page`;
   }, [currentPhase, effectiveDashboard]);
 
   // Each chrome slot gets its own ErrorBoundary with a null fallback. Without
@@ -196,7 +177,15 @@ function AppContent() {
         contentClassName={contentClassName}
       >
         <Suspense fallback={<LazyLoadingSpinner message="Preparing your workspace..." />}>
-          {effectiveDashboard ? <DashboardView /> : <PhaseRenderer />}
+          {effectiveDashboard ? (
+            <>
+              <DashboardView />
+              {/* Same boundary as DashboardView: fires once it is on screen. */}
+              <FirstContentSignal />
+            </>
+          ) : (
+            <PhaseRenderer />
+          )}
         </Suspense>
       </AppShell>
 

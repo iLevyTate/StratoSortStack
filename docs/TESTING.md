@@ -159,7 +159,8 @@ changes.
 
 ### M. Settings Panel (All Sections)
 
-Open Settings (gear icon or nav bar) and walk through each collapsible section.
+Open Settings (gear icon or nav bar) and walk through each category in the sidebar. Long setting
+descriptions show one sentence; check that **More** reveals the rest.
 
 #### AI Configuration
 

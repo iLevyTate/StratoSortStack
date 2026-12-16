@@ -17,7 +17,7 @@ const {
   safeWaitForTimeout
 } = require('../helpers/electronApp');
 const { NavigationPage } = require('../helpers/pageObjects');
-const { expandSettingsCollapsibleByHeading } = require('../helpers/e2eSettings');
+const { openSettingsCategory } = require('../helpers/e2eSettings');
 
 // Hand the app a port the OS just confirmed is bindable, so the test does not
 // depend on which port this profile would pick (Windows' WinNAT/Hyper-V
@@ -61,10 +61,10 @@ test.describe('MCP Onboarding', () => {
     expect(opened).toBe(true);
     await safeWaitForTimeout(window, 500);
 
-    // The MCP server settings live in a collapsed-by-default Collapsible. Expand
-    // it so its toggle/status/tools render. The real enable control is a plain
+    // The MCP server settings are their own sidebar category. Select it so its
+    // toggle/status/tools render. The real enable control is a plain
     // checkbox (aria-label="Enable MCP server"), NOT a role="switch".
-    await expandSettingsCollapsibleByHeading(window, 'MCP server');
+    await openSettingsCategory(window, 'MCP server');
 
     const enableToggle = window
       .locator('input[type="checkbox"][aria-label="Enable MCP server"]')
@@ -129,9 +129,9 @@ test.describe('MCP Onboarding', () => {
     expect(opened).toBe(true);
     await safeWaitForTimeout(window, 500);
 
-    // Expand the MCP server collapsible so the section actually mounts and we
-    // exercise its render path (not just the collapsed header).
-    await expandSettingsCollapsibleByHeading(window, 'MCP server');
+    // Select the MCP server category so the section actually mounts and we
+    // exercise its render path (not just its sidebar entry).
+    await openSettingsCategory(window, 'MCP server');
     await expect(
       window.locator('input[type="checkbox"][aria-label="Enable MCP server"]').first()
     ).toBeVisible({ timeout: 5000 });

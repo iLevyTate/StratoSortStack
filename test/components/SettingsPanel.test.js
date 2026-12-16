@@ -31,6 +31,7 @@ jest.mock('../../src/renderer/store/hooks', () => ({
 jest.mock('../../src/renderer/store/slices/uiSlice', () => ({
   toggleSettings: (...args) => mockToggleSettings(...args),
   closeSettings: (...args) => mockCloseSettings(...args),
+  clearSettingsScrollTarget: () => ({ type: 'ui/clearSettingsScrollTarget' }),
   updateSettings: (...args) => mockUpdateSettings(...args)
 }));
 
@@ -113,17 +114,18 @@ jest.mock('lucide-react', () => {
     Cloud: Icon,
     Brain: Icon,
     CheckCircle2: Icon,
-    ChevronsDown: Icon,
-    ChevronsUp: Icon,
     CircleAlert: Icon,
     FolderOpen: Icon,
+    FolderTree: Icon,
     History: Icon,
     Loader2: Icon,
     Monitor: Icon,
+    Plug: Icon,
     Plus: Icon,
     Save: Icon,
     Search: Icon,
     Settings: Icon,
+    SlidersHorizontal: Icon,
     Wrench: Icon,
     X: Icon,
     Zap: Icon
@@ -257,9 +259,18 @@ jest.mock('../../src/renderer/components/settings/DefaultLocationsSection', () =
 
 import SettingsPanel from '../../src/renderer/components/SettingsPanel';
 
+// The panel shows one sidebar category at a time.
+const showCategory = (label) => fireEvent.click(screen.getByRole('button', { name: label }));
+// DefaultLocationsSection's mock is the suite's "make a local edit" control.
+const editLocally = () => {
+  showCategory('Default locations');
+  fireEvent.click(screen.getByTestId('local-edit'));
+};
+
 describe('SettingsPanel regression guards', () => {
   beforeEach(() => {
     jest.clearAllMocks();
+    window.localStorage.clear();
     mockState = {
       ui: {
         settings: { language: 'en', defaultSmartFolderLocation: 'C:/Initial' }
@@ -311,7 +322,7 @@ describe('SettingsPanel regression guards', () => {
 
     // Local edit, then an external Redux update that includes the ai blob —
     // accepting it routes the ai-carrying object into panel state + snapshot.
-    fireEvent.click(screen.getByTestId('local-edit'));
+    editLocally();
     mockState = {
       ...mockState,
       ui: {
@@ -366,7 +377,7 @@ describe('SettingsPanel regression guards', () => {
     // below use findBy*/waitFor, which naturally await that transition.
     expect(screen.queryByText('External update detected')).not.toBeInTheDocument();
 
-    fireEvent.click(screen.getByTestId('local-edit'));
+    editLocally();
 
     mockUpdateSettings.mockClear();
     mockState = {
@@ -405,7 +416,7 @@ describe('SettingsPanel regression guards', () => {
     await waitFor(() => expect(mockSettingsGet).toHaveBeenCalled());
     await screen.findByRole('searchbox', { name: /search settings/i });
 
-    fireEvent.click(screen.getByTestId('local-edit'));
+    editLocally();
     // Force a re-render (and thus a sync-effect pass) without changing
     // Redux state.
     rerender(<SettingsPanel __testForceRender={1} />);
@@ -426,7 +437,7 @@ describe('SettingsPanel regression guards', () => {
     await waitFor(() => expect(mockSettingsGet).toHaveBeenCalled());
     await screen.findByRole('searchbox', { name: /search settings/i });
 
-    fireEvent.click(screen.getByTestId('local-edit'));
+    editLocally();
     mockState = {
       ...mockState,
       ui: {
@@ -477,7 +488,7 @@ describe('SettingsPanel regression guards', () => {
       expect(mockSettingsGet).toHaveBeenCalled();
       expect(screen.queryByTestId('settings-loading-overlay')).not.toBeInTheDocument();
 
-      fireEvent.click(screen.getByTestId('local-edit'));
+      editLocally();
       await act(async () => {
         await mockAutoSaveCapture.current();
       });
@@ -515,7 +526,7 @@ describe('SettingsPanel regression guards', () => {
       expect(mockUpdateSettings).toHaveBeenCalledWith(stored);
 
       // Auto-save works again, and saves on top of the stored values.
-      fireEvent.click(screen.getByTestId('local-edit'));
+      editLocally();
       expect(mockDebouncedAutoSave).toHaveBeenCalled();
       await act(async () => {
         await mockAutoSaveCapture.current();
@@ -531,7 +542,7 @@ describe('SettingsPanel regression guards', () => {
       await settle();
       expect(screen.getByRole('alert')).toBeInTheDocument();
 
-      fireEvent.click(screen.getByTestId('local-edit'));
+      editLocally();
       expect(mockDebouncedAutoSave).not.toHaveBeenCalled();
 
       mockState = { ui: { settings: stored } };
@@ -591,7 +602,7 @@ describe('SettingsPanel regression guards', () => {
       await waitFor(() => expect(mockSettingsGet).toHaveBeenCalled());
       await screen.findByRole('searchbox', { name: /search settings/i });
 
-      fireEvent.click(screen.getByTestId('local-edit'));
+      editLocally();
       shortcutToggle(rerender, true, 1);
 
       await waitFor(() => {
@@ -622,7 +633,7 @@ describe('SettingsPanel regression guards', () => {
       await waitFor(() => expect(mockSettingsGet).toHaveBeenCalled());
       await screen.findByRole('searchbox', { name: /search settings/i });
 
-      fireEvent.click(screen.getByTestId('local-edit'));
+      editLocally();
       shortcutToggle(rerender, true, 1);
 
       await mockAutoSaveCapture.current();
@@ -651,7 +662,7 @@ describe('SettingsPanel regression guards', () => {
       await waitFor(() => expect(mockSettingsGet).toHaveBeenCalled());
       await screen.findByRole('searchbox', { name: /search settings/i });
 
-      fireEvent.click(screen.getByTestId('local-edit'));
+      editLocally();
       // A real external change (with the panel on) raises the conflict card…
       mockState = {
         ...mockState,
@@ -699,53 +710,110 @@ describe('SettingsPanel regression guards', () => {
 
     render(<SettingsPanel />);
     await waitFor(() => expect(mockSettingsGet).toHaveBeenCalled());
-    // Wait for the post-hydration sections to appear rather than probing
-    // the loading overlay by text — the overlay clears asynchronously
-    // and findBy* naturally awaits that.
+    await screen.findByRole('button', { name: 'Advanced' });
+
+    showCategory('AI configuration');
     expect(await screen.findByText('Local AI Engine Section')).toBeInTheDocument();
-    // What leaves the computer is never hidden behind Advanced.
-    expect(screen.getByText('Sent To Cloud Section')).toBeInTheDocument();
     expect(screen.queryByText('Model Selection Section')).not.toBeInTheDocument();
     expect(screen.queryByText('Embedding Behavior Section')).not.toBeInTheDocument();
-    expect(screen.queryByText('Processing Limits Section')).not.toBeInTheDocument();
     expect(screen.queryByText('Graph Retrieval Section')).not.toBeInTheDocument();
-    expect(screen.queryByText('Diagnostics Logs Section')).not.toBeInTheDocument();
+    // What leaves the computer is never hidden behind Advanced.
+    showCategory('AI provider');
+    expect(screen.getByText('Sent To Cloud Section')).toBeInTheDocument();
+    showCategory('Performance');
+    expect(screen.queryByText('Processing Limits Section')).not.toBeInTheDocument();
+    // Diagnostics is an Advanced-only category.
+    expect(screen.queryByRole('button', { name: 'Diagnostics' })).not.toBeInTheDocument();
 
+    showCategory('General');
     fireEvent.click(screen.getByRole('button', { name: 'Advanced' }));
-
-    expect(screen.getByText('Model Selection Section')).toBeInTheDocument();
-    expect(screen.getByText('Embedding Behavior Section')).toBeInTheDocument();
-    expect(screen.getByText('Processing Limits Section')).toBeInTheDocument();
-    expect(screen.getByText('Graph Retrieval Section')).toBeInTheDocument();
-    expect(screen.getByText('Diagnostics Logs Section')).toBeInTheDocument();
     // Settings save automatically, so the mode text must not ask for a save.
     expect(screen.getByText(/^Advanced reveals every configuration panel/)).toBeInTheDocument();
     expect(screen.queryByText(/Save to apply/)).not.toBeInTheDocument();
+
+    showCategory('AI configuration');
+    expect(screen.getByText('Model Selection Section')).toBeInTheDocument();
+    expect(screen.getByText('Embedding Behavior Section')).toBeInTheDocument();
+    expect(screen.getByText('Graph Retrieval Section')).toBeInTheDocument();
+    showCategory('Performance');
+    expect(screen.getByText('Processing Limits Section')).toBeInTheDocument();
+    showCategory('Diagnostics');
+    expect(screen.getByText('Diagnostics Logs Section')).toBeInTheDocument();
   });
 
-  test('each section holds related settings', async () => {
-    mockState = { ui: { settings: { language: 'en', experienceMode: 'simple' } } };
-    mockSettingsGet.mockResolvedValue({ language: 'en', experienceMode: 'simple' });
+  test('each category holds related settings, one category at a time', async () => {
+    mockState = { ui: { settings: { language: 'en', experienceMode: 'advanced' } } };
+    mockSettingsGet.mockResolvedValue({ language: 'en', experienceMode: 'advanced' });
 
     render(<SettingsPanel />);
-    await screen.findByText('Local AI Engine Section');
-    fireEvent.click(screen.getByRole('button', { name: 'Advanced' }));
+    await screen.findByRole('button', { name: 'Advanced' });
 
     const section = (key) => within(screen.getByTestId(key));
     // What leaves the computer sits with the provider it goes to.
+    showCategory('AI provider');
     expect(section('settings-ai-provider').getByText('Sent To Cloud Section')).toBeInTheDocument();
+    // Only the selected category renders.
+    expect(screen.queryByTestId('settings-organizing')).not.toBeInTheDocument();
     // Where files go and what they are called.
+    showCategory('Organizing');
     const organizing = section('settings-organizing');
     expect(organizing.getByText('Auto Organize Section')).toBeInTheDocument();
     expect(organizing.getByText('Exclusion Rules Section')).toBeInTheDocument();
     expect(organizing.getByText('Naming Section')).toBeInTheDocument();
+    expect(screen.queryByTestId('settings-ai-provider')).not.toBeInTheDocument();
     // Search and chat behavior sits with the AI settings.
+    showCategory('AI configuration');
     expect(section('settings-ai').getByText('Graph Retrieval Section')).toBeInTheDocument();
     // Performance keeps speed and resource use only.
+    showCategory('Performance');
     const performance = section('settings-performance');
     expect(performance.getByText('Processing Limits Section')).toBeInTheDocument();
     expect(performance.queryByText('Auto Organize Section')).not.toBeInTheDocument();
     expect(performance.queryByText('Graph Retrieval Section')).not.toBeInTheDocument();
+  });
+
+  test('marks the selected category and remembers it for the next open', async () => {
+    const { unmount } = render(<SettingsPanel />);
+    await screen.findByRole('button', { name: 'Advanced' });
+    expect(screen.getByRole('button', { name: 'General' })).toHaveAttribute('aria-current', 'page');
+
+    showCategory('Organizing');
+    expect(screen.getByRole('button', { name: 'Organizing' })).toHaveAttribute(
+      'aria-current',
+      'page'
+    );
+    expect(screen.getByRole('button', { name: 'General' })).not.toHaveAttribute('aria-current');
+    unmount();
+
+    render(<SettingsPanel />);
+    expect(await screen.findByText('Auto Organize Section')).toBeInTheDocument();
+  });
+
+  test('a remembered Advanced-only category falls back to General in Simple mode', async () => {
+    window.localStorage.setItem('settings:lastCategory', 'settings-diagnostics');
+    mockState = { ui: { settings: { language: 'en', experienceMode: 'simple' } } };
+    mockSettingsGet.mockResolvedValue({ language: 'en', experienceMode: 'simple' });
+
+    render(<SettingsPanel />);
+    expect(await screen.findByRole('button', { name: 'Advanced' })).toBeInTheDocument();
+    expect(screen.queryByText('Diagnostics Logs Section')).not.toBeInTheDocument();
+  });
+
+  test('a deep link opens the category that holds its target', async () => {
+    mockState = {
+      ui: {
+        settings: { language: 'en', defaultSmartFolderLocation: 'C:/Initial' },
+        showSettings: true,
+        settingsScrollTargetId: 'settings-organizing'
+      }
+    };
+
+    render(<SettingsPanel />);
+    expect(await screen.findByText('Auto Organize Section')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Organizing' })).toHaveAttribute(
+      'aria-current',
+      'page'
+    );
   });
 
   test('warns instead of reporting success when a vision model installs without its projector', async () => {
@@ -757,8 +825,8 @@ describe('SettingsPanel regression guards', () => {
     });
 
     render(<SettingsPanel />);
-    await screen.findByText('Local AI Engine Section');
-    fireEvent.click(screen.getByRole('button', { name: 'Advanced' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Advanced' }));
+    showCategory('AI configuration');
     fireEvent.click(await screen.findByTestId('add-vision-model'));
     await waitFor(() => expect(emitProgress).toBeInstanceOf(Function));
     mockAddNotification.mockClear();

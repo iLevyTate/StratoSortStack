@@ -17,7 +17,7 @@ const AppShell = memo(function AppShell({
   subheader,
   footer,
   children,
-  contentClassName = 'flex-1 w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 max-w-screen-2xl',
+  contentClassName = 'flex-1 w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 max-w-page',
   className = ''
 }) {
   return (

@@ -12,6 +12,23 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Changed
+
+- **Settings has a sidebar.** Categories (General, AI provider, AI configuration, Organizing and the
+  rest) are listed on the left, and only the chosen one shows. Settings opens on the category you
+  used last. Searching lists every matching category. In a narrow window the sidebar becomes a row
+  across the top. Long setting descriptions show their first sentence with a **More** link. The
+  Expand all and Collapse all buttons are gone, and sections no longer stay open between visits.
+- **Pages use wide windows.** Pages can grow to 2240px wide (was 1440px). The Smart Folders list
+  sets its columns from its own width: one in a small window, up to four on an ultrawide. Organize
+  cards no longer get narrower on very wide screens, and lists of 221 or more files lay out the same
+  columns as smaller ones.
+
+### Fixed
+
+- The startup splash no longer fades over a second "Preparing your workspace..." loader. It now
+  stays until the first screen has loaded (at most 4 seconds).
+
 ## [5.5.0] - 2026-12-15
 
 ### Added

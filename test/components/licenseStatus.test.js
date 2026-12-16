@@ -116,6 +116,9 @@ describe('LicenseSection', () => {
 
   test('activation copy promises offline verification', () => {
     renderSection(SNAPSHOTS.free);
+    // The card description folds after its first sentence; the promise is
+    // one "More" click away.
+    fireEvent.click(screen.getByRole('button', { name: 'More' }));
     expect(screen.getByText(/verified entirely on this device/)).toBeInTheDocument();
   });
 

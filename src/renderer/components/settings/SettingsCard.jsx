@@ -1,7 +1,8 @@
 import React from 'react';
 import PropTypes from 'prop-types';
 import Card from '../ui/Card';
-import { Heading, Text } from '../ui/Typography';
+import { Heading } from '../ui/Typography';
+import SettingDescription from './SettingDescription';
 
 /**
  * Consistent settings section card wrapper.
@@ -29,9 +30,9 @@ function SettingsCard({
           <Heading as={headingAs} variant="h6" className="font-semibold tracking-tight">
             {title}
           </Heading>
-          <Text variant="tiny" className="text-system-gray-500 mt-1 leading-relaxed">
+          <SettingDescription variant="tiny" className="text-system-gray-500 mt-1 leading-relaxed">
             {description}
-          </Text>
+          </SettingDescription>
         </div>
         {headerAction && (
           <div className="flex flex-shrink-0 items-center gap-compact">{headerAction}</div>

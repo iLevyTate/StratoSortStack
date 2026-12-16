@@ -11,10 +11,7 @@
 const { test, expect } = require('@playwright/test');
 const { launchApp, closeApp, waitForAppReady } = require('../helpers/electronApp');
 const { NavigationPage } = require('../helpers/pageObjects');
-const {
-  openSettingsAdvancedUI,
-  expandSettingsCollapsibleByHeading
-} = require('../helpers/e2eSettings');
+const { openSettingsAdvancedUI, openSettingsCategory } = require('../helpers/e2eSettings');
 
 test.describe('Model Switching — API', () => {
   let app;
@@ -129,7 +126,7 @@ test.describe('Model Switching — Settings UI', () => {
 
   test('should show AI configuration with model selectors', async () => {
     await openSettingsAdvancedUI(window);
-    await expandSettingsCollapsibleByHeading(window, 'AI configuration');
+    await openSettingsCategory(window, 'AI configuration');
     await window.waitForTimeout(400);
 
     const aiConfig = await window.evaluate(() => {
@@ -154,7 +151,7 @@ test.describe('Model Switching — Settings UI', () => {
 
   test('should show model status indicators', async () => {
     await openSettingsAdvancedUI(window);
-    await expandSettingsCollapsibleByHeading(window, 'AI configuration');
+    await openSettingsCategory(window, 'AI configuration');
     await window.waitForTimeout(400);
 
     const statusUI = await window.evaluate(() => {
@@ -174,7 +171,7 @@ test.describe('Model Switching — Settings UI', () => {
 
   test('should show model dropdowns or selectors in AI section', async () => {
     await openSettingsAdvancedUI(window);
-    await expandSettingsCollapsibleByHeading(window, 'AI configuration');
+    await openSettingsCategory(window, 'AI configuration');
     await window.waitForTimeout(400);
 
     const selectors = await window.evaluate(() => {

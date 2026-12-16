@@ -129,9 +129,10 @@
   --spacing-relaxed: 1.5rem; /* 24px = gap-6 */
   --spacing-spacious: 2rem; /* 32px = gap-8 */
 
-  /* max-w-screen-2xl (7 call sites) — the config's 1440px intent; the
-     utility did not exist in the v4 default theme (F-149). */
-  --container-screen-2xl: 1440px;
+  /* max-w-page: the widest a page grows (App.js contentClassName). 1440px
+     left most of a wide or ultrawide window empty; grids (Organize, Smart
+     Folders) add columns up to this width instead. */
+  --container-page: 140rem;
 
   /* Font-size tokens beyond the Tailwind defaults. The shipped defaults are
      the canonical type scale (U-T3 decision; the old tailwind.config.js
@@ -2539,18 +2540,11 @@
     max-width: 500px;
   }
 
-  /* Ultra-wide screen grid enhancements */
-  @media (min-width: 1920px) {
-    .grid-adaptive-lg {
-      grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr));
-    }
-  }
-
-  @media (min-width: 2560px) {
-    .grid-adaptive-lg {
-      grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr));
-    }
-  }
+  /* No wide-window overrides: the page itself grows (--container-page), so
+     auto-fit adds columns at the same 320px minimum. The old 1920/2560px
+     rules lowered the minimum instead, which on a wide window meant more,
+     narrower cards in the same capped width (and disagreed with
+     VirtualizedFileGrid's MIN_COLUMN_WIDTH). */
 
   /* Proportional height sections */
   .section-flex-grow {

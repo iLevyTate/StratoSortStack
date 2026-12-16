@@ -162,9 +162,10 @@ export function SmartFolderSkeleton({
   count = ANIMATION_CONFIG.DEFAULT_FOLDER_COUNT,
   compact = false
 }) {
+  // Same column rule as SetupPhase's folder grid, so nothing jumps on load.
   const gridClass = compact
-    ? 'grid grid-cols-1 md:grid-cols-2 gap-default lg:gap-5'
-    : 'grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-default lg:gap-5';
+    ? 'grid [grid-template-columns:repeat(auto-fill,minmax(min(100%,28rem),1fr))] gap-default lg:gap-5'
+    : 'grid [grid-template-columns:repeat(auto-fill,minmax(min(100%,22rem),1fr))] gap-default lg:gap-5';
 
   const gridShell = (children) => (
     <div

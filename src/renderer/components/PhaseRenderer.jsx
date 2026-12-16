@@ -3,6 +3,7 @@ import { motion, AnimatePresence, useReducedMotion } from 'framer-motion';
 import { useAppSelector } from '../store/hooks';
 import PhaseErrorBoundary from './PhaseErrorBoundary';
 import { LazyLoadingSpinner } from './ui/LoadingSkeleton';
+import FirstContentSignal from './FirstContentSignal';
 import { logger } from '../../shared/logger';
 import { PHASES, PHASE_METADATA } from '../../shared/constants';
 import perfMarks from '../../shared/perfMarks';
@@ -282,6 +283,7 @@ function PhaseRenderer() {
               {renderCurrentPhase()}
             </motion.div>
           </AnimatePresence>
+          <FirstContentSignal />
         </Suspense>
       </div>
     </AnalysisRunProvider>

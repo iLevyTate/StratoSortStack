@@ -6,7 +6,7 @@
  * and the panel's Close button), never through SettingsPanel's auto-save.
  */
 import React from 'react';
-import { render, screen, fireEvent, waitFor } from '@testing-library/react';
+import { render, screen, fireEvent, waitFor, within } from '@testing-library/react';
 import '@testing-library/jest-dom';
 
 let mockState = {};
@@ -86,9 +86,16 @@ describe('DiagnosticsLogsSection — Show live activity', () => {
     );
   });
 
+  // The shortcut is the description's second sentence, behind its "More" link.
+  const expandLiveActivityHelp = () => {
+    const help = screen.getByText(/A small floating panel shows what the app is doing/);
+    fireEvent.click(within(help).getByRole('button', { name: 'More' }));
+  };
+
   test('shows the Ctrl shortcut on Windows and Linux', () => {
     mockIsMac = false;
     render(<DiagnosticsLogsSection />);
+    expandLiveActivityHelp();
     expect(screen.getByText(/Shortcut: Ctrl\+Shift\+L\./)).toBeInTheDocument();
     expect(screen.queryByText(/Cmd\+Shift\+L/)).not.toBeInTheDocument();
   });
@@ -96,6 +103,7 @@ describe('DiagnosticsLogsSection — Show live activity', () => {
   test('shows the Cmd shortcut on macOS', () => {
     mockIsMac = true;
     render(<DiagnosticsLogsSection />);
+    expandLiveActivityHelp();
     expect(screen.getByText(/Shortcut: Cmd\+Shift\+L\./)).toBeInTheDocument();
     expect(screen.queryByText(/Ctrl\+Shift\+L/)).not.toBeInTheDocument();
   });

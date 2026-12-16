@@ -1,6 +1,6 @@
 import React from 'react';
 import PropTypes from 'prop-types';
-import { Text } from '../ui/Typography';
+import SettingDescription from './SettingDescription';
 
 /**
  * Standard layout for a setting row.
@@ -27,12 +27,20 @@ function SettingRow({ label, description, children, className = '', layout = 'ro
           <h3 className="text-sm font-medium tracking-tight text-system-gray-900">{label}</h3>
         )}
         {description && (
-          <Text variant="small" className={descriptionClass}>
+          <SettingDescription variant="small" className={descriptionClass}>
             {description}
-          </Text>
+          </SettingDescription>
         )}
       </div>
-      <div className={isRow ? 'w-full sm:w-auto sm:flex-shrink-0 sm:pt-0.5' : 'w-full max-w-2xl'}>
+      {/* A row's control takes at most half the row, so a wide select (long
+          option text) cannot squeeze its label into a one-word column. */}
+      <div
+        className={
+          isRow
+            ? 'w-full min-w-0 sm:w-auto sm:max-w-[50%] sm:flex-shrink-0 sm:pt-0.5'
+            : 'w-full max-w-2xl'
+        }
+      >
         {children}
       </div>
     </div>

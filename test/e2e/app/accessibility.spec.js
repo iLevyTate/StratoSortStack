@@ -32,6 +32,7 @@ const {
   BACKGROUND_DOWNLOAD_STARTED_LOG
 } = require('../helpers/electronApp');
 const { NavigationPage } = require('../helpers/pageObjects');
+const { openSettingsCategory } = require('../helpers/e2eSettings');
 const { PHASES } = require('../helpers/testFixtures');
 const { pressOpenSearchShortcut } = require('../helpers/e2eShortcuts');
 const { createSyntheticFiles, seedAnalyzedFiles } = require('../helpers/seedState');
@@ -178,10 +179,8 @@ test.describe('Accessibility (axe)', () => {
   async function switchTheme(theme) {
     const opened = await nav.openSettings();
     expect(opened).toBeTruthy();
-    const expandAll = window.locator('button[aria-label="Expand all settings sections"]').first();
-    if (await expandAll.isVisible().catch(() => false)) {
-      await expandAll.click();
-    }
+    // The theme picker is in Settings → General.
+    await openSettingsCategory(window, 'General');
     const themeButton = window
       .getByRole('group', { name: 'App color theme' })
       .getByRole('button', { name: theme });

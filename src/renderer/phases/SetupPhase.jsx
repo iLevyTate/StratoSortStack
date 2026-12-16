@@ -814,10 +814,14 @@ function SetupPhase() {
               }`}
             >
               <div
-                className={`grid grid-cols-1 ${
+                // Columns come from the list's own width (auto-fill), not the
+                // viewport: 1 in a small window, 2 at typical sizes, 3–4 on
+                // wide and ultrawide windows. min(100%, …) keeps one column
+                // from overflowing a very narrow window.
+                className={`grid ${
                   isCompactMode
-                    ? 'md:grid-cols-2 gap-2.5 lg:gap-cozy'
-                    : 'md:grid-cols-2 xl:grid-cols-3 gap-default lg:gap-5'
+                    ? '[grid-template-columns:repeat(auto-fill,minmax(min(100%,28rem),1fr))] gap-2.5 lg:gap-cozy'
+                    : '[grid-template-columns:repeat(auto-fill,minmax(min(100%,22rem),1fr))] gap-default lg:gap-5'
                 }`}
               >
                 {smartFolders.map((folder, index) => {

@@ -31,6 +31,7 @@ const {
   cleanupE2eUserDataDir
 } = require('../helpers/electronApp');
 const { NavigationPage } = require('../helpers/pageObjects');
+const { openSettingsCategory } = require('../helpers/e2eSettings');
 
 /**
  * Opens Settings and clicks the Anthropic default-provider radio. On a fresh
@@ -44,10 +45,7 @@ async function openConsentModal(page) {
 
   await expect(page.locator('h2:has-text("Settings")').first()).toBeVisible({ timeout: 10000 });
 
-  const expandAll = page.locator('button[aria-label="Expand all settings sections"]').first();
-  if (await expandAll.isVisible().catch(() => false)) {
-    await expandAll.click();
-  }
+  await openSettingsCategory(page, 'AI provider');
 
   const radio = page.locator('input[name="ai-default-provider"][value="anthropic"]').first();
   if ((await radio.count()) === 0) return false;

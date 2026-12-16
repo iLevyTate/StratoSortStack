@@ -4,8 +4,6 @@ import {
   Brain,
   Cloud,
   CheckCircle2,
-  ChevronsDown,
-  ChevronsUp,
   CircleAlert,
   FolderOpen,
   FolderTree,
@@ -15,6 +13,7 @@ import {
   Plug,
   Search,
   Settings as SettingsIcon,
+  SlidersHorizontal,
   Wrench,
   X,
   Zap
@@ -59,13 +58,13 @@ import { closeSettings, clearSettingsScrollTarget, updateSettings } from '../sto
 import { useDebouncedCallback } from '../hooks/usePerformance';
 import Button from './ui/Button';
 import IconButton from './ui/IconButton';
-import Collapsible from './ui/Collapsible';
 import StatusBadge from './ui/StatusBadge';
 import Spinner from './ui/Spinner';
 import SettingsCard from './settings/SettingsCard';
 import AnalysisHistoryModal from './AnalysisHistoryModal';
 import { Heading, Text } from './ui/Typography';
 import { Stack } from './layout';
+import { cx } from './layout/classNames';
 import { lockAppScroll, unlockAppScroll } from '../utils/scrollLock';
 import { isTopOverlay, registerOverlay, unregisterOverlay } from '../utils/overlayStack';
 import { toErrorMessage } from '../utils/errorMapping';
@@ -100,17 +99,54 @@ import DiagnosticsSnapshotSection from './settings/DiagnosticsSnapshotSection';
 
 const SETTINGS_OVERLAY_ID = 'settings-panel';
 
-const SECTION_KEYS = [
-  'settings-appearance',
-  'settings-ai-provider',
-  'settings-ai',
-  'settings-organizing',
-  'settings-performance',
-  'settings-defaults',
-  'settings-app',
-  'settings-diagnostics',
-  'settings-history'
+/**
+ * Sidebar categories. Only the selected one renders, so the panel never shows
+ * every setting at once. `id` is the search-index section id
+ * (shared/settingsSearch.js) and the deep-link target; `matchIds` lists extra
+ * index ids a category holds.
+ */
+const SETTINGS_CATEGORIES = [
+  {
+    id: 'settings-general',
+    label: 'General',
+    icon: SlidersHorizontal,
+    matchIds: ['settings-experience', 'settings-appearance']
+  },
+  { id: 'settings-ai-provider', label: 'AI provider', icon: Cloud },
+  { id: 'settings-mcp', label: 'MCP server', icon: Plug },
+  { id: 'settings-ai', label: 'AI configuration', icon: Brain },
+  { id: 'settings-organizing', label: 'Organizing', icon: FolderTree },
+  { id: 'settings-performance', label: 'Performance', icon: Zap },
+  { id: 'settings-defaults', label: 'Default locations', icon: FolderOpen },
+  { id: 'settings-app', label: 'Application', icon: Monitor },
+  { id: 'settings-history', label: 'Analysis history', icon: History },
+  { id: 'settings-diagnostics', label: 'Diagnostics', icon: Wrench, advancedOnly: true }
 ];
+const DEFAULT_CATEGORY_ID = SETTINGS_CATEGORIES[0].id;
+const LAST_CATEGORY_KEY = 'settings:lastCategory';
+
+/** The category that owns a deep-link or search-index id, or null. */
+function categoryForId(id) {
+  return (
+    SETTINGS_CATEGORIES.find(
+      (category) => category.id === id || (category.matchIds || []).includes(id)
+    ) || null
+  );
+}
+
+function categoryMatchesSearch(category, matchedSectionIds) {
+  if (!matchedSectionIds) return true;
+  return [category.id, ...(category.matchIds || [])].some((id) => matchedSectionIds.has(id));
+}
+
+function readLastCategory() {
+  try {
+    const saved = window.localStorage.getItem(LAST_CATEGORY_KEY);
+    return categoryForId(saved)?.id || DEFAULT_CATEGORY_ID;
+  } catch {
+    return DEFAULT_CATEGORY_ID;
+  }
+}
 const CLOSE_FLUSH_TIMEOUT_MS = 3000;
 const FOCUSABLE_SELECTOR =
   'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"]):not([disabled])';
@@ -282,30 +318,6 @@ const SettingsPanel = React.memo(function SettingsPanel() {
   }, [closeSettingsPanel, overlayId]);
 
   useEffect(() => {
-    if (!settingsScrollTargetId || !showSettings) return undefined;
-    // Deep links can target a collapsed section (e.g. 'settings-app' for
-    // the license form). Expand it first using the same
-    // localStorage + synthetic storage-event broadcast that expand-all uses,
-    // so the content is actually visible when we scroll to it.
-    if (SECTION_KEYS.includes(settingsScrollTargetId)) {
-      try {
-        localStorage.setItem(`collapsible:${settingsScrollTargetId}`, 'true');
-        window.dispatchEvent(new Event('storage'));
-      } catch {
-        // Non-fatal if localStorage is unavailable
-      }
-    }
-    const timer = setTimeout(() => {
-      const el = document.getElementById(settingsScrollTargetId);
-      if (el) {
-        el.scrollIntoView({ block: 'start', behavior: 'smooth' });
-      }
-      dispatch(clearSettingsScrollTarget());
-    }, 100);
-    return () => clearTimeout(timer);
-  }, [settingsScrollTargetId, showSettings, dispatch]);
-
-  useEffect(() => {
     if (!showSettings) return undefined;
 
     previousFocusRef.current = document.activeElement;
@@ -398,6 +410,8 @@ const SettingsPanel = React.memo(function SettingsPanel() {
   const [lastSavedAt, setLastSavedAt] = useState(null);
   const [lastSaveError, setLastSaveError] = useState(null);
   const [searchQuery, setSearchQuery] = useState('');
+  const [activeCategoryId, setActiveCategoryId] = useState(readLastCategory);
+  const contentScrollRef = useRef(null);
   const [settingsLoaded, setSettingsLoaded] = useState(false);
   // Set while the read from main has failed: the form below still holds
   // defaults, so nothing may be saved until a read succeeds.
@@ -448,6 +462,33 @@ const SettingsPanel = React.memo(function SettingsPanel() {
   const experienceMode = settings?.experienceMode || EXPERIENCE_MODES.SIMPLE;
   const isSimpleMode = isSimpleExperienceMode(settings);
   const isAdvancedMode = !isSimpleMode;
+
+  const selectCategory = useCallback((categoryId) => {
+    setSearchQuery('');
+    setActiveCategoryId(categoryId);
+    if (contentScrollRef.current) contentScrollRef.current.scrollTop = 0;
+    try {
+      window.localStorage.setItem(LAST_CATEGORY_KEY, categoryId);
+    } catch {
+      // Remembering the last category is a convenience only.
+    }
+  }, []);
+
+  // Deep links (e.g. 'settings-app' for the license form) open the category
+  // that holds the target, then scroll to it once it has rendered.
+  useEffect(() => {
+    if (!settingsScrollTargetId || !showSettings) return undefined;
+    const category = categoryForId(settingsScrollTargetId);
+    if (category) selectCategory(category.id);
+    const timer = setTimeout(() => {
+      const el = document.getElementById(settingsScrollTargetId);
+      if (el) {
+        el.scrollIntoView({ block: 'start', behavior: 'smooth' });
+      }
+      dispatch(clearSettingsScrollTarget());
+    }, 100);
+    return () => clearTimeout(timer);
+  }, [settingsScrollTargetId, showSettings, dispatch, selectCategory]);
 
   const applySettingsUpdate = useCallback(
     (updater) => {
@@ -1327,50 +1368,28 @@ const SettingsPanel = React.memo(function SettingsPanel() {
   // (quota, privacy mode) mid-loop, the remaining sections should still be
   // written and the storage event must still fire, otherwise the persisted
   // state desyncs from what's on screen.
-  const setAllSections = useCallback((open) => {
-    for (const k of SECTION_KEYS) {
-      try {
-        localStorage.setItem(`collapsible:${k}`, String(open));
-      } catch {
-        // Non-fatal if localStorage fails
-      }
-    }
-    window.dispatchEvent(new Event('storage'));
-  }, []);
-
-  const expandAll = useCallback(() => setAllSections(true), [setAllSections]);
-  const collapseAll = useCallback(() => setAllSections(false), [setAllSections]);
-
   const showUnavailable = !isApiAvailable;
 
-  // Pre-compute which sections match the search query so we can hide
-  // non-matching ones from the rendered tree without unmounting them. We
-  // use display:none rather than array filter so panels keep their state
-  // (collapsed/expanded, scroll position, in-flight model downloads).
+  // With a search query the content pane lists every matching category;
+  // without one it shows only the selected category.
   const settingsSearchMatch = useMemo(() => matchSettingsSections(searchQuery), [searchQuery]);
   const matchedSectionIds = settingsSearchMatch.sectionIds;
+  const isSearching = matchedSectionIds !== null;
   const revealAdvancedFromSearch =
     settingsSearchMatch.revealAdvanced && Boolean(searchQuery.trim());
   const effectiveAdvancedMode = isAdvancedMode || revealAdvancedFromSearch;
 
-  const isSectionVisible = useCallback(
-    (sectionId) => !matchedSectionIds || matchedSectionIds.has(sectionId),
-    [matchedSectionIds]
+  const availableCategories = SETTINGS_CATEGORIES.filter(
+    (category) => !category.advancedOnly || effectiveAdvancedMode
   );
-
-  // Expand matched collapsibles so nested cards (e.g. Chat persona) are visible.
-  useEffect(() => {
-    if (!matchedSectionIds || matchedSectionIds.size === 0) return undefined;
-    try {
-      matchedSectionIds.forEach((sectionId) => {
-        localStorage.setItem(`collapsible:${sectionId}`, 'true');
-      });
-      window.dispatchEvent(new Event('storage'));
-    } catch {
-      // Non-fatal if localStorage is unavailable
-    }
-    return undefined;
-  }, [matchedSectionIds]);
+  // A remembered category can disappear (Diagnostics after switching to
+  // Simple); fall back to the first one rather than an empty pane.
+  const shownCategoryId = availableCategories.some((c) => c.id === activeCategoryId)
+    ? activeCategoryId
+    : DEFAULT_CATEGORY_ID;
+  const renderedCategories = isSearching
+    ? availableCategories.filter((category) => categoryMatchesSearch(category, matchedSectionIds))
+    : availableCategories.filter((category) => category.id === shownCategoryId);
 
   // Save status chip — describes the save subsystem in 3 mutually-exclusive
   // states. `now` snapshot is taken at render time (no setInterval); the
@@ -1410,6 +1429,192 @@ const SettingsPanel = React.memo(function SettingsPanel() {
     );
   }
 
+  /** The settings one sidebar category holds. */
+  const renderCategoryContent = (categoryId) => {
+    switch (categoryId) {
+      case 'settings-general':
+        return (
+          <Stack gap="spacious">
+            <SettingsCard
+              id="settings-experience"
+              title="Experience level"
+              description={EXPERIENCE_MODE_COPY[experienceMode] || EXPERIENCE_MODE_COPY.simple}
+            >
+              <div className="flex flex-col gap-default">
+                <div className="flex flex-col gap-compact sm:flex-row">
+                  <Button
+                    type="button"
+                    variant={isSimpleMode ? 'primary' : 'secondary'}
+                    size="sm"
+                    onClick={() => setExperienceMode(EXPERIENCE_MODES.SIMPLE)}
+                    className="w-full sm:w-auto"
+                  >
+                    Simple
+                  </Button>
+                  <Button
+                    type="button"
+                    variant={isAdvancedMode ? 'primary' : 'secondary'}
+                    size="sm"
+                    onClick={() => setExperienceMode(EXPERIENCE_MODES.ADVANCED)}
+                    className="w-full sm:w-auto"
+                  >
+                    Advanced
+                  </Button>
+                </div>
+                <Text variant="small" className="text-system-gray-600">
+                  {isSimpleMode
+                    ? 'Simple mode hides the advanced configuration panels and uses a simpler retrieval path. It still embeds your files on-device in the background, so nothing needs re-processing if you switch to Advanced later.'
+                    : 'Advanced reveals every configuration panel (AI models, semantic search, chat-with-documents, and the knowledge graph) and enables graph-aware retrieval at search time.'}
+                </Text>
+              </div>
+            </SettingsCard>
+            <AppearanceSection />
+          </Stack>
+        );
+      case 'settings-ai-provider':
+        return (
+          <Stack gap="spacious">
+            <AIProviderSection addNotification={addNotification} />
+            <CloudContentSection settings={settings} setSettings={applySettingsUpdate} />
+          </Stack>
+        );
+      case 'settings-mcp':
+        return <McpServerSection addNotification={addNotification} />;
+      case 'settings-ai':
+        return (
+          <Stack gap="spacious">
+            <LlamaConfigSection
+              llamaHealth={llamaHealth}
+              isRefreshingModels={isRefreshingModels}
+              isDownloading={isAddingModel}
+              downloadProgress={pullProgress}
+              modelList={modelList}
+              showAllModels={showAllModels}
+              setShowAllModels={setShowAllModels}
+              onRefreshModels={loadModels}
+              onDownloadModel={downloadRecommendedModels}
+              onDeleteModel={deleteModel}
+              // effectiveAdvancedMode (not isAdvancedMode): when a
+              // Simple-mode search reveals this section, its advanced
+              // controls should match the other search-revealed
+              // sections instead of staying hidden.
+              isAdvancedMode={effectiveAdvancedMode}
+              activeModelNames={[
+                settings.textModel,
+                settings.visionModel,
+                settings.embeddingModel
+              ].filter(Boolean)}
+            />
+            {effectiveAdvancedMode && (
+              <ModelSelectionSection
+                settings={settings}
+                setSettings={applySettingsUpdate}
+                textModelOptions={textModelOptions}
+                visionModelOptions={visionModelOptions}
+                embeddingModelOptions={embeddingModelOptions}
+              />
+            )}
+            {effectiveAdvancedMode && (
+              <ChatPersonaSection settings={settings} setSettings={applySettingsUpdate} />
+            )}
+            {effectiveAdvancedMode && (
+              <GraphRetrievalSection
+                settings={settings}
+                setSettings={applySettingsUpdate}
+                lockedBySimpleMode={!isAdvancedMode}
+              />
+            )}
+            {effectiveAdvancedMode && (
+              <ModelManagementSection
+                newModel={newModel}
+                setNewModel={setNewModel}
+                isAddingModel={isAddingModel}
+                onAddModel={addModel}
+                installedModels={modelLists.all}
+                downloadProgress={pullProgress}
+              />
+            )}
+            {effectiveAdvancedMode && (
+              <EmbeddingBehaviorSection
+                settings={settings}
+                setSettings={applySettingsUpdate}
+                lockedBySimpleMode={!isAdvancedMode}
+              />
+            )}
+            {effectiveAdvancedMode && <EmbeddingRebuildSection addNotification={addNotification} />}
+          </Stack>
+        );
+      case 'settings-organizing':
+        return (
+          <Stack gap="spacious">
+            <AutoOrganizeSection settings={settings} setSettings={applySettingsUpdate} />
+            <NamingSettingsSection settings={settings} setSettings={applySettingsUpdate} />
+            <ExclusionRulesEditor settings={settings} setSettings={applySettingsUpdate} />
+            <FeedbackMemoryPanel />
+          </Stack>
+        );
+      case 'settings-performance':
+        return (
+          <Stack gap="spacious">
+            <BackgroundModeSection settings={settings} setSettings={applySettingsUpdate} />
+            {effectiveAdvancedMode && (
+              <ProcessingLimitsSection settings={settings} setSettings={applySettingsUpdate} />
+            )}
+          </Stack>
+        );
+      case 'settings-defaults':
+        return <DefaultLocationsSection settings={settings} setSettings={applySettingsUpdate} />;
+      case 'settings-app':
+        return (
+          <Stack gap="spacious">
+            <ApplicationSection
+              settings={settings}
+              setSettings={applySettingsUpdate}
+              addNotification={addNotification}
+            />
+            <NotificationSettingsSection settings={settings} setSettings={applySettingsUpdate} />
+            <LicenseSection />
+            <AboutSection addNotification={addNotification} />
+            <LegalNoticesSection addNotification={addNotification} />
+            {effectiveAdvancedMode && <SettingsBackupSection addNotification={addNotification} />}
+          </Stack>
+        );
+      case 'settings-history':
+        return (
+          <SettingsCard
+            title="Analysis history"
+            description="View and manage your file analysis history, including past results and statistics."
+          >
+            <Button
+              onClick={() => setShowAnalysisHistory(true)}
+              variant="secondary"
+              size="sm"
+              className="w-full sm:w-auto"
+            >
+              View analysis history
+            </Button>
+          </SettingsCard>
+        );
+      case 'settings-diagnostics':
+        return (
+          <Stack gap="spacious">
+            <DiagnosticsSnapshotSection addNotification={addNotification} />
+            <DiagnosticsLogsSection addNotification={addNotification} />
+            <APITestSection addNotification={addNotification} />
+            {isDevBuild && (
+              <DebugToolsSection
+                settings={settings}
+                setSettings={applySettingsUpdate}
+                addNotification={addNotification}
+              />
+            )}
+          </Stack>
+        );
+      default:
+        return null;
+    }
+  };
+
   const content = (
     <div
       className="settings-modal fixed inset-0 z-modal flex items-center justify-center p-4 sm:p-6"
@@ -1425,7 +1630,7 @@ const SettingsPanel = React.memo(function SettingsPanel() {
     >
       <div
         ref={panelRef}
-        className="surface-panel !p-0 w-full max-w-4xl mx-auto max-h-[86vh] flex flex-col overflow-hidden shadow-2xl pointer-events-auto"
+        className="surface-panel !p-0 w-full max-w-6xl 2xl:max-w-7xl mx-auto h-full max-h-[60rem] flex flex-col overflow-hidden shadow-2xl pointer-events-auto"
         role="dialog"
         aria-modal="true"
         aria-label="Settings"
@@ -1497,69 +1702,151 @@ const SettingsPanel = React.memo(function SettingsPanel() {
                 </div>
                 <div className="flex items-center gap-cozy flex-shrink-0">
                   {saveStatusChip}
-                  <div className="flex items-center gap-compact flex-shrink-0 rounded-full border border-border-soft bg-system-gray-100/80 px-2 py-1">
-                    <IconButton
-                      icon={<ChevronsDown className="w-4 h-4" />}
-                      size="md"
-                      variant="secondary"
-                      onClick={expandAll}
-                      aria-label="Expand all settings sections"
-                      title="Expand all"
-                    />
-                    <IconButton
-                      icon={<ChevronsUp className="w-4 h-4" />}
-                      size="md"
-                      variant="secondary"
-                      onClick={collapseAll}
-                      aria-label="Collapse all settings sections"
-                      title="Collapse all"
-                    />
-                    <IconButton
-                      icon={<X className="w-4 h-4" />}
-                      size="md"
-                      variant="ghost"
-                      onClick={closeSettingsPanel}
-                      aria-label="Close settings"
-                      title="Close"
-                    />
-                  </div>
+                  <IconButton
+                    icon={<X className="w-4 h-4" />}
+                    size="md"
+                    variant="ghost"
+                    onClick={closeSettingsPanel}
+                    aria-label="Close settings"
+                    title="Close"
+                  />
                 </div>
               </div>
             </div>
 
-            <div className="p-6 flex flex-col gap-5 flex-1 min-h-0 overflow-y-auto modern-scrollbar relative">
-              <div className="flex h-9 items-center gap-compact rounded-full border border-border-soft bg-system-gray-100/70 px-3 flex-shrink-0">
-                <Search className="h-4 w-4 text-system-gray-500 flex-shrink-0" aria-hidden="true" />
-                <input
-                  type="search"
-                  value={searchQuery}
-                  onChange={(e) => setSearchQuery(e.target.value)}
-                  placeholder="Search settings…"
-                  className="flex-1 bg-transparent border-0 outline-none text-sm text-system-gray-800 placeholder:text-system-gray-500 focus:outline-none"
-                  aria-label="Search settings"
-                />
-                {searchQuery && (
-                  <IconButton
-                    icon={<X className="h-3.5 w-3.5" />}
-                    size="sm"
-                    variant="ghost"
-                    onClick={() => setSearchQuery('')}
-                    aria-label="Clear settings search"
-                    title="Clear search"
+            <div className="relative flex flex-1 min-h-0 flex-col lg:flex-row">
+              <div className="flex flex-shrink-0 flex-col gap-cozy border-b border-border-soft/70 bg-surface-muted/60 p-3 lg:w-60 lg:border-b-0 lg:border-r lg:p-4">
+                <div className="flex h-9 items-center gap-compact rounded-full border border-border-soft bg-system-gray-100/70 px-3 flex-shrink-0">
+                  <Search
+                    className="h-4 w-4 text-system-gray-500 flex-shrink-0"
+                    aria-hidden="true"
                   />
-                )}
+                  <input
+                    type="search"
+                    value={searchQuery}
+                    onChange={(e) => setSearchQuery(e.target.value)}
+                    placeholder="Search settings…"
+                    className="min-w-0 flex-1 bg-transparent border-0 outline-none text-sm text-system-gray-800 placeholder:text-system-gray-500 focus:outline-none"
+                    aria-label="Search settings"
+                  />
+                  {searchQuery && (
+                    <IconButton
+                      icon={<X className="h-3.5 w-3.5" />}
+                      size="sm"
+                      variant="ghost"
+                      onClick={() => setSearchQuery('')}
+                      aria-label="Clear settings search"
+                      title="Clear search"
+                    />
+                  )}
+                </div>
+                <nav
+                  aria-label="Settings sections"
+                  className="flex gap-1 overflow-x-auto modern-scrollbar lg:flex-col lg:overflow-x-visible lg:overflow-y-auto"
+                >
+                  {availableCategories.map((category) => {
+                    const CategoryIcon = category.icon;
+                    const isActive = !isSearching && category.id === shownCategoryId;
+                    const isDimmed =
+                      isSearching && !categoryMatchesSearch(category, matchedSectionIds);
+                    return (
+                      <button
+                        key={category.id}
+                        type="button"
+                        onClick={() => selectCategory(category.id)}
+                        aria-current={isActive ? 'page' : undefined}
+                        className={cx(
+                          'focus-ring flex h-9 flex-shrink-0 items-center gap-compact whitespace-nowrap rounded-lg px-3 text-left text-sm transition-colors',
+                          isActive
+                            ? 'bg-stratosort-blue/12 font-medium text-stratosort-blue'
+                            : 'text-system-gray-700 hover:bg-system-gray-100',
+                          isDimmed && 'opacity-50'
+                        )}
+                      >
+                        <CategoryIcon className="h-4 w-4 flex-shrink-0" aria-hidden="true" />
+                        <span>{category.label}</span>
+                      </button>
+                    );
+                  })}
+                </nav>
               </div>
-              {matchedSectionIds && matchedSectionIds.size === 0 && (
-                <Text variant="small" className="text-system-gray-500 text-center py-4">
-                  No settings match "{searchQuery}".
-                </Text>
-              )}
-              {revealAdvancedFromSearch && !isAdvancedMode && (
-                <Text variant="small" className="text-system-gray-600 leading-snug">
-                  Showing advanced settings that match your search. Switch to Advanced experience to
-                  keep them visible when search is cleared.
-                </Text>
-              )}
+
+              <div
+                ref={contentScrollRef}
+                className="flex min-h-0 min-w-0 flex-1 flex-col gap-5 overflow-y-auto p-6 modern-scrollbar"
+              >
+                {isSearching && renderedCategories.length === 0 && (
+                  <Text variant="small" className="text-system-gray-500 text-center py-4">
+                    No settings match "{searchQuery}".
+                  </Text>
+                )}
+                {revealAdvancedFromSearch && !isAdvancedMode && (
+                  <Text variant="small" className="text-system-gray-600 leading-snug">
+                    Showing advanced settings that match your search. Switch to Advanced experience
+                    to keep them visible when search is cleared.
+                  </Text>
+                )}
+                {settingsLoadError && !settingsLoaded && (
+                  <div role="alert">
+                    <SettingsCard
+                      headingAs="h3"
+                      title="Couldn't load your settings"
+                      description={`The values below are the defaults, not your saved settings. Nothing will be saved until your settings load. (${settingsLoadError})`}
+                      className="border-stratosort-danger/40 bg-stratosort-danger/8"
+                    >
+                      <Button
+                        onClick={retryLoadSettings}
+                        variant="secondary"
+                        size="sm"
+                        disabled={isRetryingSettingsLoad}
+                        className="w-full sm:w-auto"
+                      >
+                        Try again
+                      </Button>
+                    </SettingsCard>
+                  </div>
+                )}
+                {pendingExternalSettings && (
+                  <SettingsCard
+                    headingAs="h3"
+                    title="External update detected"
+                    description="Settings changed outside this panel while you were editing. Reload external settings or keep your local edits."
+                    className="border-stratosort-warning/40 bg-stratosort-warning/8"
+                  >
+                    <div className="flex flex-col sm:flex-row gap-compact">
+                      <Button onClick={applyExternalSettingsSnapshot} variant="secondary" size="sm">
+                        Reload external settings
+                      </Button>
+                      <Button onClick={keepLocalSettingsSnapshot} variant="ghost" size="sm">
+                        Keep local edits
+                      </Button>
+                    </div>
+                  </SettingsCard>
+                )}
+                {renderedCategories.map((category) => {
+                  const CategoryIcon = category.icon;
+                  return (
+                    <section
+                      key={category.id}
+                      id={category.id}
+                      data-testid={category.id}
+                      aria-label={category.label}
+                      className="flex flex-col gap-relaxed"
+                    >
+                      <Heading
+                        as="h3"
+                        variant="h5"
+                        className="flex items-center gap-compact font-semibold tracking-tight"
+                      >
+                        <CategoryIcon className="h-5 w-5 text-stratosort-blue" aria-hidden="true" />
+                        {category.label}
+                      </Heading>
+                      {renderCategoryContent(category.id)}
+                    </section>
+                  );
+                })}
+              </div>
+
               {isHydrating && (
                 <div
                   data-testid="settings-loading-overlay"
@@ -1573,339 +1860,6 @@ const SettingsPanel = React.memo(function SettingsPanel() {
                       Loading settings…
                     </Text>
                   </div>
-                </div>
-              )}
-              {settingsLoadError && !settingsLoaded && (
-                <div role="alert">
-                  <SettingsCard
-                    headingAs="h3"
-                    title="Couldn't load your settings"
-                    description={`The values below are the defaults, not your saved settings. Nothing will be saved until your settings load. (${settingsLoadError})`}
-                    className="border-stratosort-danger/40 bg-stratosort-danger/8"
-                  >
-                    <Button
-                      onClick={retryLoadSettings}
-                      variant="secondary"
-                      size="sm"
-                      disabled={isRetryingSettingsLoad}
-                      className="w-full sm:w-auto"
-                    >
-                      Try again
-                    </Button>
-                  </SettingsCard>
-                </div>
-              )}
-              {pendingExternalSettings && (
-                <SettingsCard
-                  headingAs="h3"
-                  title="External update detected"
-                  description="Settings changed outside this panel while you were editing. Reload external settings or keep your local edits."
-                  className="border-stratosort-warning/40 bg-stratosort-warning/8"
-                >
-                  <div className="flex flex-col sm:flex-row gap-compact">
-                    <Button onClick={applyExternalSettingsSnapshot} variant="secondary" size="sm">
-                      Reload external settings
-                    </Button>
-                    <Button onClick={keepLocalSettingsSnapshot} variant="ghost" size="sm">
-                      Keep local edits
-                    </Button>
-                  </div>
-                </SettingsCard>
-              )}
-              <div hidden={!isSectionVisible('settings-experience')}>
-                <SettingsCard
-                  id="settings-experience"
-                  headingAs="h3"
-                  title="Experience level"
-                  description={EXPERIENCE_MODE_COPY[experienceMode] || EXPERIENCE_MODE_COPY.simple}
-                >
-                  <div className="flex flex-col gap-default">
-                    <div className="flex flex-col gap-compact sm:flex-row">
-                      <Button
-                        type="button"
-                        variant={isSimpleMode ? 'primary' : 'secondary'}
-                        size="sm"
-                        onClick={() => setExperienceMode(EXPERIENCE_MODES.SIMPLE)}
-                        className="w-full sm:w-auto"
-                      >
-                        Simple
-                      </Button>
-                      <Button
-                        type="button"
-                        variant={isAdvancedMode ? 'primary' : 'secondary'}
-                        size="sm"
-                        onClick={() => setExperienceMode(EXPERIENCE_MODES.ADVANCED)}
-                        className="w-full sm:w-auto"
-                      >
-                        Advanced
-                      </Button>
-                    </div>
-                    <Text variant="small" className="text-system-gray-600">
-                      {isSimpleMode
-                        ? 'Simple mode hides the advanced configuration panels and uses a simpler retrieval path. It still embeds your files on-device in the background, so nothing needs re-processing if you switch to Advanced later.'
-                        : 'Advanced reveals every configuration panel (AI models, semantic search, chat-with-documents, and the knowledge graph) and enables graph-aware retrieval at search time.'}
-                    </Text>
-                  </div>
-                </SettingsCard>
-              </div>
-              <div hidden={!isSectionVisible('settings-appearance')}>
-                <AppearanceSection />
-              </div>
-              <div hidden={!isSectionVisible('settings-ai-provider')}>
-                <Collapsible
-                  title={
-                    <div className="flex items-center gap-compact">
-                      <Cloud className="h-4 w-4 text-stratosort-blue" aria-hidden="true" />
-                      <span>AI provider</span>
-                    </div>
-                  }
-                  defaultOpen={false}
-                  persistKey="settings-ai-provider"
-                >
-                  <Stack gap="spacious">
-                    <AIProviderSection addNotification={addNotification} />
-                    <CloudContentSection settings={settings} setSettings={applySettingsUpdate} />
-                  </Stack>
-                </Collapsible>
-              </div>
-              <div hidden={!isSectionVisible('settings-mcp')}>
-                <Collapsible
-                  title={
-                    <div className="flex items-center gap-compact">
-                      <Plug className="h-4 w-4 text-stratosort-blue" aria-hidden="true" />
-                      <span>MCP server</span>
-                    </div>
-                  }
-                  defaultOpen={false}
-                  persistKey="settings-mcp"
-                >
-                  <McpServerSection addNotification={addNotification} />
-                </Collapsible>
-              </div>
-              <div hidden={!isSectionVisible('settings-ai')}>
-                <Collapsible
-                  title={
-                    <div className="flex items-center gap-compact">
-                      <Brain className="h-4 w-4 text-stratosort-blue" aria-hidden="true" />
-                      <span>AI configuration</span>
-                    </div>
-                  }
-                  defaultOpen={false}
-                  persistKey="settings-ai"
-                >
-                  <Stack gap="spacious">
-                    <LlamaConfigSection
-                      llamaHealth={llamaHealth}
-                      isRefreshingModels={isRefreshingModels}
-                      isDownloading={isAddingModel}
-                      downloadProgress={pullProgress}
-                      modelList={modelList}
-                      showAllModels={showAllModels}
-                      setShowAllModels={setShowAllModels}
-                      onRefreshModels={loadModels}
-                      onDownloadModel={downloadRecommendedModels}
-                      onDeleteModel={deleteModel}
-                      // effectiveAdvancedMode (not isAdvancedMode): when a
-                      // Simple-mode search reveals this section, its advanced
-                      // controls should match the other search-revealed
-                      // sections instead of staying hidden.
-                      isAdvancedMode={effectiveAdvancedMode}
-                      activeModelNames={[
-                        settings.textModel,
-                        settings.visionModel,
-                        settings.embeddingModel
-                      ].filter(Boolean)}
-                    />
-                    {effectiveAdvancedMode && (
-                      <ModelSelectionSection
-                        settings={settings}
-                        setSettings={applySettingsUpdate}
-                        textModelOptions={textModelOptions}
-                        visionModelOptions={visionModelOptions}
-                        embeddingModelOptions={embeddingModelOptions}
-                      />
-                    )}
-                    {effectiveAdvancedMode && (
-                      <ChatPersonaSection settings={settings} setSettings={applySettingsUpdate} />
-                    )}
-                    {effectiveAdvancedMode && (
-                      <GraphRetrievalSection
-                        settings={settings}
-                        setSettings={applySettingsUpdate}
-                        lockedBySimpleMode={!isAdvancedMode}
-                      />
-                    )}
-                    {effectiveAdvancedMode && (
-                      <ModelManagementSection
-                        newModel={newModel}
-                        setNewModel={setNewModel}
-                        isAddingModel={isAddingModel}
-                        onAddModel={addModel}
-                        installedModels={modelLists.all}
-                        downloadProgress={pullProgress}
-                      />
-                    )}
-                    {effectiveAdvancedMode && (
-                      <EmbeddingBehaviorSection
-                        settings={settings}
-                        setSettings={applySettingsUpdate}
-                        lockedBySimpleMode={!isAdvancedMode}
-                      />
-                    )}
-                    {effectiveAdvancedMode && (
-                      <EmbeddingRebuildSection addNotification={addNotification} />
-                    )}
-                  </Stack>
-                </Collapsible>
-              </div>
-
-              <div hidden={!isSectionVisible('settings-organizing')}>
-                <Collapsible
-                  title={
-                    <div className="flex items-center gap-compact">
-                      <FolderTree className="h-4 w-4 text-stratosort-blue" aria-hidden="true" />
-                      <span>Organizing</span>
-                    </div>
-                  }
-                  defaultOpen={false}
-                  persistKey="settings-organizing"
-                >
-                  <Stack gap="spacious">
-                    <AutoOrganizeSection settings={settings} setSettings={applySettingsUpdate} />
-                    <NamingSettingsSection settings={settings} setSettings={applySettingsUpdate} />
-                    <ExclusionRulesEditor settings={settings} setSettings={applySettingsUpdate} />
-                    <FeedbackMemoryPanel />
-                  </Stack>
-                </Collapsible>
-              </div>
-
-              <div hidden={!isSectionVisible('settings-performance')}>
-                <Collapsible
-                  title={
-                    <div className="flex items-center gap-compact">
-                      <Zap className="h-4 w-4 text-stratosort-blue" aria-hidden="true" />
-                      <span>Performance</span>
-                    </div>
-                  }
-                  defaultOpen={false}
-                  persistKey="settings-performance"
-                >
-                  <Stack gap="spacious">
-                    <BackgroundModeSection settings={settings} setSettings={applySettingsUpdate} />
-                    {effectiveAdvancedMode && (
-                      <ProcessingLimitsSection
-                        settings={settings}
-                        setSettings={applySettingsUpdate}
-                      />
-                    )}
-                  </Stack>
-                </Collapsible>
-              </div>
-
-              <div hidden={!isSectionVisible('settings-defaults')}>
-                <Collapsible
-                  title={
-                    <div className="flex items-center gap-compact">
-                      <FolderOpen className="h-4 w-4 text-stratosort-blue" aria-hidden="true" />
-                      <span>Default locations</span>
-                    </div>
-                  }
-                  defaultOpen={false}
-                  persistKey="settings-defaults"
-                >
-                  <Stack gap="spacious">
-                    <DefaultLocationsSection
-                      settings={settings}
-                      setSettings={applySettingsUpdate}
-                    />
-                  </Stack>
-                </Collapsible>
-              </div>
-
-              {/* id doubles as the scroll target for openSettings({ scrollToId }) deep links */}
-              <div id="settings-app" hidden={!isSectionVisible('settings-app')}>
-                <Collapsible
-                  title={
-                    <div className="flex items-center gap-compact">
-                      <Monitor className="h-4 w-4 text-stratosort-blue" aria-hidden="true" />
-                      <span>Application</span>
-                    </div>
-                  }
-                  defaultOpen={false}
-                  persistKey="settings-app"
-                >
-                  <Stack gap="spacious">
-                    <ApplicationSection
-                      settings={settings}
-                      setSettings={applySettingsUpdate}
-                      addNotification={addNotification}
-                    />
-                    <NotificationSettingsSection
-                      settings={settings}
-                      setSettings={applySettingsUpdate}
-                    />
-                    <LicenseSection />
-                    <AboutSection addNotification={addNotification} />
-                    <LegalNoticesSection addNotification={addNotification} />
-                    {effectiveAdvancedMode && (
-                      <SettingsBackupSection addNotification={addNotification} />
-                    )}
-                  </Stack>
-                </Collapsible>
-              </div>
-
-              <div hidden={!isSectionVisible('settings-history')}>
-                <Collapsible
-                  title={
-                    <div className="flex items-center gap-compact">
-                      <History className="h-4 w-4 text-stratosort-blue" aria-hidden="true" />
-                      <span>Analysis history</span>
-                    </div>
-                  }
-                  defaultOpen={false}
-                  persistKey="settings-history"
-                >
-                  <SettingsCard
-                    title="Analysis history"
-                    description="View and manage your file analysis history, including past results and statistics."
-                  >
-                    <Button
-                      onClick={() => setShowAnalysisHistory(true)}
-                      variant="secondary"
-                      size="sm"
-                      className="w-full sm:w-auto"
-                    >
-                      View analysis history
-                    </Button>
-                  </SettingsCard>
-                </Collapsible>
-              </div>
-
-              {effectiveAdvancedMode && (
-                <div hidden={!isSectionVisible('settings-diagnostics')}>
-                  <Collapsible
-                    title={
-                      <div className="flex items-center gap-compact">
-                        <Wrench className="h-4 w-4 text-stratosort-blue" aria-hidden="true" />
-                        <span>Diagnostics</span>
-                      </div>
-                    }
-                    defaultOpen={false}
-                    persistKey="settings-diagnostics"
-                  >
-                    <Stack gap="spacious">
-                      <DiagnosticsSnapshotSection addNotification={addNotification} />
-                      <DiagnosticsLogsSection addNotification={addNotification} />
-                      <APITestSection addNotification={addNotification} />
-                      {isDevBuild && (
-                        <DebugToolsSection
-                          settings={settings}
-                          setSettings={applySettingsUpdate}
-                          addNotification={addNotification}
-                        />
-                      )}
-                    </Stack>
-                  </Collapsible>
                 </div>
               )}
             </div>
