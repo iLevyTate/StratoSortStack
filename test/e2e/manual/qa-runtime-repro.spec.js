@@ -98,26 +98,20 @@ test.describe('QA runtime repro (real models)', () => {
     await fsp.rm(docsDir, { recursive: true, force: true });
   });
 
-  test('TX-02: AI configuration collapsible expands to visible content', async () => {
+  test('TX-02: the AI configuration category shows its content', async () => {
     const nav = new NavigationPage(window);
     expect(await nav.openSettings()).toBe(true);
 
-    const expandAll = window.locator('button[aria-label="Expand all settings sections"]').first();
-    if (await expandAll.isVisible().catch(() => false)) {
-      // Collapse-all first so we exercise the user's actual click on the header.
-      const collapseAll = window
-        .locator('button[aria-label="Collapse all settings sections"]')
-        .first();
-      if (await collapseAll.isVisible().catch(() => false)) await collapseAll.click();
-    }
-
-    const aiConfigHeader = window.locator('button:has-text("AI configuration")').first();
+    const aiConfigHeader = window
+      .locator('nav[aria-label="Settings sections"] button:has-text("AI configuration")')
+      .first();
     await expect(aiConfigHeader).toBeVisible({ timeout: 5000 });
     await aiConfigHeader.click();
     await window.waitForTimeout(400);
 
-    // The TX-02 report: "expand does nothing". Oracle: expanding must reveal
-    // real content (LlamaConfigSection renders model/back-end status copy).
+    // The TX-02 report: "expand does nothing". Oracle: selecting the category
+    // must reveal real content (LlamaConfigSection renders model/back-end
+    // status copy).
     const revealed = await window.evaluate(() => {
       const dialog = document.querySelector('[role="dialog"]');
       if (!dialog) return { ok: false, reason: 'no dialog' };
@@ -127,7 +121,7 @@ test.describe('QA runtime repro (real models)', () => {
         sample: text.slice(0, 400)
       };
     });
-    expect(revealed.ok, `expanded AI configuration shows content: ${revealed.sample}`).toBe(true);
+    expect(revealed.ok, `AI configuration shows content: ${revealed.sample}`).toBe(true);
     await window.keyboard.press('Escape');
   });
 

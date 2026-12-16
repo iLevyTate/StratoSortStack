@@ -1,6 +1,8 @@
 /**
- * E2E helpers: Settings panel (Advanced mode, collapsible sections).
+ * E2E helpers: Settings panel (Advanced mode, sidebar categories).
  * Backup, graph tab, and model tuning are hidden in Simple experience mode.
+ * Settings shows one sidebar category at a time; the panel remembers the last
+ * one, so helpers select the category they need rather than assume one.
  */
 
 const { NavigationPage } = require('./pageObjects');
@@ -36,6 +38,8 @@ async function openSettingsAdvancedUI(window) {
   const nav = new NavigationPage(window);
   await nav.openSettings();
   await safeWaitForTimeout(window, 450);
+  // The Simple / Advanced switch lives in the General category.
+  await openSettingsCategory(window, 'General');
   const advanced = window.locator('button:has-text("Advanced")').first();
   if (await advanced.isVisible().catch(() => false)) {
     await advanced.click();
@@ -43,26 +47,24 @@ async function openSettingsAdvancedUI(window) {
   }
 }
 
-async function expandSettingsCollapsibleByHeading(window, headingText) {
-  const section = window
-    .locator('section')
-    .filter({ has: window.locator(`h3:has-text("${headingText}")`) })
+/**
+ * Select a Settings sidebar category by its label (e.g. 'AI configuration',
+ * 'Application', 'MCP server'). No-op when the category is not offered
+ * (Diagnostics in Simple mode).
+ */
+async function openSettingsCategory(window, label) {
+  const button = window
+    .locator('nav[aria-label="Settings sections"] button')
+    .filter({ hasText: label })
     .first();
-  const expand = section.locator('h3 button[aria-expanded="false"]');
-  if (
-    (await expand.count()) > 0 &&
-    (await expand
-      .first()
-      .isVisible()
-      .catch(() => false))
-  ) {
-    await expand.first().click();
-    await safeWaitForTimeout(window, 400);
+  if (await button.isVisible().catch(() => false)) {
+    await button.click();
+    await safeWaitForTimeout(window, 300);
   }
 }
 
 module.exports = {
   ensureAdvancedExperienceMode,
   openSettingsAdvancedUI,
-  expandSettingsCollapsibleByHeading
+  openSettingsCategory
 };

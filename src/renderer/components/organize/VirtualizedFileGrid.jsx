@@ -58,17 +58,18 @@ const ROW_HEIGHT_TOLERANCE = 16; // avoid reflows for small delta (component-spe
 // reserve virtualization for very large sets.
 const VIRTUALIZATION_THRESHOLD = Math.max(UI_VIRTUALIZATION.THRESHOLD, 220);
 
-// Use dynamic column calculation that matches CSS grid-adaptive-lg behavior
-// minmax(min(100%, 320px), 1fr) behavior in JS
+// Mirrors the non-virtualized grid: grid-adaptive-lg's
+// minmax(min(100%, 320px), 1fr) with gap-x-8 (32px) between columns.
 const MIN_COLUMN_WIDTH = 320;
+const COLUMN_GAP = 32;
 
 /**
- * Calculate how many columns to render based on container width
+ * Calculate how many columns to render based on container width, the way
+ * CSS auto-fit does: n columns need n * min + (n - 1) * gap.
  * Used only for virtualized mode - non-virtualized uses CSS auto-fit
  */
-const getColumnCount = (containerWidth) => {
-  // Ensure at least one column, floor division gives us the number of full columns that fit
-  const cols = Math.floor(containerWidth / MIN_COLUMN_WIDTH);
+export const getColumnCount = (containerWidth) => {
+  const cols = Math.floor((containerWidth + COLUMN_GAP) / (MIN_COLUMN_WIDTH + COLUMN_GAP));
   return Math.max(1, cols);
 };
 

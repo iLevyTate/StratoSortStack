@@ -31,6 +31,7 @@ const {
   evaluateInMain
 } = require('../helpers/electronApp');
 const { NavigationPage } = require('../helpers/pageObjects');
+const { openSettingsCategory } = require('../helpers/e2eSettings');
 
 // --surface-muted per theme (source of truth: src/renderer/styles.css). This is
 // the color the html/body + splash surface paints with, so it is the "reload
@@ -68,10 +69,8 @@ async function selectTheme(page, theme) {
 
   await expect(page.locator('h2:has-text("Settings")').first()).toBeVisible({ timeout: 10000 });
 
-  const expandAll = page.locator('button[aria-label="Expand all settings sections"]').first();
-  if (await expandAll.isVisible().catch(() => false)) {
-    await expandAll.click();
-  }
+  // The theme picker is in Settings → General.
+  await openSettingsCategory(page, 'General');
 
   const themeButton = page
     .getByRole('group', { name: 'App color theme' })

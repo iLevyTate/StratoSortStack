@@ -1,7 +1,9 @@
 const { test, expect } = require('@playwright/test');
 const { launchApp, closeApp, waitForAppReady } = require('../helpers/electronApp');
 const { NavigationPage } = require('../helpers/pageObjects');
-const { ensureAdvancedExperienceMode } = require('../helpers/e2eSettings');
+const { ensureAdvancedExperienceMode, openSettingsCategory } = require('../helpers/e2eSettings');
+// The naming picker shows each convention's label, not its stored id.
+const { NAMING_CONVENTION_LABELS } = require('../../../src/shared/validationConstants');
 
 function toBool(value, fallback = false) {
   return typeof value === 'boolean' ? value : fallback;
@@ -90,21 +92,19 @@ test.describe('Settings Subcategories Smoke', () => {
 
     const settingsModal = window.locator('h2:has-text("Settings")').first();
     await expect(settingsModal).toBeVisible({ timeout: 10000 });
-    const expandAllButton = window
-      .locator('button[aria-label="Expand all settings sections"]')
-      .first();
-    if (await expandAllButton.isVisible().catch(() => false)) {
-      await expandAllButton.click();
-    } else {
-      // Each section's heading button toggles it; open every closed one.
-      const closedSections = window.locator('section h3 button[aria-expanded="false"]');
-      while ((await closedSections.count()) > 0) {
-        await closedSections.first().click();
-      }
-    }
+    // Settings shows one sidebar category at a time; visit each in turn.
 
-    // Organizing and Performance
+    // Organizing
+    await openSettingsCategory(window, 'Organizing');
     await setSwitchByLabel(window, 'Auto-organize Downloads', expected.autoOrganize);
+    await selectFromTrigger(
+      window,
+      window.locator('#settings-naming-convention').first(),
+      NAMING_CONVENTION_LABELS[expected.namingConvention]
+    );
+
+    // Performance
+    await openSettingsCategory(window, 'Performance');
     await setSwitchByLabel(window, 'Background mode', expected.backgroundMode);
 
     // "Max concurrent analysis" only renders when hardware-aware (auto)
@@ -127,17 +127,14 @@ test.describe('Settings Subcategories Smoke', () => {
     await maxConcurrentInput.fill(String(expected.maxConcurrentAnalysis));
 
     // Defaults
+    await openSettingsCategory(window, 'Default locations');
     await window
       .locator('input[placeholder="Documents"]')
       .first()
       .fill(expected.defaultSmartFolderLocation);
-    await selectFromTrigger(
-      window,
-      window.locator('#settings-naming-convention').first(),
-      expected.namingConvention
-    );
 
     // AI
+    await openSettingsCategory(window, 'AI configuration');
     const personaHeading = window.locator('h3', { hasText: 'Persona preset' }).first();
     const personaTrigger = personaHeading
       .locator('xpath=ancestor::div[.//button[@aria-haspopup="listbox"]][1]')
@@ -161,6 +158,7 @@ test.describe('Settings Subcategories Smoke', () => {
     );
 
     // Application
+    await openSettingsCategory(window, 'Application');
     await setSwitchByLabel(window, 'Enable notifications', expected.notifications);
     await setSwitchByLabel(window, 'Watch Smart Folders', expected.smartFolderWatchEnabled);
     await setSwitchByLabel(window, 'Background update checks', expected.autoUpdateCheck);
@@ -188,18 +186,13 @@ test.describe('Settings Subcategories Smoke', () => {
     const reopened = await nav.openSettings();
     expect(reopened).toBe(true);
     await expect(window.locator('h2:has-text("Settings")').first()).toBeVisible();
-    const reopenExpandAllButton = window
-      .locator('button[aria-label="Expand all settings sections"]')
-      .first();
-    if (await reopenExpandAllButton.isVisible().catch(() => false)) {
-      await reopenExpandAllButton.click();
-    }
-
+    await openSettingsCategory(window, 'Performance');
     await expect(window.locator('input[aria-label="Max concurrent analysis"]').first()).toHaveValue(
       String(expected.maxConcurrentAnalysis)
     );
+    await openSettingsCategory(window, 'Organizing');
     await expect(window.locator('#settings-naming-convention').first()).toContainText(
-      expected.namingConvention
+      NAMING_CONVENTION_LABELS[expected.namingConvention]
     );
     await window.keyboard.press('Escape');
   });

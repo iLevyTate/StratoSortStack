@@ -23,6 +23,7 @@ import { mergeReadyQueueIntoState, normalizeReadyQueuePayload } from './utils/re
 import { GlobalErrorBoundary as _GlobalErrorBoundary } from './components/ErrorBoundary';
 import { getScrollBehavior } from './utils/motionPreferences';
 import { lockAppScroll } from './utils/scrollLock';
+import { whenFirstContentReady } from './utils/firstContentSignal';
 import perfMarks from '../shared/perfMarks';
 import './styles.css';
 
@@ -418,6 +419,8 @@ const SPLASH_REMOVAL_FALLBACK_MS = SPLASH_FADE_OUT_MS + 160;
 const SPLASH_POST_RENDER_DELAY_MS = 90;
 /** Keep branded splash readable on fast machines (avoids a sub-100ms flash). Skipped when reduced motion. */
 const SPLASH_MIN_VISIBLE_MS = 450;
+/** Upper bound on holding the splash for the first screen's code to load. */
+const SPLASH_MAX_WAIT_FOR_CONTENT_MS = 4000;
 
 function scheduleSplashRemoval() {
   const prefersReducedMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches;
@@ -601,7 +604,19 @@ function initializeApp() {
       'startup:renderer:after-render'
     );
 
-    scheduleSplashRemoval();
+    // Hold the splash until the first real screen has committed, so it does
+    // not fade over a "Preparing your workspace..." Suspense fallback (two
+    // loaders at once). A hidden window removes it straight away — see
+    // scheduleSplashRemoval — since throttled timers could otherwise strand it.
+    if (typeof document !== 'undefined' && document.hidden) {
+      scheduleSplashRemoval();
+    } else {
+      // whenFirstContentReady never rejects; the catch keeps the splash
+      // removable even if that ever changes.
+      whenFirstContentReady(SPLASH_MAX_WAIT_FOR_CONTENT_MS)
+        .then(() => scheduleSplashRemoval())
+        .catch(() => scheduleSplashRemoval());
+    }
 
     // Debug logging in development mode
     if (process.env.NODE_ENV === 'development') {
