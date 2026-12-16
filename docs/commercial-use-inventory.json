@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-15T13:39:13.030Z",
+  "generatedAt": "2026-12-16T02:01:44.795Z",
   "projectLicense": {
     "riskLevel": "allowed",
     "reason": "Project license is PolyForm Noncommercial 1.0.0 for personal/noncommercial use. Commercial rights are sold separately; third-party dependency obligations remain governed by their own licenses.",
@@ -5751,7 +5751,7 @@
     },
     {
       "packageName": "@electron/get/node_modules/semver",
-      "version": "7.8.4",
+      "version": "7.8.6",
       "license": "ISC",
       "riskLevel": "allowed",
       "directRuntime": false,
@@ -5821,7 +5821,7 @@
     },
     {
       "packageName": "@electron/rebuild/node_modules/semver",
-      "version": "7.7.3",
+      "version": "7.8.6",
       "license": "ISC",
       "riskLevel": "allowed",
       "directRuntime": false,
@@ -10423,7 +10423,7 @@
     },
     {
       "packageName": "@typescript-eslint/typescript-estree/node_modules/semver",
-      "version": "7.7.4",
+      "version": "7.8.6",
       "license": "ISC",
       "riskLevel": "allowed",
       "directRuntime": false,
@@ -11282,7 +11282,7 @@
     },
     {
       "packageName": "app-builder-lib/node_modules/semver",
-      "version": "7.7.4",
+      "version": "7.8.6",
       "license": "ISC",
       "riskLevel": "allowed",
       "directRuntime": false,
@@ -12596,7 +12596,7 @@
     },
     {
       "packageName": "css-loader/node_modules/semver",
-      "version": "7.7.3",
+      "version": "7.8.6",
       "license": "ISC",
       "riskLevel": "allowed",
       "directRuntime": false,
@@ -13407,7 +13407,7 @@
     },
     {
       "packageName": "electron-updater/node_modules/semver",
-      "version": "7.7.3",
+      "version": "7.8.6",
       "license": "ISC",
       "riskLevel": "allowed",
       "directRuntime": false,
@@ -14789,7 +14789,7 @@
     },
     {
       "packageName": "global-agent/node_modules/semver",
-      "version": "7.8.5",
+      "version": "7.8.6",
       "license": "ISC",
       "riskLevel": "allowed",
       "directRuntime": false,
@@ -15574,7 +15574,7 @@
     },
     {
       "packageName": "is-bun-module/node_modules/semver",
-      "version": "7.7.3",
+      "version": "7.8.6",
       "license": "ISC",
       "riskLevel": "allowed",
       "directRuntime": false,
@@ -15964,7 +15964,7 @@
     },
     {
       "packageName": "istanbul-lib-instrument/node_modules/semver",
-      "version": "7.7.3",
+      "version": "7.8.6",
       "license": "ISC",
       "riskLevel": "allowed",
       "directRuntime": false,
@@ -16894,7 +16894,7 @@
     },
     {
       "packageName": "jest-snapshot/node_modules/semver",
-      "version": "7.8.5",
+      "version": "7.8.6",
       "license": "ISC",
       "riskLevel": "allowed",
       "directRuntime": false,
@@ -17680,7 +17680,7 @@
     },
     {
       "packageName": "make-dir/node_modules/semver",
-      "version": "7.8.5",
+      "version": "7.8.6",
       "license": "ISC",
       "riskLevel": "allowed",
       "directRuntime": false,
@@ -18143,7 +18143,7 @@
     },
     {
       "packageName": "node-api-version/node_modules/semver",
-      "version": "7.7.3",
+      "version": "7.8.6",
       "license": "ISC",
       "riskLevel": "allowed",
       "directRuntime": false,
@@ -18183,7 +18183,7 @@
     },
     {
       "packageName": "node-gyp/node_modules/semver",
-      "version": "7.7.4",
+      "version": "7.8.6",
       "license": "ISC",
       "riskLevel": "allowed",
       "directRuntime": false,
@@ -18333,7 +18333,7 @@
     },
     {
       "packageName": "node-llama-cpp/node_modules/semver",
-      "version": "7.7.3",
+      "version": "7.8.6",
       "license": "ISC",
       "riskLevel": "allowed",
       "directRuntime": false,
@@ -19285,7 +19285,7 @@
     },
     {
       "packageName": "postcss-loader/node_modules/semver",
-      "version": "7.7.3",
+      "version": "7.8.6",
       "license": "ISC",
       "riskLevel": "allowed",
       "directRuntime": false,
@@ -20580,7 +20580,7 @@
     },
     {
       "packageName": "simple-update-notifier/node_modules/semver",
-      "version": "7.7.3",
+      "version": "7.8.6",
       "license": "ISC",
       "riskLevel": "allowed",
       "directRuntime": false,
