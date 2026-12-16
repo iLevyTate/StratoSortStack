@@ -12,6 +12,8 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [5.5.1] - 2026-12-16
+
 ### Changed
 
 - **Settings has a sidebar.** Categories (General, AI provider, AI configuration, Organizing and the
@@ -28,6 +30,10 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 - The startup splash no longer fades over a second "Preparing your workspace..." loader. It now
   stays until the first screen has loaded (at most 4 seconds).
+
+### Security
+
+- Update semver to 7.8.6 in the packaged runtime (GHSA-rfgr-cjwv-66j6).
 
 ## [5.5.0] - 2026-12-15
 
@@ -1964,7 +1970,8 @@ notes.
 Note: versions before 5.0.0 were released from predecessor repositories whose tags are not part of
 this repository's history, so they are listed without links.
 
-[Unreleased]: https://github.com/iLevyTate/StratoSortStack/compare/v5.5.0...HEAD
+[Unreleased]: https://github.com/iLevyTate/StratoSortStack/compare/v5.5.1...HEAD
+[5.5.1]: https://github.com/iLevyTate/StratoSortStack/compare/v5.5.0...v5.5.1
 [5.5.0]: https://github.com/iLevyTate/StratoSortStack/compare/v5.4.2...v5.5.0
 [5.4.2]: https://github.com/iLevyTate/StratoSortStack/compare/v5.4.1...v5.4.2
 [5.4.1]: https://github.com/iLevyTate/StratoSortStack/compare/v5.4.0...v5.4.1
