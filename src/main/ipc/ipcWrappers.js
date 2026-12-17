@@ -320,10 +320,11 @@ function _createServiceCheckHandler({
 
     if (!service) {
       // When a fallbackResponse is configured, the missing-service branch is an
-      // expected degraded-mode path (e.g. renderer polls undo-redo:get-state
-      // during the ~3 s window before ServiceIntegration.initialize() finishes
-      // — observed in production logs). The caller gets a sensible default and
-      // proceeds. Logging that at warn level produces startup noise indistinguishable
+      // expected degraded-mode path: the window opens before coordinated
+      // startup has run ServiceIntegration.initialize(). The fallback reads
+      // like real empty data, so renderer reads made at startup wait on
+      // SYSTEM.WAIT_FOR_SERVICES (renderer utils/servicesReady.js) instead of
+      // keeping it. Logging that at warn level produces startup noise indistinguishable
       // from a real misconfiguration. Reserve warn for the no-fallback case where
       // the handler genuinely cannot serve the caller.
       if (fallbackResponse !== null) {

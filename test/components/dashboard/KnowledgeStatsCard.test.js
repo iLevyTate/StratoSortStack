@@ -4,12 +4,13 @@
 import React from 'react';
 import { act, render, screen } from '@testing-library/react';
 import KnowledgeStatsCard from '../../../src/renderer/components/dashboard/KnowledgeStatsCard';
+import { _resetServicesReadyForTests } from '../../../src/renderer/utils/servicesReady';
 
 // formatBytes(5.5 * 1024 * 1024 * 1024) → "5.50 GB"
 // (value=5.5, precision=2 because value<10, output `${5.5.toFixed(2)} GB`)
 
-// Resolve the mocked IPC call inside React's act boundary. These cases do
-// not exercise retry timers and should not depend on a polling deadline.
+// Resolve the mocked IPC calls (startup wait, then stats) inside React's act
+// boundary.
 async function renderWithStats() {
   await act(async () => {
     render(<KnowledgeStatsCard />);
@@ -18,7 +19,11 @@ async function renderWithStats() {
 
 describe('KnowledgeStatsCard', () => {
   beforeEach(() => {
+    _resetServicesReadyForTests();
     window.electronAPI = {
+      system: {
+        waitForServices: jest.fn(async () => ({ success: true, state: 'ready' }))
+      },
       analysisHistory: {
         getStatistics: jest.fn(async () => ({
           totalFiles: 1234,
@@ -60,45 +65,48 @@ describe('KnowledgeStatsCard', () => {
     // all. This used to render the "Analyze files…" invitation — a lie to a
     // user whose thousands of analyzed files just failed to load. Genuinely
     // empty stats always carry explicit isEmpty/totalFiles fields, so the
-    // fieldless envelope is distinguishable and renders as unavailable.
-    // The same envelope is what the handler sends while the history service is
-    // still starting, so the card asks again a few times before giving up.
-    jest.useFakeTimers();
-    try {
-      window.electronAPI.analysisHistory.getStatistics.mockResolvedValue({ success: true });
-      render(<KnowledgeStatsCard />);
-      for (let i = 0; i < 8; i++) {
-        await act(async () => {
-          jest.advanceTimersByTime(1500);
-        });
-      }
-      expect(screen.getByText(/knowledge stats unavailable/i)).toBeTruthy();
-      expect(window.electronAPI.analysisHistory.getStatistics).toHaveBeenCalledTimes(6);
-      expect(screen.queryByText(/analyze files to build your knowledge layer/i)).toBeNull();
-      expect(screen.queryByText(/items preserved/i)).toBeNull();
-    } finally {
-      jest.useRealTimers();
-    }
+    // fieldless envelope is distinguishable and renders as unavailable. The
+    // card only asks once startup is done, so the envelope is a real failure.
+    window.electronAPI.analysisHistory.getStatistics.mockResolvedValue({ success: true });
+    await renderWithStats();
+    expect(screen.getByText(/knowledge stats unavailable/i)).toBeTruthy();
+    expect(window.electronAPI.analysisHistory.getStatistics).toHaveBeenCalledTimes(1);
+    expect(screen.queryByText(/analyze files to build your knowledge layer/i)).toBeNull();
+    expect(screen.queryByText(/items preserved/i)).toBeNull();
   });
 
-  test('a bare answer at startup is asked again, so the stats still show', async () => {
-    // Right after launch the history service is not ready and the handler
-    // answers with a bare envelope; a few seconds later it has the stats.
-    jest.useFakeTimers();
-    try {
-      window.electronAPI.analysisHistory.getStatistics.mockResolvedValueOnce({ success: true });
-      render(<KnowledgeStatsCard />);
-      // Let the first (bare) answer arrive and schedule the retry, then run it.
-      await act(async () => {});
-      await act(async () => {
-        jest.advanceTimersByTime(1500);
-      });
-      expect(screen.getByText('1,234')).toBeTruthy();
-      expect(window.electronAPI.analysisHistory.getStatistics).toHaveBeenCalledTimes(2);
-      expect(screen.queryByText(/knowledge stats unavailable/i)).toBeNull();
-    } finally {
-      jest.useRealTimers();
-    }
+  test('a slow startup keeps "Loading…" and then shows the stats', async () => {
+    // From a real log: the card asked 1.5 s after the window opened and the
+    // history service was only attached 19.9 s in. The card's ~9 s retry ran
+    // out first and "Knowledge stats unavailable" stayed up until the user
+    // left the dashboard. Now it waits for startup before asking at all.
+    /** @type {(value: any) => void} */
+    let finishStartup = () => {};
+    window.electronAPI.system.waitForServices.mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          finishStartup = resolve;
+        })
+    );
+    await renderWithStats();
+    expect(screen.getByText('Loading…')).toBeTruthy();
+    expect(window.electronAPI.analysisHistory.getStatistics).not.toHaveBeenCalled();
+
+    await act(async () => {
+      finishStartup({ success: true, state: 'ready' });
+    });
+    expect(screen.getByText('1,234')).toBeTruthy();
+    expect(screen.queryByText(/knowledge stats unavailable/i)).toBeNull();
+  });
+
+  test('a failed startup shows unavailable without asking for stats', async () => {
+    window.electronAPI.system.waitForServices.mockResolvedValueOnce({
+      success: true,
+      state: 'failed'
+    });
+    await renderWithStats();
+    expect(screen.getByText(/knowledge stats unavailable/i)).toBeTruthy();
+    expect(window.electronAPI.analysisHistory.getStatistics).not.toHaveBeenCalled();
   });
 
   test('a single year reads as that year, not a range', async () => {

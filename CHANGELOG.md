@@ -12,6 +12,20 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Fixed
+
+- **Screens that load at startup now wait for the app to finish starting.** The window opens before
+  the AI model has loaded (20 seconds or more), and until then these reads got an empty answer they
+  kept for the whole session:
+  - **Undo** was greyed out after every restart, and Ctrl+Z did nothing for the last session's
+    moves. The startup read also deleted the backup copy of the undo history.
+  - **Organize** used name matching for files it ranked in the first seconds, and skipped their
+    "needs review" holds, with nothing on screen to say so.
+  - The Dashboard's **recently organized** list was never rebuilt from history.
+  - Analyzed files waiting to be organized were not restored after a crash.
+  - The Dashboard showed **"Knowledge stats unavailable"** after a slow start.
+  - The Uncategorized bar's folder suggestion ignored files from earlier runs.
+
 ## [5.5.1] - 2026-12-16
 
 ### Changed

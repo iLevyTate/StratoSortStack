@@ -198,6 +198,7 @@ const IPC_CHANNELS = {
     OPEN_LEGAL_DOCUMENT: 'system:open-legal-document',
     INSTALL_VC_RUNTIME: 'system:install-vc-runtime',
     RELAUNCH_APP: 'system:relaunch-app',
+    WAIT_FOR_SERVICES: 'system:wait-for-services',
     LIVE_LOG_SUBSCRIBE: 'system:live-log:subscribe',
     LIVE_LOG_UNSUBSCRIBE: 'system:live-log:unsubscribe',
     LIVE_LOG_BATCH: 'system:live-log:batch'
@@ -2268,6 +2269,8 @@ contextBridge.exposeInMainWorld('electronAPI', {
     // no arguments: main locates and verifies the installer itself.
     installVcRuntime: () => secureIPC.safeInvoke(IPC_CHANNELS.SYSTEM.INSTALL_VC_RUNTIME),
     relaunchApp: () => secureIPC.safeInvoke(IPC_CHANNELS.SYSTEM.RELAUNCH_APP),
+    // Resolves { state: 'ready' | 'failed' } once startup settles.
+    waitForServices: () => secureIPC.safeInvoke(IPC_CHANNELS.SYSTEM.WAIT_FOR_SERVICES),
     onOpenSemanticSearch: (/** @type {any} */ callback) =>
       secureIPC.safeOn(IPC_EVENTS.OPEN_SEMANTIC_SEARCH, callback)
   },

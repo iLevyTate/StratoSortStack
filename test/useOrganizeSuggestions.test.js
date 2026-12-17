@@ -22,6 +22,7 @@ const {
   SUGGESTION_CHUNK_SIZE,
   toSuggestionFile
 } = require('../src/renderer/phases/organize/useOrganizeSuggestions');
+const { _resetServicesReadyForTests } = require('../src/renderer/utils/servicesReady');
 
 const FOLDERS = [{ id: 'fin', name: 'Finance', path: '/Library/Finance' }];
 
@@ -61,9 +62,49 @@ function respondFinance(files) {
 let getBatchSuggestions;
 
 beforeEach(() => {
+  _resetServicesReadyForTests();
   getBatchSuggestions = jest.fn(async (files) => respondFinance(files));
   global.window = global.window || {};
   global.window.electronAPI = { suggestions: { getBatchSuggestions } };
+});
+
+test('waits for startup before ranking, so early files are not stuck on name matching', async () => {
+  // Before main's services are up the handler answers success:false, and the
+  // files were already marked requested: they kept name matching (and lost
+  // their review holds) for the whole visit.
+  let finishStartup = () => {};
+  global.window.electronAPI.system = {
+    waitForServices: jest.fn(
+      () =>
+        new Promise((resolve) => {
+          finishStartup = resolve;
+        })
+    )
+  };
+  const files = makeFiles(2, 'early');
+  const { result } = renderHook(() => useOrganizeSuggestions(files, FOLDERS));
+
+  await act(async () => {});
+  expect(getBatchSuggestions).not.toHaveBeenCalled();
+  // The ranking is still to come, so the screen says it is checking.
+  expect(result.current.isRanking).toBe(true);
+
+  await act(async () => {
+    finishStartup({ success: true, state: 'ready' });
+  });
+  await waitFor(() => expect(result.current.suggestionsByPath.size).toBe(2));
+  expect(getBatchSuggestions).toHaveBeenCalledTimes(1);
+  expect(result.current.isRanking).toBe(false);
+});
+
+test('a failed startup leaves name matching and stops saying it is checking', async () => {
+  global.window.electronAPI.system = {
+    waitForServices: jest.fn(async () => ({ success: true, state: 'failed' }))
+  };
+  const { result } = renderHook(() => useOrganizeSuggestions(makeFiles(1, 'failed'), FOLDERS));
+
+  await waitFor(() => expect(result.current.isRanking).toBe(false));
+  expect(getBatchSuggestions).not.toHaveBeenCalled();
 });
 
 test('keeps files that need review, including unassigned ones', async () => {

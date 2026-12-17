@@ -261,6 +261,7 @@ const { initializeAutoUpdater, setAutoUpdateCheckEnabled } = require('./core/aut
 const { initializeJumpList, handleCommandLineTasks } = require('./core/jumpList');
 const { runBackgroundSetup } = require('./core/backgroundSetup');
 const { waitForFirstPaint } = require('./core/firstPaintGate');
+const { markServicesReady, markServicesFailed } = require('./core/servicesReadiness');
 const { migrateUserDataState } = require('./core/userDataMigration');
 
 // Windows integrations (Jump List, notifications, taskbar grouping) require AppUserModelId.
@@ -903,7 +904,22 @@ async function runCoordinatedStartupInBackground(startupManager, integration, op
   };
   _abortActiveCoordinatedStartup = abort;
 
-  const coordinatedStartup = async () => {
+  // The window's startup reads wait on this (SYSTEM.WAIT_FOR_SERVICES): ready
+  // once ServiceIntegration has attached its services, failed on any throw
+  // below, including the hard-cap abort.
+  const coordinatedStartup = () =>
+    runCoordinatedStartupPhases().then(
+      (result) => {
+        markServicesReady();
+        return result;
+      },
+      (/** @type {any} */ error) => {
+        markServicesFailed();
+        throw error;
+      }
+    );
+
+  const runCoordinatedStartupPhases = async () => {
     logger.info('[STARTUP] Phase 1: Starting AI services...');
     const servicesResult = await startupManager.startup({ signal: coordinatedStartupSignal });
     if (coordinatedStartupSignal.aborted || _shutdownState.shouldClose) {
@@ -1932,6 +1948,7 @@ app
               // shutdown that is already tearing services down.
               if (_shutdownState.shouldClose) {
                 logger.info('[STARTUP] Shutdown began before first paint; skipping startup');
+                markServicesFailed();
                 return undefined;
               }
 
@@ -1982,6 +1999,7 @@ app
             logger.error('[STARTUP] Deferred startup pipeline failed', {
               error: err?.message || String(err)
             });
+            markServicesFailed();
             raiseCoordinatedStartupFailure(err?.message || String(err));
           });
 
@@ -2241,6 +2259,7 @@ app
         }
 
         logger.warn('[STARTUP] Creating window in degraded mode due to startup errors');
+        markServicesFailed();
         createStartupWindow();
         clearTrackedTimer(startupKeepalive);
         // A launch that keeps failing is exactly when logs and crash dumps pile

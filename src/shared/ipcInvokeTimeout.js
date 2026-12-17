@@ -37,6 +37,14 @@ const ANALYZE_BATCH_INVOKE_TIMEOUT_MS =
   (TIMEOUTS.ANALYSIS_RUN_MAX || 6 * 60 * 60 * 1000) + 3 * (TIMEOUTS.GLOBAL_ANALYSIS || 600000);
 
 /**
+ * SYSTEM.WAIT_FOR_SERVICES is held open until coordinated startup settles,
+ * which the hard cap bounds (startup is aborted and marked failed there).
+ * A minute more so main's answer, not a preload timeout, ends the wait.
+ */
+const WAIT_FOR_SERVICES_INVOKE_TIMEOUT_MS =
+  (TIMEOUTS.COORDINATED_STARTUP_HARD_CAP || 180000) + 60 * 1000;
+
+/**
  * FILES.PERFORM_OPERATION is one request for a whole organize batch (up to
  * 1000 moves) or one move, copy or delete. A move to another drive copies and
  * checksums the file, so neither has an upper bound. The 5-minute AI budget
@@ -95,6 +103,9 @@ function getIpcInvokeTimeout(channel) {
   }
   if (channel === IPC_CHANNELS.WHISPER.INSTALL_MODEL) {
     timeout = WHISPER_MODEL_INSTALL_INVOKE_TIMEOUT_MS;
+  }
+  if (channel === IPC_CHANNELS.SYSTEM.WAIT_FOR_SERVICES) {
+    timeout = WAIT_FOR_SERVICES_INVOKE_TIMEOUT_MS;
   }
   // Embedding search/scoring operations involve embedding generation through the semaphore
   if (

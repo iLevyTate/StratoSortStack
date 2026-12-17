@@ -24,6 +24,7 @@ import { GlobalErrorBoundary as _GlobalErrorBoundary } from './components/ErrorB
 import { getScrollBehavior } from './utils/motionPreferences';
 import { lockAppScroll } from './utils/scrollLock';
 import { whenFirstContentReady } from './utils/firstContentSignal';
+import { whenServicesReady } from './utils/servicesReady';
 import perfMarks from '../shared/perfMarks';
 import './styles.css';
 
@@ -93,6 +94,9 @@ async function hydrateDurableReadyQueue() {
   try {
     const getReadyQueue = window.electronAPI?.analysis?.getReadyQueue;
     if (typeof getReadyQueue !== 'function') return;
+    // Before startup attaches processingState the handler answers with an
+    // empty queue, and this read runs once at load: wait for the real one.
+    if ((await whenServicesReady()) !== 'ready') return;
 
     const response = await getReadyQueue();
     const readyEntries = normalizeReadyQueuePayload(response);
@@ -141,6 +145,10 @@ async function hydrateDurableReadyQueue() {
 async function repairOrganizedHistory() {
   try {
     if (localStorage.getItem(HISTORY_REPAIR_KEY)) return;
+    // Before startup finishes the history handler answers with an empty list,
+    // which returned below without marking the repair done, so every launch
+    // asked too early and the organized list was never rebuilt.
+    if ((await whenServicesReady()) !== 'ready') return;
     const state = store.getState();
     if (state.files.organizedFiles.length > 0) return;
     const history = await fetchAnalysisHistoryPages();

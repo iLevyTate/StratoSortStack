@@ -963,6 +963,22 @@ function registerSystemIpc(servicesOrParams) {
       }
     })
   );
+
+  // Held open until coordinated startup settles (core/servicesReadiness.js),
+  // then answers ready or failed; answers at once after that.
+  safeHandle(
+    ipcMain,
+    IPC_CHANNELS.SYSTEM.WAIT_FOR_SERVICES,
+    createHandler({
+      logger,
+      context,
+      schema: schemas?.ipcVoidPayload,
+      handler: async () => {
+        const { whenServicesSettled } = require('../core/servicesReadiness');
+        return { success: true, state: await whenServicesSettled() };
+      }
+    })
+  );
 }
 
 module.exports = registerSystemIpc;
