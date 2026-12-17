@@ -316,7 +316,7 @@
     "jest": "^30.5.2",
     "jest-axe": "^11.0.0",
     "jest-environment-jsdom": "^30.5.2",
-    "knip": "^6.55.0",
+    "knip": "^6.56.0",
     "lint-staged": "^17.7.0",
     "lucide-react": "^1.91.0",
     "memfs": "^4.80.1",
