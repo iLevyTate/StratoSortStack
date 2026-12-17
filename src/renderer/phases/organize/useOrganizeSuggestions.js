@@ -32,8 +32,12 @@ export const RANKING_OPTIONS = Object.freeze({
 });
 
 // Fields the engine never reads and that can be large (full text,
-// transcripts). They would only inflate the IPC payload.
+// transcripts). They would only inflate the IPC payload. rawText (a 2,000
+// character text preview) also reads as a path to the preload sanitizer when
+// it holds slashes, which blanked it with a misleading "blocked file path"
+// warning.
 const HEAVY_ANALYSIS_KEYS = [
+  'rawText',
   'extractedText',
   'ocrText',
   'transcript',

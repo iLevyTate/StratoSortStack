@@ -399,10 +399,15 @@ function generateSuggestedNameFromAnalysis({
       .trim()
       .replace(/[_]/g, ' ')
       .replace(/[\\/:*?"<>|]/g, ' ')
-      // Control, zero-width and bidi characters are never part of a name.
-      // eslint-disable-next-line no-control-regex
-      .replace(/[\u0000-\u001f\u007f\u200b-\u200f\u202a-\u202e\u2066-\u2069\ufeff]/g, '')
+      // Tabs and line breaks separate words: fold them into spaces before the
+      // control strip below, or "Invoice\nAcme" becomes "InvoiceAcme".
       .replace(/\s+/g, ' ')
+      // Other control, zero-width and bidi characters are never part of a
+      // name. U+200C/U+200D stay (Persian spelling, emoji sequences); same set
+      // as INVISIBLE_FORMAT_CHARS in pathSanitization.js.
+      // eslint-disable-next-line no-control-regex
+      .replace(/[\u0000-\u001f\u007f\u200b\u200e\u200f\u202a-\u202e\u2066-\u2069\ufeff]/g, '')
+      .replace(/ {2,}/g, ' ')
       .trim();
 
   const subject = sanitizeToken(rawSubject) || originalBase;

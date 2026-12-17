@@ -25,6 +25,24 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   - Analyzed files waiting to be organized were not restored after a crash.
   - The Dashboard showed **"Knowledge stats unavailable"** after a slow start.
   - The Uncategorized bar's folder suggestion ignored files from earlier runs.
+- **Persian and emoji file names keep their spelling when renamed.** 5.5.0 began removing invisible
+  characters from suggested names. That also removed the zero-width non-joiner Persian spelling
+  needs and the joiner that holds emoji sequences together. Direction controls are still removed.
+- A line break in a suggested name separates the words again ("Invoice Acme", not "InvoiceAcme").
+- **Archives of documents are filed by their name again.** Since 5.5.0 a zip was filed by the type
+  of its contents first, so `Taxes_2024.zip` full of PDFs went to the folder that takes PDFs instead
+  of Taxes. Archives of office documents and text go by their name first again; archives of 3D
+  models, CAD files, media and code are still filed by what they hold.
+- **Buttons that open Settings about AI open the AI configuration category.** "AI & model settings"
+  on the Welcome screen, and "Open Settings" in search, chat and the graph, opened whichever
+  category was used last.
+- The tray menu shows the Ctrl+Shift+F search shortcut only while "Search from any app" is on. On
+  Linux the shortcut was registered as Super+Shift+F; it is now Ctrl+Shift+F, as Settings says.
+- An Office file with an empty compressed part no longer fails to extract.
+- If the app cannot read this computer's hardware, local analysis runs one file at a time instead of
+  eight.
+- Organize no longer sends each file's text preview with its ranking request, which also logged a
+  misleading "blocked file path" warning.
 
 ## [5.5.1] - 2026-12-16
 

@@ -110,6 +110,29 @@ describe('batch concurrency when documents go to a cloud provider', () => {
     await expect(service._getAdaptiveConcurrency(4, true, { remote: true })).resolves.toBe(2);
   });
 
+  // Auto mode asks for 8 (the cloud worker count) and relies on the hardware
+  // cap for local work. A failed reading used to skip the cap: 8 local model
+  // calls at once on a machine that takes one.
+  describe('when the hardware reading fails', () => {
+    const { getRecommendedConcurrency } = require('../src/main/services/PerformanceService');
+
+    beforeEach(() => {
+      getRecommendedConcurrency.mockRejectedValueOnce(new Error('GPU probe failed'));
+    });
+
+    test('local work in auto mode runs one file at a time', async () => {
+      await expect(service._getAdaptiveConcurrency(8, true)).resolves.toBe(1);
+    });
+
+    test('cloud work keeps the requested concurrency', async () => {
+      await expect(service._getAdaptiveConcurrency(8, true, { remote: true })).resolves.toBe(8);
+    });
+
+    test("a manual concurrency is the user's choice and is kept", async () => {
+      await expect(service._getAdaptiveConcurrency(3, false)).resolves.toBe(3);
+    });
+  });
+
   test('document analysis counts as remote only when the router picks a cloud provider', () => {
     mockPreviewChoiceId.mockReturnValue('anthropic');
     expect(service._isDocumentAnalysisRemote()).toBe(true);

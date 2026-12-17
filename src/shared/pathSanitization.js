@@ -1218,7 +1218,10 @@ const ILLEGAL_BASENAME_CHARS = /[<>:"/\\|?*\u0000-\u001f\u007f]/g;
 
 // Zero-width and bidirectional controls: invisible, and a right-to-left
 // override can make "invoice\u202efdp.exe" display as "invoiceexe.pdf".
-const INVISIBLE_FORMAT_CHARS = /[\u200b-\u200f\u202a-\u202e\u2066-\u2069\ufeff]/g;
+// The zero-width non-joiner and joiner (U+200C, U+200D) stay: Persian
+// spelling needs the first ("\u0646\u0627\u0645\u0647\u200c\u0647\u0627") and emoji sequences the second, and
+// neither can reorder what a name displays. Same set in namingConventions.js.
+const INVISIBLE_FORMAT_CHARS = /[\u200b\u200e\u200f\u202a-\u202e\u2066-\u2069\ufeff]/g;
 
 /**
  * Sanitize an untrusted (LLM- or template-generated) file base name into

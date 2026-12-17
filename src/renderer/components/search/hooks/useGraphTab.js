@@ -380,8 +380,11 @@ export function useGraphTab(
     return () => cancelAnimationFrame(raf);
   }, [shouldFocusWithinGraphInput, sidebarSections.advanced]);
 
+  // Every "Open Settings" here (engine unavailable, embeddings not ready,
+  // graph offline) is about AI configuration. Settings shows one category at
+  // a time and reopens on the last one used, so name it.
   const handleOpenSettings = useCallback(() => {
-    dispatch(openSettings());
+    dispatch(openSettings({ scrollToId: 'settings-ai' }));
     onClose?.();
   }, [dispatch, onClose]);
 

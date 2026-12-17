@@ -353,6 +353,82 @@ describe('documentAnalysis dispatch for the restored file types', () => {
     expect(result.category).toBe('Personal');
   });
 
+  // 5.5.0 put entries first for every archive, so a zip of PDFs named after a
+  // topic folder went to whichever folder takes PDFs. Office documents and
+  // text name no subject by their type; for those the archive name leads.
+  describe('archives of office documents go by their name first', () => {
+    const folders = [
+      { name: 'Taxes', description: 'Tax returns and receipts.' },
+      { name: 'Work', description: 'Reports and project files.' },
+      { name: 'Documents', description: 'PDFs and Word files.' },
+      { name: '3D print', description: 'Any .stl, .3mf, .obj or other 3D print file.' }
+    ];
+
+    test('a zip of PDFs named after a folder goes to that folder', async () => {
+      archives.describeArchive.mockResolvedValue({
+        format: 'tar',
+        summary: 'TAR archive with 3 entries',
+        entryNames: ['W2.pdf', '1099-INT.pdf', 'receipts.pdf'],
+        totalEntries: 3,
+        truncated: false
+      });
+
+      const result = await analyzeDocumentFile('/downloads/Taxes_2024.tar', folders, {
+        bypassCache: true
+      });
+
+      expect(result.category).toBe('Taxes');
+    });
+
+    test('a zip of Word files named after a folder goes to that folder', async () => {
+      archives.describeArchive.mockResolvedValue({
+        format: 'tar',
+        summary: 'TAR archive with 2 entries',
+        entryNames: ['q1.docx', 'q2.docx'],
+        totalEntries: 2,
+        truncated: false
+      });
+
+      const result = await analyzeDocumentFile('/downloads/Work_Project_Reports.tar', folders, {
+        bypassCache: true
+      });
+
+      expect(result.category).toBe('Work');
+    });
+
+    test('a zip of PDFs whose name matches no folder still goes by type', async () => {
+      archives.describeArchive.mockResolvedValue({
+        format: 'tar',
+        summary: 'TAR archive with 2 entries',
+        entryNames: ['a.pdf', 'b.pdf'],
+        totalEntries: 2,
+        truncated: false
+      });
+
+      const result = await analyzeDocumentFile('/downloads/scan_batch_17.tar', folders, {
+        bypassCache: true
+      });
+
+      expect(result.category).toBe('Documents');
+    });
+
+    test('models still decide before the name', async () => {
+      archives.describeArchive.mockResolvedValue({
+        format: 'tar',
+        summary: 'TAR archive with 2 entries',
+        entryNames: ['bracket.stl', 'base.stl'],
+        totalEntries: 2,
+        truncated: false
+      });
+
+      const result = await analyzeDocumentFile('/downloads/Work_bracket.tar', folders, {
+        bypassCache: true
+      });
+
+      expect(result.category).toBe('3D print');
+    });
+  });
+
   // adm-zip loads the whole file, so zips over the size cap were never listed
   // and a 105 MB zip of two .stl files went to Uncategorized.
   test('a zip is listed from its directory, whatever its size', async () => {

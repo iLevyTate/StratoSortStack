@@ -238,6 +238,9 @@ test('the IPC payload drops full text and keeps what the engine reads', () => {
       category: 'Finance',
       keywords: ['tax'],
       extractedText: 'long',
+      // A text preview with a path and quotes in it: the preload sanitizer
+      // took it for a file path and blanked it.
+      rawText: 'See "C:\\Users\\me\\taxes.pdf" for details',
       transcript: 'long'
     }
   });

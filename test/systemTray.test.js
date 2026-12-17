@@ -382,5 +382,33 @@ describe('systemTray', () => {
       systemTray.syncGlobalShortcut(true);
       expect(mockGlobalShortcut.register).toHaveBeenCalledTimes(2);
     });
+
+    // This suite mocks Linux. "Cmd" there is the Super key, so registering
+    // Cmd+Shift+F left the Ctrl+Shift+F that Settings names doing nothing.
+    test('uses Ctrl on Linux', () => {
+      expect(systemTray.SEARCH_SHORTCUT).toBe('Ctrl+Shift+F');
+    });
+
+    test('the tray names the shortcut only while it is on', () => {
+      const searchLabel = () =>
+        capturedMenuTemplate.find((item) => /^Semantic Search/.test(item.label || '')).label;
+      systemTray.createSystemTray();
+      expect(searchLabel()).toBe('Semantic Search');
+
+      systemTray.syncGlobalShortcut(true);
+      expect(searchLabel()).toBe('Semantic Search (Ctrl+Shift+F)');
+
+      systemTray.syncGlobalShortcut(false);
+      expect(searchLabel()).toBe('Semantic Search');
+    });
+
+    test('a key another app holds is not advertised', () => {
+      mockGlobalShortcut.register.mockReturnValueOnce(false);
+      systemTray.createSystemTray();
+      systemTray.syncGlobalShortcut(true);
+      expect(
+        capturedMenuTemplate.find((item) => /^Semantic Search/.test(item.label || '')).label
+      ).toBe('Semantic Search');
+    });
   });
 });

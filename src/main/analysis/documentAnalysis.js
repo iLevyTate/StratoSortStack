@@ -922,23 +922,35 @@ async function analyzeDocumentStages(filePath, smartFolders = [], options = {}, 
       // preview images and readmes aside, and only then the archive's name.
       // The name goes last: a shoe-model zip called "..._Complete_Project"
       // went to Work on the word "Project" while its .step files said 3D print.
+      // Except for office documents and text (GENERAL_DOCUMENT_EXTENSIONS),
+      // whose type names no subject: there the name goes first.
       const dominantExt = archiveInfo.dominantExtension
         ? `.${archiveInfo.dominantExtension}`
         : null;
-      const contentFolder =
-        (dominantExt
+      const byEntryType = () =>
+        dominantExt
           ? findSmartFolderName(
               getIntelligentCategory(dominantExt, dominantExt, smartFolders),
               smartFolders
             )
-          : null) ||
-        archiveFolderVote(archiveEntryNames.get(archiveInfo) || [], smartFolders) ||
-        (dominantExt
+          : null;
+      const byEntryVote = () =>
+        archiveFolderVote(archiveEntryNames.get(archiveInfo) || [], smartFolders);
+      const byName = () =>
+        dominantExt
           ? findSmartFolderName(
               getIntelligentCategory(fileName, dominantExt, smartFolders),
               smartFolders
             )
-          : null);
+          : null;
+      // Office documents and text say nothing about their subject by type
+      // alone: "Taxes_2024.zip" of PDFs went to a "PDFs and Word files"
+      // folder instead of Taxes. For those the name leads, as before 5.5.0.
+      const contentFolder = GENERAL_DOCUMENT_EXTENSIONS.has(
+        String(archiveInfo.dominantExtension || '').toLowerCase()
+      )
+        ? byName() || byEntryType() || byEntryVote()
+        : byEntryType() || byEntryVote() || byName();
       const category = contentFolder || normalizeCategoryToSmartFolders('archive', smartFolders);
 
       return {
@@ -1458,6 +1470,25 @@ const ARCHIVE_COMPANION_EXTENSIONS = new Set([
   'html',
   'htm',
   'url'
+]);
+// Office documents and plain text: an archive mostly of these is filed by its
+// own name first, since their type names no subject (a Documents folder takes
+// every one of them). Models, CAD, media and code keep entries-first.
+const GENERAL_DOCUMENT_EXTENSIONS = new Set([
+  'pdf',
+  'doc',
+  'docx',
+  'odt',
+  'rtf',
+  'txt',
+  'md',
+  'xls',
+  'xlsx',
+  'ods',
+  'csv',
+  'ppt',
+  'pptx',
+  'odp'
 ]);
 // Share of the non-companion entries the winning folder must hold. A model
 // archive with its scripts and settings (27 of 82 in one real download)
