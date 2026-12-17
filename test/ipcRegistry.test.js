@@ -51,6 +51,45 @@ describe('ipcRegistry waitForInFlightOperations', () => {
     // Now that handler has completed, waiting should succeed immediately
     await expect(waitForInFlightOperations(100)).resolves.toBe(true);
   });
+
+  test('the startup wait does not hold up a drain', async () => {
+    // SYSTEM.WAIT_FOR_SERVICES stays open for the whole coordinated startup;
+    // counted, "Restart to update" waited out its 10 s drain on every click.
+    jest.useRealTimers();
+    jest.resetModules();
+    const {
+      registerHandler,
+      waitForInFlightOperations,
+      setShuttingDown
+    } = require('../src/main/core/ipcRegistry');
+    const { IPC_CHANNELS } = require('../src/shared/constants');
+
+    setShuttingDown(false);
+
+    const handlers = {};
+    const ipcMain = {
+      handle: jest.fn((channel, handler) => {
+        handlers[channel] = handler;
+      }),
+      removeHandler: jest.fn()
+    };
+
+    let settle;
+    registerHandler(
+      ipcMain,
+      IPC_CHANNELS.SYSTEM.WAIT_FOR_SERVICES,
+      () =>
+        new Promise((resolve) => {
+          settle = resolve;
+        })
+    );
+
+    const pending = handlers[IPC_CHANNELS.SYSTEM.WAIT_FOR_SERVICES]({});
+    await expect(waitForInFlightOperations(100)).resolves.toBe(true);
+
+    settle({ success: true, state: 'ready' });
+    await expect(pending).resolves.toEqual({ success: true, state: 'ready' });
+  });
 });
 /**
  * Tests for IPC Channel Registry

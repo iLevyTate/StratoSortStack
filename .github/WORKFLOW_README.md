@@ -36,8 +36,11 @@ This repository is configured with automated dependency updates and release buil
   commercial compliance verify, `test:coverage`, `generate:channels:check`, the full `verify:*`
   suite, and `build` — see `package.json` for the exact step list). Pull requests run it on Ubuntu
   and Windows; pushes add macOS.
-- **Job (`e2e-smoke`)**: Playwright smoke specs on Ubuntu and Windows, on pushes only. macOS and the
-  smoke are push-only to keep Actions minutes down, so run the smoke specs locally before pushing.
+- **Job (`e2e-smoke`)**: Playwright smoke specs on Ubuntu and Windows, on pushes. A pull request
+  runs it only when its description has the ticked line
+  `- [x] Run Linux and Windows E2E smoke before merging` (the PR template carries it unticked). The
+  description is read when a run starts, so tick it before opening the PR or push again afterwards.
+  macOS is push-only. Both keep Actions minutes down, so run the smoke specs locally before pushing.
 - **Stricter local gate** (includes Electron-linked native check): `npm run local:gate` (=
   `verify:installed-electron` + `npm run ci` + `verify:native-modules`).
 - Triggered on pull requests and pushes to main/master/develop/RegressionFixes
@@ -51,7 +54,8 @@ This repository is configured with automated dependency updates and release buil
 - Optional signing via Azure Trusted Signing: repo **Variables** `AZURE_TENANT_ID`,
   `AZURE_CLIENT_ID` and repo **Secret** `AZURE_CLIENT_SECRET` (the signing-identity values —
   account, profile, endpoint, publisher — are hardcoded in `scripts/configure-win-signing.js`). When
-  any of the three credentials is missing, the build falls back to unsigned ad-hoc artifacts.
+  any of the three credentials is missing, a tag push fails; a manual `workflow_dispatch` run still
+  builds, unsigned, with a warning.
 
 ### 5. macOS + Linux release (`.github/workflows/mac-release.yml`)
 

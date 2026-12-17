@@ -119,6 +119,14 @@ const _inFlightOperations = new Set();
 const SHUTDOWN_EXEMPT_CHANNELS = new Set([IPC_CHANNELS.SYSTEM.LOG]);
 
 /**
+ * Channels left out of the in-flight count. SYSTEM.WAIT_FOR_SERVICES is held
+ * open for the whole coordinated startup (up to its hard cap) and touches no
+ * service; counted, it made "Restart to update" wait out its full drain
+ * timeout whenever startup was still running.
+ */
+const UNTRACKED_IN_FLIGHT_CHANNELS = new Set([IPC_CHANNELS.SYSTEM.WAIT_FOR_SERVICES]);
+
+/**
  * Set shutdown state - called by lifecycle during app shutdown
  * @param {boolean} shutting - True if app is shutting down
  */
@@ -165,7 +173,7 @@ function registerHandler(ipcMain, channel, handler) {
 
   const wrappedHandler = async (/** @type {any} */ event, /** @type {any[]} */ ...rawArgs) => {
     const operationId = `${channel}-${++_opCounter}`;
-    _inFlightOperations.add(operationId);
+    if (!UNTRACKED_IN_FLIGHT_CHANNELS.has(channel)) _inFlightOperations.add(operationId);
     if (_isShuttingDown && !SHUTDOWN_EXEMPT_CHANNELS.has(channel)) {
       _inFlightOperations.delete(operationId);
       logger.debug(`[REGISTRY] Rejecting IPC call during shutdown: ${channel}`);

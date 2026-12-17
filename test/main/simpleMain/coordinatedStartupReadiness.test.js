@@ -124,6 +124,22 @@ describe('coordinated startup settles the services wait', () => {
     expect(readiness.getServicesState()).toBe('failed');
   });
 
+  test('the hard cap settles the wait even when startup ignores the abort', async () => {
+    const stuck = { startup: jest.fn(() => new Promise(() => {})), abortStartup: jest.fn() };
+    const resultPromise = harness.mod.runCoordinatedStartupInBackground(stuck, makeIntegration());
+    await jest.advanceTimersByTimeAsync(SOFT_MS);
+    await resultPromise;
+    expect(readiness.getServicesState()).toBe('starting');
+    await jest.advanceTimersByTimeAsync(HARD_MS - SOFT_MS);
+    expect(readiness.getServicesState()).toBe('failed');
+  });
+
+  test('a quit settles the wait at once, whether or not startup has begun', () => {
+    // A window still waiting gets its answer instead of a call left open.
+    harness.mod.abortCoordinatedStartup('Application quitting');
+    expect(readiness.getServicesState()).toBe('failed');
+  });
+
   test('service integration that does not initialize settles the wait as failed', async () => {
     const servicesDone = deferred();
     const resultPromise = harness.mod.runCoordinatedStartupInBackground(
@@ -134,6 +150,26 @@ describe('coordinated startup settles the services wait', () => {
     const result = await resultPromise;
     expect(result.degraded).toBe(true);
     expect(readiness.getServicesState()).toBe('failed');
+  });
+
+  test('one core service failing leaves the attached services readable', async () => {
+    // A full disk stops analysisHistory initializing; undo, the ready queue
+    // and suggestions are attached and answer. Startup is still degraded.
+    const servicesDone = deferred();
+    const integration = Object.assign(makeIntegration({ initializes: false }), {
+      analysisHistory: {},
+      undoRedo: {},
+      processingState: {},
+      suggestionService: {}
+    });
+    const resultPromise = harness.mod.runCoordinatedStartupInBackground(
+      makeStartupManager(servicesDone),
+      integration
+    );
+    servicesDone.resolve({ success: true });
+    const result = await resultPromise;
+    expect(result.degraded).toBe(true);
+    expect(readiness.getServicesState()).toBe('ready');
   });
 });
 

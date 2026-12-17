@@ -28,14 +28,26 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - **Persian and emoji file names keep their spelling when renamed.** 5.5.0 began removing invisible
   characters from suggested names. That also removed the zero-width non-joiner Persian spelling
   needs and the joiner that holds emoji sequences together. Direction controls are still removed.
-- A line break in a suggested name separates the words again ("Invoice Acme", not "InvoiceAcme").
+- A line break in a suggested name separates the words again ("Invoice Acme", not "InvoiceAcme"). An
+  invisible byte-order mark inside a word no longer becomes a space.
 - **Archives of documents are filed by their name again.** Since 5.5.0 a zip was filed by the type
   of its contents first, so `Taxes_2024.zip` full of PDFs went to the folder that takes PDFs instead
   of Taxes. Archives of office documents and text go by their name first again; archives of 3D
-  models, CAD files, media and code are still filed by what they hold.
+  models, CAD files, media and code are still filed by what they hold. That includes an archive
+  where the documents are the majority but a quarter or more of the files are models or the like,
+  such as 3D models shipped with PDF instructions.
 - **Buttons that open Settings about AI open the AI configuration category.** "AI & model settings"
   on the Welcome screen, and "Open Settings" in search, chat and the graph, opened whichever
   category was used last.
+- **"Rebuild all embeddings" stays busy while a rebuild runs.** Opening another Settings category
+  and coming back showed the button ready again, and a click was refused with "Another rebuild
+  operation is in progress". The button now stays disabled, with a note, until the rebuild ends.
+- **With "Send images to cloud AI" on, the local vision model stays unloaded.** A scan or screenshot
+  whose text OCR could not read was first read by the local vision model, then sent to the cloud.
+  And when the cloud failed and the local model answered instead, that answer was saved as the
+  cloud's and reused until the file changed; the cloud is now asked again next time.
+- With the graph maximized, screen readers announce the panel as "Relate". Its name pointed at tabs
+  that are hidden in that view.
 - The tray menu shows the Ctrl+Shift+F search shortcut only while "Search from any app" is on. On
   Linux the shortcut was registered as Super+Shift+F; it is now Ctrl+Shift+F, as Settings says.
 - An Office file with an empty compressed part no longer fails to extract.

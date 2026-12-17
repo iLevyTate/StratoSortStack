@@ -427,6 +427,50 @@ describe('documentAnalysis dispatch for the restored file types', () => {
 
       expect(result.category).toBe('3D print');
     });
+
+    // PDFs are the majority here, so the name led and "Work" took a model
+    // download; the models are a fair share of it and say more than the name.
+    test('models beside a majority of PDF instructions still decide', async () => {
+      archives.describeArchive.mockResolvedValue({
+        format: 'tar',
+        summary: 'TAR archive with 9 entries',
+        entryNames: [
+          'docs/assembly_1.pdf',
+          'docs/assembly_2.pdf',
+          'docs/assembly_3.pdf',
+          'docs/assembly_4.pdf',
+          'docs/licence.pdf',
+          'body.stl',
+          'lid.stl',
+          'hinge.stl',
+          'clip.stl'
+        ],
+        totalEntries: 9,
+        truncated: false
+      });
+
+      const result = await analyzeDocumentFile('/downloads/Work_enclosure.tar', folders, {
+        bypassCache: true
+      });
+
+      expect(result.category).toBe('3D print');
+    });
+
+    test('one stray model among Word files does not outvote the name', async () => {
+      archives.describeArchive.mockResolvedValue({
+        format: 'tar',
+        summary: 'TAR archive with 6 entries',
+        entryNames: ['q1.docx', 'q2.docx', 'q3.docx', 'q4.docx', 'summary.docx', 'logo.stl'],
+        totalEntries: 6,
+        truncated: false
+      });
+
+      const result = await analyzeDocumentFile('/downloads/Work_Project_Reports.tar', folders, {
+        bypassCache: true
+      });
+
+      expect(result.category).toBe('Work');
+    });
   });
 
   // adm-zip loads the whole file, so zips over the size cap were never listed

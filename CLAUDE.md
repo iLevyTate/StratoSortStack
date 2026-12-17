@@ -15,7 +15,7 @@ happens on-device with no required external services - no data leaves the machin
 - **Build:** Webpack 5 (3 configs: main, preload, renderer) + Babel 8
 - **Package:** electron-builder 26 (NSIS installer + zip on Windows, DMG on macOS, AppImage on
   Linux)
-- **Test:** Jest 30 + Playwright 1.61
+- **Test:** Jest 30 + Playwright 1.66
 - **Lint:** ESLint 10 (FlatConfig) + Prettier 3
 
 ## Architecture
@@ -39,7 +39,7 @@ src/renderer/components/ # React components organized by feature (discover/, org
 src/renderer/store/      # Redux slices, middleware (persistence, IPC), thunks, selectors
 src/shared/              # Cross-process utilities (logger, security, config schemas, constants)
 test/                    # 400+ test files (unit, integration, e2e, perf, stress)
-scripts/                 # 58 scripts/*.js files, most wired into npm (see package.json)
+scripts/                 # 59 scripts/*.js files, most wired into npm (see package.json)
 ```
 
 ### Data Flow

@@ -870,6 +870,9 @@ let _abortActiveCoordinatedStartup = null;
  * @returns {boolean} true when a running startup was told to stop
  */
 function abortCoordinatedStartup(reason) {
+  // Settle the window's wait now, also when startup has not begun (a quit
+  // during the first-paint gate), so a window still waiting is answered.
+  markServicesFailed();
   if (!_abortActiveCoordinatedStartup) return false;
   _abortActiveCoordinatedStartup(reason);
   return true;
@@ -905,8 +908,9 @@ async function runCoordinatedStartupInBackground(startupManager, integration, op
   _abortActiveCoordinatedStartup = abort;
 
   // The window's startup reads wait on this (SYSTEM.WAIT_FOR_SERVICES): ready
-  // once ServiceIntegration has attached its services, failed on any throw
-  // below, including the hard-cap abort.
+  // once ServiceIntegration has attached its services, failed on any other
+  // throw below. The hard cap marks it failed itself: an await that ignores the
+  // abort signal would never throw.
   const coordinatedStartup = () =>
     runCoordinatedStartupPhases().then(
       (result) => {
@@ -938,6 +942,18 @@ async function runCoordinatedStartupInBackground(startupManager, integration, op
       throw new Error('Coordinated startup aborted during service integration');
     }
     if (!integration.initialized) {
+      // One core service failing to initialize leaves the others attached and
+      // answering with real data. Startup still fails below (the banner says
+      // so), but the window's reads go ahead as they did before the wait
+      // existed, instead of all skipping for the session.
+      if (
+        integration.analysisHistory &&
+        integration.undoRedo &&
+        integration.processingState &&
+        integration.suggestionService
+      ) {
+        markServicesReady();
+      }
       const failures = Array.isArray(integrationResult?.errors)
         ? integrationResult.errors
             .map((/** @type {any} */ e) => e?.error || e?.service)
@@ -954,6 +970,7 @@ async function runCoordinatedStartupInBackground(startupManager, integration, op
   let softTimer;
   const hardTimer = setTimeout(() => {
     logger.error('[STARTUP] Coordinated startup hit its hard cap; aborting', { hardCapMs });
+    markServicesFailed();
     abort(`Coordinated startup hard cap of ${hardCapMs / 1000} seconds exceeded`);
   }, hardCapMs);
   hardTimer.unref?.();
@@ -1456,6 +1473,9 @@ app
 
       // This prevents premature exit when async operations use unreferenced timeouts
       const startupKeepalive = trackInterval(() => {}, 1000);
+      // Set once the deferred startup pipeline is queued: from then on it
+      // alone settles the services wait (see the catch below).
+      let deferredStartupQueued = false;
 
       try {
         // ---- Logging (best-practice defaults) ----
@@ -1936,6 +1956,7 @@ app
         // so queuing it in the same tick as createWindow() delayed the first
         // visible frame 1:1. The gate is capped (FIRST_PAINT_GATE) so headless
         // and stuck-renderer runs still initialise services.
+        deferredStartupQueued = true;
         waitForFirstPaint(mainWindow, { timeoutMs: TIMEOUTS.FIRST_PAINT_GATE })
           .then(
             /** @returns {Promise<void>} */ async (reason) => {
@@ -2259,7 +2280,9 @@ app
         }
 
         logger.warn('[STARTUP] Creating window in degraded mode due to startup errors');
-        markServicesFailed();
+        // A throw after the pipeline was queued (jump list, auto-updater) says
+        // nothing about the services: they may still come up.
+        if (!deferredStartupQueued) markServicesFailed();
         createStartupWindow();
         clearTrackedTimer(startupKeepalive);
         // A launch that keeps failing is exactly when logs and crash dumps pile

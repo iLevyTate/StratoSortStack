@@ -48,4 +48,9 @@ describe('generateSuggestedNameFromAnalysis', () => {
     expect(nameFor('Invoice\nAcme')).toBe('Invoice Acme-2025-03-04.pdf');
     expect(nameFor('Invoice\t\tAcme')).toBe('Invoice Acme-2025-03-04.pdf');
   });
+
+  test('a byte-order mark inside a word leaves no space', () => {
+    expect(nameFor('Inv﻿oice')).toBe('Invoice-2025-03-04.pdf');
+    expect(nameFor('Invoice  Acme')).toBe('Invoice Acme-2025-03-04.pdf');
+  });
 });

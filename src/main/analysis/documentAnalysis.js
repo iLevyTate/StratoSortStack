@@ -945,11 +945,15 @@ async function analyzeDocumentStages(filePath, smartFolders = [], options = {}, 
           : null;
       // Office documents and text say nothing about their subject by type
       // alone: "Taxes_2024.zip" of PDFs went to a "PDFs and Word files"
-      // folder instead of Taxes. For those the name leads, as before 5.5.0.
+      // folder instead of Taxes. For those the name leads, as before 5.5.0,
+      // unless a fair share of the entries is something more telling: models
+      // shipped with a stack of PDF instructions still go by the models.
+      const bySpecificEntries = () =>
+        archiveSpecificFolderVote(archiveEntryNames.get(archiveInfo) || [], smartFolders);
       const contentFolder = GENERAL_DOCUMENT_EXTENSIONS.has(
         String(archiveInfo.dominantExtension || '').toLowerCase()
       )
-        ? byName() || byEntryType() || byEntryVote()
+        ? bySpecificEntries() || byName() || byEntryType() || byEntryVote()
         : byEntryType() || byEntryVote() || byName();
       const category = contentFolder || normalizeCategoryToSmartFolders('archive', smartFolders);
 
@@ -1540,6 +1544,32 @@ function archiveFolderVote(names, smartFolders) {
     }
   }
   return best && bestCount >= contentEntries * ARCHIVE_VOTE_MIN_SHARE ? best : null;
+}
+
+/**
+ * archiveFolderVote over the entries that are neither companions nor general
+ * documents, for an archive those documents dominate. Null unless such
+ * entries are ARCHIVE_VOTE_MIN_SHARE of all the files: one stray .stl among
+ * Word files does not outvote the archive's name.
+ * @param {string[]} names
+ * @param {any[]} smartFolders
+ * @returns {string|null}
+ */
+function archiveSpecificFolderVote(names, smartFolders) {
+  let files = 0;
+  const specific = [];
+  for (const name of names) {
+    const base = String(name).split(/[\\/]/).pop() || '';
+    if (!base) continue; // folder entry
+    files += 1;
+    const dot = base.lastIndexOf('.');
+    if (dot <= 0 || dot === base.length - 1) continue;
+    const ext = base.slice(dot + 1).toLowerCase();
+    if (ARCHIVE_COMPANION_EXTENSIONS.has(ext) || GENERAL_DOCUMENT_EXTENSIONS.has(ext)) continue;
+    specific.push(name);
+  }
+  if (specific.length === 0 || specific.length < files * ARCHIVE_VOTE_MIN_SHARE) return null;
+  return archiveFolderVote(specific, smartFolders);
 }
 
 /**
