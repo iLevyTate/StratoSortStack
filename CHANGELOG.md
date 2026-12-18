@@ -12,6 +12,8 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [5.5.2] - 2026-12-18
+
 ### Fixed
 
 - **Screens that load at startup now wait for the app to finish starting.** The window opens before
@@ -2014,7 +2016,8 @@ notes.
 Note: versions before 5.0.0 were released from predecessor repositories whose tags are not part of
 this repository's history, so they are listed without links.
 
-[Unreleased]: https://github.com/iLevyTate/StratoSortStack/compare/v5.5.1...HEAD
+[Unreleased]: https://github.com/iLevyTate/StratoSortStack/compare/v5.5.2...HEAD
+[5.5.2]: https://github.com/iLevyTate/StratoSortStack/compare/v5.5.1...v5.5.2
 [5.5.1]: https://github.com/iLevyTate/StratoSortStack/compare/v5.5.0...v5.5.1
 [5.5.0]: https://github.com/iLevyTate/StratoSortStack/compare/v5.4.2...v5.5.0
 [5.4.2]: https://github.com/iLevyTate/StratoSortStack/compare/v5.4.1...v5.4.2
