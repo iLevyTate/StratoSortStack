@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-17T00:07:27.412Z",
+  "generatedAt": "2026-12-18T07:08:48.133Z",
   "projectLicense": {
     "riskLevel": "allowed",
     "reason": "Project license is PolyForm Noncommercial 1.0.0 for personal/noncommercial use. Commercial rights are sold separately; third-party dependency obligations remain governed by their own licenses.",
@@ -10270,7 +10270,7 @@
     },
     {
       "packageName": "@types/react",
-      "version": "19.3.3",
+      "version": "19.3.4",
       "license": "MIT",
       "riskLevel": "allowed",
       "directRuntime": false,
@@ -19365,7 +19365,7 @@
     },
     {
       "packageName": "prettier",
-      "version": "3.10.2",
+      "version": "3.10.3",
       "license": "MIT",
       "riskLevel": "allowed",
       "directRuntime": false,
