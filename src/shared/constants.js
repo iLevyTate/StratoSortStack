@@ -159,6 +159,10 @@ const IPC_CHANNELS = {
     INSTALL_VC_RUNTIME: 'system:install-vc-runtime',
     // Quit gracefully and start again (e.g. after installing that runtime).
     RELAUNCH_APP: 'system:relaunch-app',
+    // Answers 'ready' or 'failed' once coordinated startup settles (at once
+    // if it has). Startup reads that would get a fallback until then wait on
+    // it (renderer utils/servicesReady.js). No payload.
+    WAIT_FOR_SERVICES: 'system:wait-for-services',
     // Live Activity panel: a window subscribes to stream sanitized log
     // entries; main pushes them in batches on LIVE_LOG_BATCH (event-only).
     LIVE_LOG_SUBSCRIBE: 'system:live-log:subscribe',

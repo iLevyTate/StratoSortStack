@@ -265,8 +265,13 @@ class BatchAnalysisService {
         capped = Math.min(capped, perfRecommendation.maxConcurrent);
       }
     } catch (error) {
+      // Auto mode now always asks for 8 (the cloud worker count) and relies on
+      // this cap for local work; without a reading of this machine, one file
+      // at a time is the only safe local width.
+      if (!remote && autoConcurrency !== false) capped = Math.min(capped, 1);
       logger.debug('[BATCH-ANALYSIS] Performance-based concurrency recommendation unavailable', {
-        error: error?.message
+        error: error?.message,
+        capped
       });
     }
 

@@ -3,14 +3,9 @@ import PropTypes from 'prop-types';
 import { CalendarRange, Archive, HardDrive, Tags } from 'lucide-react';
 import { formatBytes } from '../../utils/format';
 import { isIsoDateOnly } from '../../../shared/contentDateSanity';
+import { whenServicesReady } from '../../utils/servicesReady';
 import Card from '../ui/Card';
 import { SectionLabel, Text } from '../ui/Typography';
-
-// How often a bare startup answer is asked again before the card says the
-// stats are unavailable: about 9 s, longer than the history service takes to
-// start on a slow disk.
-const STATS_RETRY_ATTEMPTS = 6;
-const STATS_RETRY_DELAY_MS = 1500;
 
 // Note: AnimatedCount is module-private in DashboardView and not exported.
 // Plain numbers are used here intentionally — the card's data is fetched
@@ -90,25 +85,18 @@ export default function KnowledgeStatsCard({ className = '' }) {
 
   useEffect(() => {
     let cancelled = false;
-    /** @type {ReturnType<typeof setTimeout> | null} */
-    let retryTimer = null;
-    // Right after launch the history service is still starting, and the
-    // handler answers with a bare `{ success: true }` (no stats fields) for a
-    // few seconds. One read on mount stranded the card on "unavailable" for
-    // the whole session, so a bare answer is asked again a few times first.
-    const load = async (/** @type {number} */ attempt) => {
+    // Until the app's startup has attached the history service the handler
+    // answers with a bare `{ success: true }`. Asking once at mount (and a
+    // ~9 s retry after it) left "unavailable" up after a slow start, so the
+    // card stays on "Loading…" until startup settles, then asks once.
+    const load = async () => {
       try {
-        const data = await window.electronAPI?.analysisHistory?.getStatistics?.();
-        if (cancelled) return;
-        const bare =
-          data &&
-          typeof data === 'object' &&
-          data.isEmpty === undefined &&
-          data.totalFiles === undefined;
-        if (bare && attempt < STATS_RETRY_ATTEMPTS) {
-          retryTimer = setTimeout(() => load(attempt + 1), STATS_RETRY_DELAY_MS);
+        if ((await whenServicesReady()) !== 'ready') {
+          if (!cancelled) setError(true);
           return;
         }
+        const data = await window.electronAPI?.analysisHistory?.getStatistics?.();
+        if (cancelled) return;
         // A non-object response (bridge missing, handler returned nothing)
         // must not strand the card in the loading state.
         if (data && typeof data === 'object') {
@@ -120,10 +108,9 @@ export default function KnowledgeStatsCard({ className = '' }) {
         if (!cancelled) setError(true);
       }
     };
-    load(1);
+    load();
     return () => {
       cancelled = true;
-      if (retryTimer) clearTimeout(retryTimer);
     };
   }, []);
 

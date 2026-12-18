@@ -19,6 +19,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { createLogger } from '../../../shared/logger';
 import { toCanonicalPath } from '../../utils/canonicalPath';
 import { normalizeEngineEntry } from './organizeDestination';
+import { useServicesReady } from '../../hooks/useServicesReady';
 
 const logger = createLogger('useOrganizeSuggestions');
 
@@ -31,8 +32,12 @@ export const RANKING_OPTIONS = Object.freeze({
 });
 
 // Fields the engine never reads and that can be large (full text,
-// transcripts). They would only inflate the IPC payload.
+// transcripts). They would only inflate the IPC payload. rawText (a 2,000
+// character text preview) also reads as a path to the preload sanitizer when
+// it holds slashes, which blanked it with a misleading "blocked file path"
+// warning.
 const HEAVY_ANALYSIS_KEYS = [
+  'rawText',
   'extractedText',
   'ocrText',
   'transcript',
@@ -100,6 +105,11 @@ export function useOrganizeSuggestions(files, smartFolders) {
   const mountedRef = useRef(true);
   const signature = useMemo(() => folderSignature(smartFolders), [smartFolders]);
   const hasFolders = signature.length > 0;
+  // Until main's services are up the handler answers every chunk with
+  // success:false, and those files were already marked requested: they kept
+  // name matching (and lost their review holds) for the whole visit.
+  const servicesState = useServicesReady();
+  const servicesReady = servicesState === 'ready';
 
   // A different smart-folder set invalidates every ranking. Declared before
   // the fetch effect so the reset runs first on the same commit.
@@ -121,7 +131,7 @@ export function useOrganizeSuggestions(files, smartFolders) {
 
   useEffect(() => {
     const api = window?.electronAPI?.suggestions?.getBatchSuggestions;
-    if (typeof api !== 'function' || !hasFolders) return;
+    if (typeof api !== 'function' || !hasFolders || !servicesReady) return;
     const pending = (Array.isArray(files) ? files : []).filter((file) => {
       const key = toCanonicalPath(file?.path);
       return key && file?.analysis && !requestedRef.current.has(key);
@@ -179,7 +189,11 @@ export function useOrganizeSuggestions(files, smartFolders) {
         if (mountedRef.current) setInFlight((n) => Math.max(0, n - 1));
       }
     })();
-  }, [files, signature, hasFolders]);
+  }, [files, signature, hasFolders, servicesReady]);
 
-  return { suggestionsByPath, isRanking: inFlight > 0 };
+  // Waiting for startup counts as ranking: the ranking runs as soon as it ends.
+  return {
+    suggestionsByPath,
+    isRanking: inFlight > 0 || (servicesState === 'pending' && hasFolders)
+  };
 }

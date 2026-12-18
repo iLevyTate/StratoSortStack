@@ -1756,7 +1756,9 @@ async function runImageAnalysis(filePath, smartFolders, options) {
         logger.debug('[IMAGE] Filename suggests document content, attempting OCR pre-extraction');
         ocrAttempted = true;
         extractedText = await extractTextFromImage(filePath, {
-          allowVisionOcr: true,
+          // With images going to the cloud provider, the local vision model
+          // is not loaded just to read the text first.
+          allowVisionOcr: !cloudImageProvider,
           fileExtension: effectiveExtension,
           ...ocrInput()
         });
@@ -1881,6 +1883,9 @@ async function runImageAnalysis(filePath, smartFolders, options) {
           signal: options?.abortSignal || options?.signal
         })) || undefined;
     }
+    // The cache key names the cloud model. A local answer stored under it
+    // would be served as the cloud's until the file changed.
+    const localAnswerForCloud = Boolean(cloudImageProvider) && !analysis;
     if (!analysis)
       try {
         let visionSupported = true;
@@ -2377,7 +2382,13 @@ async function runImageAnalysis(filePath, smartFolders, options) {
       if (extractedTextForStorage) {
         result.extractedText = extractedTextForStorage;
       }
-      if (!bypassCache && !result?._isFallback && !result?.isFallback && !result?._skipCache) {
+      if (
+        !bypassCache &&
+        !localAnswerForCloud &&
+        !result?._isFallback &&
+        !result?.isFallback &&
+        !result?._skipCache
+      ) {
         try {
           setImageCache(signature, result);
         } catch (cacheError) {
@@ -2459,6 +2470,7 @@ async function runImageAnalysis(filePath, smartFolders, options) {
 
       if (
         !bypassCache &&
+        !localAnswerForCloud &&
         !normalized?._isFallback &&
         !normalized?.isFallback &&
         !normalized?._skipCache
@@ -2497,7 +2509,13 @@ async function runImageAnalysis(filePath, smartFolders, options) {
     if (extractedTextForStorage) {
       result.extractedText = extractedTextForStorage;
     }
-    if (!bypassCache && !result?._isFallback && !result?.isFallback && !result?._skipCache) {
+    if (
+      !bypassCache &&
+      !localAnswerForCloud &&
+      !result?._isFallback &&
+      !result?.isFallback &&
+      !result?._skipCache
+    ) {
       try {
         setImageCache(signature, result);
       } catch (cacheError) {

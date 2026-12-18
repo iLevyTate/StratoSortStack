@@ -72,6 +72,8 @@ function EmbeddingRebuildSection({ addNotification }) {
             embeddingCoverageLow: Boolean(res.embeddingCoverageLow),
             uncoveredFiles: typeof res.uncoveredFiles === 'number' ? res.uncoveredFiles : 0,
             embeddingBuildInProgress: Boolean(res.embeddingBuildInProgress),
+            rebuildOperation:
+              typeof res.rebuildOperation === 'string' ? res.rebuildOperation : null,
             analysisHistory: res.analysisHistory,
             embeddingIndex: res.embeddingIndex,
             activeEmbeddingModel: res.activeEmbeddingModel,
@@ -234,6 +236,8 @@ function EmbeddingRebuildSection({ addNotification }) {
   }, [stats, isLoadingStats]);
 
   const handleFullRebuild = useCallback(async () => {
+    // Set when the invoke timed out: the main process is still rebuilding.
+    let stillRunning = false;
     try {
       setIsFullRebuilding(true);
       setRebuildStartedAt(Date.now());
@@ -287,6 +291,7 @@ function EmbeddingRebuildSection({ addNotification }) {
         // The renderer-side invoke budget elapsed but the main process keeps
         // rebuilding (and typically finishes successfully). Reporting this as
         // a failure made users retry into a REBUILD_IN_PROGRESS error.
+        stillRunning = true;
         addNotification(
           'The rebuild is taking longer than expected and is still running in the background. The embeddings status above will update when it finishes.',
           'info'
@@ -296,6 +301,12 @@ function EmbeddingRebuildSection({ addNotification }) {
       }
     } finally {
       if (isMountedRef.current) {
+        // A poll during the rebuild stored its lock in stats. Drop it with
+        // the local flag, or the "running in the background" note shows
+        // until the refresh below answers.
+        if (!stillRunning) {
+          setStats((prev) => (prev ? { ...prev, rebuildOperation: null } : prev));
+        }
         setIsFullRebuilding(false);
         setRebuildStartedAt(null);
       }
@@ -304,6 +315,8 @@ function EmbeddingRebuildSection({ addNotification }) {
   }, [addNotification, refreshStats]);
 
   const handleReanalyzeAll = useCallback(async () => {
+    // Set when the invoke timed out: main may still hold the rebuild lock.
+    let stillRunning = false;
     try {
       if (isMountedRef.current) setIsReanalyzingAll(true);
       if (!window?.electronAPI?.embeddings?.reanalyzeAll) {
@@ -357,10 +370,18 @@ function EmbeddingRebuildSection({ addNotification }) {
           );
         }
       }
-    } catch {
+    } catch (err) {
+      stillRunning = isIpcTimeoutError(err);
       addNotification('Reanalyze failed. Check AI engine status.', 'error');
     } finally {
-      if (isMountedRef.current) setIsReanalyzingAll(false);
+      if (isMountedRef.current) {
+        // As in handleFullRebuild: a lock a poll stored while this ran would
+        // show "Another embeddings task is running" until the refresh answers.
+        if (!stillRunning) {
+          setStats((prev) => (prev ? { ...prev, rebuildOperation: null } : prev));
+        }
+        setIsReanalyzingAll(false);
+      }
       refreshStats({ force: true });
     }
   }, [addNotification, refreshStats, applyNamingOnReanalyze]);
@@ -368,6 +389,13 @@ function EmbeddingRebuildSection({ addNotification }) {
   const analysisIsActive = Boolean(isAnalyzing && (analysisProgress?.total || 0) > 0);
   const analysisCurrent = Number.isFinite(analysisProgress?.current) ? analysisProgress.current : 0;
   const analysisTotal = Number.isFinite(analysisProgress?.total) ? analysisProgress.total : 0;
+  // A rebuild this panel did not start, or started before it was closed and
+  // reopened: the local flags are gone with the old mount, the main process
+  // still holds the rebuild lock and would refuse a second request.
+  const rebuildRunningElsewhere =
+    Boolean(stats?.rebuildOperation) && !isFullRebuilding && !isReanalyzingAll;
+  const fullRebuildRunningElsewhere =
+    rebuildRunningElsewhere && stats?.rebuildOperation === 'FULL_REBUILD';
 
   return (
     <SettingsCard
@@ -394,8 +422,8 @@ function EmbeddingRebuildSection({ addNotification }) {
         <Button
           onClick={() => setShowRebuildConfirm(true)}
           variant="primary"
-          disabled={isFullRebuilding || isReanalyzingAll}
-          isLoading={isFullRebuilding}
+          disabled={isFullRebuilding || isReanalyzingAll || rebuildRunningElsewhere}
+          isLoading={isFullRebuilding || fullRebuildRunningElsewhere}
           type="button"
           title="Clear all embeddings and rebuild everything with current model"
           size="sm"
@@ -404,9 +432,29 @@ function EmbeddingRebuildSection({ addNotification }) {
         >
           {isFullRebuilding
             ? `Rebuilding\u2026 ${formatElapsed(rebuildElapsedMs)}`
-            : 'Rebuild all embeddings'}
+            : fullRebuildRunningElsewhere
+              ? 'Rebuilding…'
+              : 'Rebuild all embeddings'}
         </Button>
-        {isFullRebuilding ? (
+        {fullRebuildRunningElsewhere ? (
+          <Text
+            variant="tiny"
+            className="text-system-gray-500 mt-1"
+            role="status"
+            aria-live="polite"
+          >
+            A rebuild is running in the background. This button comes back when it finishes.
+          </Text>
+        ) : rebuildRunningElsewhere ? (
+          <Text
+            variant="tiny"
+            className="text-system-gray-500 mt-1"
+            role="status"
+            aria-live="polite"
+          >
+            Another embeddings task is running. This button comes back when it finishes.
+          </Text>
+        ) : isFullRebuilding ? (
           <Text
             variant="tiny"
             className="text-system-gray-500 mt-1"
@@ -476,7 +524,12 @@ function EmbeddingRebuildSection({ addNotification }) {
               <Button
                 onClick={() => setShowReanalyzeConfirm(true)}
                 variant="danger"
-                disabled={isReanalyzingAll || analysisIsActive || isFullRebuilding}
+                disabled={
+                  isReanalyzingAll ||
+                  analysisIsActive ||
+                  isFullRebuilding ||
+                  rebuildRunningElsewhere
+                }
                 isLoading={isReanalyzingAll || analysisIsActive}
                 type="button"
                 title="Reanalyze every file with the current AI models; each result replaces the old one as it completes"
@@ -549,8 +602,10 @@ function EmbeddingRebuildSection({ addNotification }) {
           // Deliberately NOT awaited: ConfirmModal stays open (with the whole
           // panel locked behind it) until onConfirm resolves, but a full
           // rebuild runs for many minutes — and the copy promises "leaving
-          // this panel is safe". The section's isFullRebuilding state and
-          // elapsed counter report progress; outcomes surface as toasts.
+          // this panel is safe". While the section stays mounted its
+          // isFullRebuilding state and elapsed counter report progress; a
+          // remount reads stats.rebuildOperation instead. Outcomes surface as
+          // toasts.
           void handleFullRebuild();
         }}
         title="Rebuild all embeddings?"

@@ -493,7 +493,9 @@ function WelcomePhase() {
               {/* Tertiary Action - AI / Model settings */}
               <div className="flex flex-col gap-compact">
                 <Button
-                  onClick={() => dispatch(openSettings())}
+                  // Settings shows one category at a time and reopens on the
+                  // last one used, so name the AI category.
+                  onClick={() => dispatch(openSettings({ scrollToId: 'settings-ai' }))}
                   variant="secondary"
                   className="w-full justify-center"
                   aria-describedby="ai-setup-help"

@@ -1755,11 +1755,13 @@ export default function UnifiedSearchModal({
           />
         )}
 
-        {/* One tab panel for whichever view is selected; labelled by its tab. */}
+        {/* One tab panel for whichever view is selected; labelled by its tab.
+            A maximized graph hides the tabs, so the panel names itself. */}
         <div
           id="knowledge-os-panel"
           role="tabpanel"
-          aria-labelledby={`knowledge-os-tab-${activeTab}`}
+          aria-labelledby={isGraphMaximized ? undefined : `knowledge-os-tab-${activeTab}`}
+          aria-label={isGraphMaximized ? 'Relate' : undefined}
           className="relative flex min-h-0 flex-1 flex-col"
         >
           {/* Search Tab Content */}

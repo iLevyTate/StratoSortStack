@@ -9,6 +9,7 @@ import { createLogger } from '../../../shared/logger';
 import { smartFoldersIpc } from '../../services/ipc';
 import { mapErrorToNotification } from '../../utils/errorMapping';
 import { findClosestFolderGroup, findRecurringTheme } from './uncategorizedThemes';
+import { whenServicesReady } from '../../utils/servicesReady';
 
 const logger = createLogger('UncategorizedActionsBar');
 
@@ -45,7 +46,10 @@ function useEarlierUncategorizedFiles() {
     let cancelled = false;
     const load = window.electronAPI?.analysisHistory?.getUncategorized;
     if (typeof load !== 'function') return undefined;
-    Promise.resolve(load({ limit: 500 }))
+    // Before startup finishes the handler answers with no items, which this
+    // single read kept until the screen was left.
+    whenServicesReady()
+      .then((outcome) => (outcome === 'ready' && !cancelled ? load({ limit: 500 }) : null))
       .then((result) => {
         if (cancelled || !Array.isArray(result?.items)) return undefined;
         setFiles(

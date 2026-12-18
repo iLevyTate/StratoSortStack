@@ -153,6 +153,16 @@ describe('UnifiedSearchModal', () => {
       );
     });
 
+    test('a maximized graph hides the tabs, so the panel carries its own name', () => {
+      renderWithRedux(<UnifiedSearchModal isOpen={true} onClose={jest.fn()} initialTab="graph" />);
+      fireEvent.click(screen.getByRole('button', { name: 'Maximize graph view' }));
+
+      expect(screen.queryByRole('tablist')).not.toBeInTheDocument();
+      const panel = screen.getByRole('tabpanel');
+      expect(panel).not.toHaveAttribute('aria-labelledby');
+      expect(panel).toHaveAttribute('aria-label', 'Relate');
+    });
+
     test('Ctrl+4 / Ctrl+5 switch to Chat / Timeline and the tabs report the selected one', () => {
       // The real Modal registers the overlay; the mocked one does not, and the
       // hotkey handler only fires for the top overlay.

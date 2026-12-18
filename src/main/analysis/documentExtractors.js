@@ -473,13 +473,21 @@ const ZIP_METHOD_DEFLATE = 8;
 function countInflatedEntryBytes(filePath, start, compressedSize, budget) {
   const zlib = require('zlib');
   const { createReadStream } = require('fs');
+  // No compressed bytes inflate to nothing. Reading the range [start,
+  // start - 1] threw ERR_OUT_OF_RANGE inside the executor, which rejected the
+  // whole size check and failed extraction of an otherwise readable file.
+  if (!(compressedSize > 0)) return Promise.resolve(0);
   return new Promise((resolve) => {
     let produced = 0;
     let settled = false;
-    const source = createReadStream(filePath, {
-      start,
-      end: start + Math.max(0, compressedSize) - 1
-    });
+    /** @type {import('fs').ReadStream} */
+    let source;
+    try {
+      source = createReadStream(filePath, { start, end: start + compressedSize - 1 });
+    } catch {
+      resolve(0);
+      return;
+    }
     const inflater = zlib.createInflateRaw();
     const finish = () => {
       if (settled) return;

@@ -67,8 +67,10 @@ let trayConfig = {
   setIsQuitting: null
 };
 
-// Global shortcut for semantic search
-const SEARCH_SHORTCUT = isWindows ? 'Ctrl+Shift+F' : 'Cmd+Shift+F';
+// Global shortcut for semantic search. Cmd only on macOS: on Linux Electron
+// reads "Cmd" as the Super key, so the Ctrl+Shift+F that Settings names there
+// never fired.
+const SEARCH_SHORTCUT = isMacOS ? 'Cmd+Shift+F' : 'Ctrl+Shift+F';
 
 /**
  * Initialize tray configuration
@@ -166,6 +168,7 @@ let searchShortcutRegistered = false;
  * @param {boolean} enabled
  */
 function syncGlobalShortcut(enabled) {
+  const wasRegistered = searchShortcutRegistered;
   if (enabled && !searchShortcutRegistered) {
     registerGlobalShortcut();
   } else if (!enabled && searchShortcutRegistered) {
@@ -177,6 +180,8 @@ function syncGlobalShortcut(enabled) {
     }
     searchShortcutRegistered = false;
   }
+  // The tray names the shortcut only while it works.
+  if (searchShortcutRegistered !== wasRegistered) updateTrayMenu();
 }
 
 /**
@@ -266,7 +271,9 @@ function updateTrayMenu() {
     },
     { type: 'separator' },
     {
-      label: `Semantic Search (${SEARCH_SHORTCUT})`,
+      // The shortcut is off by default ("Search from any app"); naming a key
+      // that does nothing sent people looking for a bug.
+      label: searchShortcutRegistered ? `Semantic Search (${SEARCH_SHORTCUT})` : 'Semantic Search',
       click: openSemanticSearch
     },
     { type: 'separator' },

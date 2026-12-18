@@ -205,6 +205,28 @@ describe('assertZipUncompressedCap', () => {
     ).resolves.toBeUndefined();
   });
 
+  // A deflate entry with no compressed bytes (an empty part some writers
+  // emit) made the inflate count read the range [start, start - 1], which
+  // threw ERR_OUT_OF_RANGE and failed extraction of an ordinary document.
+  test('a deflated entry with no compressed bytes counts as empty', async () => {
+    const zlib = require('zlib');
+    const bytes = buildZip([
+      { name: 'word/empty.xml', data: Buffer.alloc(0), declaredSize: 0, method: 8 },
+      {
+        name: 'word/document.xml',
+        data: zlib.deflateRawSync(Buffer.from('<w:t>hello</w:t>')),
+        declaredSize: 16,
+        method: 8
+      }
+    ]);
+    const filePath = await writeFixture(bytes, '.docx');
+
+    // A cap low enough that the real inflate count runs.
+    await expect(
+      assertZipUncompressedCap(filePath, 'DOCX', { maxUncompressedBytes: 1024 })
+    ).resolves.toBeUndefined();
+  });
+
   test('reads zip64 extended sizes when the header size is the 0xFFFFFFFF marker', async () => {
     const fiveGiB = 5 * 1024 * 1024 * 1024;
     const bytes = buildZip([

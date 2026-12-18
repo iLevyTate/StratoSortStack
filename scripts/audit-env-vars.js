@@ -11,6 +11,7 @@
  *   getEnvBool('X')          — helper functions in src/shared/envHelpers and friends
  *   envVar: 'X'              — config-schema declarations (configSchema.js)
  *   devOnlyEnv('X')          — dev/test-only overrides ignored in packaged builds
+ *   pick('X', …)             — local wrappers around `process.env[name]` in scripts/
  *
  * Derived (DERIVED_PATTERNS): some vars are read via a computed template key
  * (`process.env[`STRATOSORT_${name}_BACKEND`]`) the literal regexes above can
@@ -49,7 +50,10 @@ const PATTERNS = [
   /readEnvFlag\(\s*['"](STRATOSORT_[A-Z0-9_]+)['"]/g,
   /resolveCpuPoolThreads\(\s*['"](STRATOSORT_[A-Z0-9_]+)['"]/g,
   // Dev/test-only overrides a packaged build ignores (src/main/utils/packagedEnv.js)
-  /devOnlyEnv\(\s*['"](STRATOSORT_[A-Z0-9_]+)['"]/g
+  /devOnlyEnv\(\s*['"](STRATOSORT_[A-Z0-9_]+)['"]/g,
+  // A script's own wrapper around `process.env[name]`, as in
+  // scripts/compose-walkthrough-media.js resolveFonts().
+  /\bpick\(\s*['"](STRATOSORT_[A-Z0-9_]+)['"]/g
 ];
 
 // Patterns whose capture group is NOT the env-var name but an input from which

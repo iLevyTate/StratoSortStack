@@ -229,6 +229,19 @@ describe('EMBEDDINGS.GET_STATS coverage health (D6)', () => {
     expect(result.uncoveredFiles).toBe(0);
   });
 
+  test('names the rebuild that holds the lock, and nothing once it is released', async () => {
+    const semantic = require('../src/main/ipc/semantic');
+    const { token } = semantic.acquireRebuildLock('FULL_REBUILD');
+    try {
+      const during = await invoke(IPC_CHANNELS.EMBEDDINGS.GET_STATS, {});
+      expect(during.rebuildOperation).toBe('FULL_REBUILD');
+    } finally {
+      semantic.releaseRebuildLock(token);
+    }
+    const after = await invoke(IPC_CHANNELS.EMBEDDINGS.GET_STATS, {});
+    expect(after.rebuildOperation).toBeNull();
+  });
+
   test('does not recommend a rebuild while an embedding build is in progress', async () => {
     // isEmbeddingPipelineBusy() (module-local in semantic.js) treats a flushing
     // stage queue as "busy" regardless of coverage. Drive that branch directly

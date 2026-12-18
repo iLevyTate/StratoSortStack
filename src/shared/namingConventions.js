@@ -9,6 +9,13 @@
 
 const { isPlausibleContentDate } = require('./contentDateSanity');
 
+// Zero-width and bidirectional controls: invisible, and a right-to-left
+// override can make "invoice\u202efdp.exe" display as "invoiceexe.pdf".
+// The zero-width non-joiner and joiner (U+200C, U+200D) stay: Persian
+// spelling needs the first ("\u0646\u0627\u0645\u0647\u200c\u0647\u0627") and emoji sequences the second, and
+// neither can reorder what a name displays. Shared with pathSanitization.js.
+const INVISIBLE_FORMAT_CHARS = /[\u200b\u200e\u200f\u202a-\u202e\u2066-\u2069\ufeff]/g;
+
 /**
  * Format a date according to the specified format
  * @param {Date} date - Date to format
@@ -399,9 +406,15 @@ function generateSuggestedNameFromAnalysis({
       .trim()
       .replace(/[_]/g, ' ')
       .replace(/[\\/:*?"<>|]/g, ' ')
-      // Control, zero-width and bidi characters are never part of a name.
+      // Tabs and line breaks separate words: fold them into spaces before the
+      // control strip below, or "Invoice\nAcme" becomes "InvoiceAcme". Not
+      // \s: that matches U+FEFF, which is stripped and must not leave a space.
+      .replace(/[\t\n\r\f\v]+/g, ' ')
+      // Other control, zero-width and bidi characters are never part of a
+      // name.
       // eslint-disable-next-line no-control-regex
-      .replace(/[\u0000-\u001f\u007f\u200b-\u200f\u202a-\u202e\u2066-\u2069\ufeff]/g, '')
+      .replace(/[\u0000-\u001f\u007f]/g, '')
+      .replace(INVISIBLE_FORMAT_CHARS, '')
       .replace(/\s+/g, ' ')
       .trim();
 
@@ -662,6 +675,7 @@ function resolveDiscoverSuggestedName({
 }
 
 module.exports = {
+  INVISIBLE_FORMAT_CHARS,
   DEFAULT_NAMING_CONVENTION_STATE,
   normalizeNamingConventionState,
   normalizeSeparator,

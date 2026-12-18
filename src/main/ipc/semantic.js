@@ -490,6 +490,22 @@ let _rebuildLock = {
   token: null
 };
 let _rebuildLockSeq = 0;
+const STALE_LOCK_TIMEOUT = 10 * 60 * 1000; // 10 minutes without a heartbeat
+
+/**
+ * The operation holding the rebuild lock, or null. A holder that has stopped
+ * heartbeating does not count: the next request would displace it.
+ * @returns {string|null}
+ */
+function activeRebuildOperation() {
+  if (!_rebuildLock.isLocked) return null;
+  return rebuildLockInactiveForMs() > STALE_LOCK_TIMEOUT ? null : _rebuildLock.operation;
+}
+
+/** How long the lock holder has gone without a heartbeat. */
+function rebuildLockInactiveForMs() {
+  return Date.now() - (_rebuildLock.lastActivityAt ?? _rebuildLock.startedAt ?? 0);
+}
 
 /**
  * Acquire rebuild lock for an operation
@@ -508,13 +524,12 @@ let _rebuildLockSeq = 0;
  */
 function acquireRebuildLock(operation) {
   if (_rebuildLock.isLocked) {
-    const STALE_LOCK_TIMEOUT = 10 * 60 * 1000; // 10 minutes without a heartbeat
-    const lastAlive = _rebuildLock.lastActivityAt ?? _rebuildLock.startedAt ?? 0;
-    if (Date.now() - lastAlive > STALE_LOCK_TIMEOUT) {
+    const inactiveForMs = rebuildLockInactiveForMs();
+    if (inactiveForMs > STALE_LOCK_TIMEOUT) {
       _moduleLogger.warn('[SEMANTIC] Force-releasing stale rebuild lock (holder inactive)', {
         staleLockOperation: _rebuildLock.operation,
         heldForMs: Date.now() - (_rebuildLock.startedAt ?? 0),
-        inactiveForMs: Date.now() - lastAlive
+        inactiveForMs
       });
     } else {
       return {
@@ -2101,6 +2116,9 @@ async function handleGetStats({ safeEnsureInit, logger, getCustomFolders, getSer
       needsFileEmbeddingRebuild,
       embeddingRebuildInterrupted,
       embeddingBuildInProgress,
+      // Settings rebuilds its buttons' busy state from this after the panel
+      // was closed and reopened mid-rebuild.
+      rebuildOperation: activeRebuildOperation(),
       smartFolderCount,
       embeddingIndex,
       activeEmbeddingModel,

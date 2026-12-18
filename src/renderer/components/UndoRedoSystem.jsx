@@ -29,6 +29,7 @@ import {
 } from '../store/slices/filesSlice';
 import { selectRedactPaths } from '../store/selectors';
 import { formatHistoryActionDisplay } from '../utils/undoHistoryDisplay';
+import { whenServicesReady } from '../utils/servicesReady';
 import Button from './ui/Button';
 import StateMessage from './ui/StateMessage';
 import StatusBadge from './ui/StatusBadge';
@@ -678,8 +679,13 @@ export function UndoRedoProvider({ children }) {
   React.useEffect(() => {
     isMountedRef.current = true;
 
-    // First, try to sync from main process (source of truth)
-    syncFromMainProcess()
+    // First, try to sync from main process (source of truth). Wait until its
+    // services are up: before that the handler answers with an empty history,
+    // which the sync takes as "nothing to undo" and also deletes the
+    // localStorage backup. If startup failed, main cannot answer, so the
+    // backup below is used instead.
+    whenServicesReady()
+      .then((outcome) => (outcome === 'ready' ? syncFromMainProcess() : null))
       .then((state) => {
         if (!isMountedRef.current) return undefined;
         // If main process not reachable, fall back to localStorage

@@ -243,6 +243,28 @@ describe('still images sent to the cloud Analysis provider', () => {
     expect(result.category).toBe('Logos');
   });
 
+  test('a local answer is not cached under the cloud model', async () => {
+    const cache = require('../src/main/services/AnalysisCacheService').getImageAnalysisCache();
+    provider.analyze.mockRejectedValue(new Error('overloaded'));
+
+    await analyzeImageFile('/photos/1000007371.jpg', FOLDERS);
+    // The cache key names the cloud model; the next analysis asks it again.
+    expect(cache.set).not.toHaveBeenCalled();
+
+    provider.analyze.mockResolvedValue({ text: modelJson() });
+    await analyzeImageFile('/photos/1000007371.jpg', FOLDERS);
+    expect(cache.set).toHaveBeenCalledTimes(1);
+  });
+
+  test('a scan is not read by the local vision model before it goes to the cloud', async () => {
+    // "invoice" in the name asks for a text pass first. Tesseract finds
+    // nothing here, and the next reader used to be the local vision model.
+    await analyzeImageFile('/photos/invoice_scan.png', FOLDERS);
+
+    expect(provider.analyze).toHaveBeenCalledTimes(1);
+    expect(llama.analyzeImage).not.toHaveBeenCalled();
+  });
+
   test('a cancel during the upload stops the analysis instead of falling back', async () => {
     const controller = new AbortController();
     provider.analyze.mockImplementation(async () => {
