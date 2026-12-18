@@ -41,8 +41,7 @@ function listFiles(buildRoot) {
 
 /**
  * Extract the `files:` array from an electron-updater YAML metadata file without
- * pulling in js-yaml. Each entry is `{ url, sha512, size }`. We only care about
- * url and sha512 for validation purposes.
+ * pulling in js-yaml. Each entry is `{ url, sha512, size }`.
  */
 function extractFileEntries(metadataFilePath) {
   const content = fs.readFileSync(metadataFilePath, 'utf8');
@@ -90,6 +89,8 @@ function extractFileEntries(metadataFilePath) {
           .trim()
           .replace(/^['"]|['"]$/g, '');
       }
+      const sizeLine = rawLine.match(/^\s*size:\s*(.+)$/);
+      if (sizeLine) current.size = Number(sizeLine[1].trim().replace(/^['"]|['"]$/g, ''));
     }
   }
   if (current) entries.push(current);
@@ -97,6 +98,7 @@ function extractFileEntries(metadataFilePath) {
   // Legacy top-level `path:` + `sha512:` pair (electron-updater 1.x compatibility).
   const topPath = content.match(/^path:\s*(.+)$/m);
   const topSha = content.match(/^sha512:\s*(.+)$/m);
+  const topSize = content.match(/^size:[ \t]*(.+)$/m);
   if (topPath && topSha) {
     entries.push({
       url: String(topPath[1] || '')
@@ -105,6 +107,7 @@ function extractFileEntries(metadataFilePath) {
       sha512: String(topSha[1] || '')
         .trim()
         .replace(/^['"]|['"]$/g, ''),
+      size: topSize ? Number(topSize[1].trim().replace(/^['"]|['"]$/g, '')) : undefined,
       source: 'path'
     });
   }
@@ -114,6 +117,7 @@ function extractFileEntries(metadataFilePath) {
     .map((entry) => ({
       name: path.basename(decodeURIComponent(entry.url || '')),
       sha512: entry.sha512,
+      size: entry.size,
       source: entry.source
     }))
     .filter((entry) => entry.name);
@@ -151,6 +155,14 @@ function verifyEntries(metadataName, metadataPath, buildRoot, files) {
       throw new Error(
         `${metadataName} sha512 mismatch for ${entry.name}: metadata=${entry.sha512.slice(0, 16)}... actual=${actual.slice(0, 16)}...`
       );
+    }
+    if (entry.size !== undefined) {
+      const bytes = fs.statSync(path.join(buildRoot, entry.name)).size;
+      if (bytes !== entry.size) {
+        throw new Error(
+          `${metadataName} size mismatch for ${entry.name}: metadata=${entry.size} actual=${bytes}`
+        );
+      }
     }
   });
 }

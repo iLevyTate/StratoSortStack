@@ -40,7 +40,7 @@ describe('patchMacUpdaterMetadata', () => {
     fs.rmSync(tmpDir, { recursive: true, force: true });
   });
 
-  test('updates only the DMG sha512 when ZIP is the primary artifact (top-level sha512)', () => {
+  test('updates the stapled DMG hash and size without changing the primary ZIP', () => {
     const preStaleDmgContent = Buffer.from('pre-staple-dmg-bytes');
     const staledDmgContent = Buffer.from('stapled-dmg-bytes-with-ticket-embedded');
     const zipContent = Buffer.from('zip-content-unchanged');
@@ -69,16 +69,19 @@ describe('patchMacUpdaterMetadata', () => {
     // DMG sha512 updated everywhere
     expect(patched).toContain(newDmgSha);
     expect(patched).not.toContain(preStaleSha);
+    expect(patched).toContain(`    size: ${staledDmgContent.length}\n`);
+    expect(patched).not.toContain('size: 2000');
 
     // ZIP sha512 untouched
     expect(patched).toContain(zipSha);
+    expect(patched.match(/size: 1000/g)).toHaveLength(2);
 
     // ZIP remains the top-level primary artifact
     const topSha = patched.match(/^sha512:\s*(\S+)/m)[1];
     expect(topSha).toBe(zipSha);
   });
 
-  test('returns false and leaves yml unchanged when sha512 already matches', () => {
+  test('corrects a stale size even when the hash matches, then does nothing on a second pass', () => {
     const dmgContent = Buffer.from('already-stapled-bytes');
     const currentSha = sha512b64(dmgContent);
     const zipSha = sha512b64(Buffer.from('zip'));
@@ -95,10 +98,11 @@ describe('patchMacUpdaterMetadata', () => {
       zipSha
     );
     const before = fs.readFileSync(ymlPath, 'utf8');
-
-    const updated = patchMacUpdaterMetadata(dmgPath, ymlPath);
-    expect(updated).toBe(false);
-    expect(fs.readFileSync(ymlPath, 'utf8')).toBe(before);
+    const expected = before.replace('size: 2000', `size: ${dmgContent.length}`);
+    expect(patchMacUpdaterMetadata(dmgPath, ymlPath)).toBe(true);
+    expect(fs.readFileSync(ymlPath, 'utf8')).toBe(expected);
+    expect(patchMacUpdaterMetadata(dmgPath, ymlPath)).toBe(false);
+    expect(fs.readFileSync(ymlPath, 'utf8')).toBe(expected);
   });
 
   test('throws when yml does not reference the DMG filename', () => {
@@ -146,6 +150,7 @@ describe('patchMacUpdaterMetadata', () => {
     const patched = fs.readFileSync(ymlPath, 'utf8');
 
     expect(patched).not.toContain(preStaleSha);
+    expect(patched.split(`size: ${staledDmgContent.length}\n`)).toHaveLength(3);
     expect(patched.split(newDmgSha).length - 1).toBe(2); // both occurrences updated
   });
 });
