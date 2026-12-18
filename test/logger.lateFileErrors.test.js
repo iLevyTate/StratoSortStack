@@ -23,6 +23,7 @@ jest.mock('fs', () => jest.requireActual('fs'));
 jest.mock('fs/promises', () => jest.requireActual('fs/promises'));
 
 const ORIGINAL_NODE_ENV = process.env.NODE_ENV;
+const RM_OPTIONS = { recursive: true, force: true, maxRetries: 5, retryDelay: 50 };
 
 describe('logger shutdown and late file-stream errors', () => {
   let tmpDir;
@@ -39,7 +40,9 @@ describe('logger shutdown and late file-stream errors', () => {
 
   afterEach(() => {
     errorSpy.mockRestore();
-    fs.rmSync(tmpDir, { recursive: true, force: true });
+    // A log file can still be opening (destinations open asynchronously) and
+    // land in the folder mid-removal: ENOTEMPTY, seen on macOS CI. Retry.
+    fs.rmSync(tmpDir, RM_OPTIONS);
     process.env.NODE_ENV = ORIGINAL_NODE_ENV;
   });
 
@@ -59,7 +62,7 @@ describe('logger shutdown and late file-stream errors', () => {
     statSyncSpy.mockRestore();
 
     await logger.shutdownLogging();
-    fs.rmSync(tmpDir, { recursive: true, force: true });
+    fs.rmSync(tmpDir, RM_OPTIONS);
     await new Promise((resolve) => setTimeout(resolve, 100));
 
     expect(lateStreamErrors()).toEqual([]);
