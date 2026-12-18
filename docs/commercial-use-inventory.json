@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-18T07:08:48.133Z",
+  "generatedAt": "2026-12-18T07:41:43.732Z",
   "projectLicense": {
     "riskLevel": "allowed",
     "reason": "Project license is PolyForm Noncommercial 1.0.0 for personal/noncommercial use. Commercial rights are sold separately; third-party dependency obligations remain governed by their own licenses.",
@@ -17629,7 +17629,7 @@
     },
     {
       "packageName": "lucide-react",
-      "version": "1.91.0",
+      "version": "1.92.0",
       "license": "ISC",
       "riskLevel": "allowed",
       "directRuntime": false,
