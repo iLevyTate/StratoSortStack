@@ -185,6 +185,8 @@ describe('CloudAIConsentModal', () => {
     expect(panel.className).toContain('rounded-2xl');
     expect(panel.className).toContain('shadow-2xl');
     expect(panel.className).toContain('border-border-soft');
+    expect(panel.className).toContain('max-h-full');
+    expect(panel.className).toContain('overflow-y-auto');
     expect(panel.style.backgroundColor).toBe('var(--surface-raised)');
   });
 

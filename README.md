@@ -32,8 +32,8 @@
 
 StratoSort reads what is inside your files (documents, spreadsheets, images, scans, audio and
 video), suggests a clear name and the right folder for each one, and lets you search and ask
-questions across all of them. The AI runs on your machine: there is no account, no cloud service and
-no telemetry.
+questions across all of them. AI runs on your machine by default. Cloud AI is optional, there is no
+telemetry, and you don't need a StratoSort account.
 
 ## What it does
 

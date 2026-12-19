@@ -225,6 +225,26 @@ describe('still images sent to the cloud Analysis provider', () => {
     expect(result.model).toBe('claude-sonnet-5-5');
   });
 
+  test.each(['disabled', 'reconfigured'])(
+    'when cloud images are %s during preparation, the image stays local',
+    async (change) => {
+      const replacement = { ...provider, analyze: jest.fn() };
+      resolveCloudImageProvider
+        .mockResolvedValueOnce(provider)
+        .mockResolvedValue(change === 'disabled' ? null : replacement);
+
+      const result = await analyzeImageFile('/photos/1000007371.jpg', FOLDERS, {
+        smartFolderId: 'photos'
+      });
+
+      expect(provider.analyze).not.toHaveBeenCalled();
+      expect(replacement.analyze).not.toHaveBeenCalled();
+      expect(resolveCloudImageProvider).toHaveBeenLastCalledWith('photos');
+      expect(llama.analyzeImage).toHaveBeenCalledTimes(1);
+      expect(result.category).toBe('Logos');
+    }
+  );
+
   test('a reply that is not JSON falls back to the local vision model', async () => {
     provider.analyze.mockResolvedValue({ text: 'A dog in a garden.' });
 

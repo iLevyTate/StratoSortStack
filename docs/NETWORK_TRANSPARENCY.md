@@ -1,16 +1,14 @@
 # Network Transparency
 
-StratoSort Stack's headline claim is that your files and their contents never leave your machine.
-This document makes that claim verifiable: it enumerates every network connection the shipped app
-can make, the exact conditions that trigger each one, and a test you can run yourself. Every row is
-backed by a source reference so the claim can be re-audited against the code.
+StratoSort Stack runs analysis, organization, search, chat and transcription on-device by default.
+The app can download models, check for updates and fetch missing runtime components. There is no
+telemetry or automatic crash upload.
 
-**The short version:** analysis, organization, search, chat, and transcription run entirely
-on-device. The app touches the network only to (1) download AI models (the default text and
-embedding models download automatically at first launch unless you pick "Continue with limited AI"),
-(2) check GitHub Releases for app updates (on by default in installed builds; switch it off in
-Settings), and (3) call cloud AI providers if — and only if — you configure them with your own API
-keys. There is no telemetry, no crash upload, no account, no phone-home.
+If you opt into cloud AI, the provider you choose can receive document text, transcripts, chat
+passages, paths and summaries. Sending still images or up to four video frames per video also
+requires the corresponding switch under **Settings → AI Provider → Sent to cloud AI** and consent
+covering that content. Both switches are off by default. Cloud chat can still include text read from
+images. See [Cloud AI Providers](AI_PROVIDERS.md) for routing and consent details.
 
 ---
 
@@ -48,9 +46,8 @@ Authenticode check may consult certificate revocation services, as it does for a
   `src/main/core/createWindow.js`).
 - **No license phone-home.** License keys are verified offline with an embedded Ed25519 public key
   (`src/main/services/LicenseService.js`). Activation never contacts a server.
-- **No document, image, audio, or embedding data in ANY request.** Model downloads fetch public
-  files; the updater fetches release metadata; only user-configured cloud providers ever receive
-  content, and only for the requests you route to them.
+- **Model downloads and update checks do not send file contents.** The optional cloud AI and MCP
+  connections described above can share content. Search and embedding generation stay local.
 
 ---
 

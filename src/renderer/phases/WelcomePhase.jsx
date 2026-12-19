@@ -439,7 +439,7 @@ function WelcomePhase() {
                   You can use the app now; open model setup when you want full AI features.
                 </Text>
                 <Text variant="tiny" className="text-system-gray-500">
-                  Everything stays on this device. You review before any file moves.
+                  AI runs locally by default. You review before any file moves.
                 </Text>
               </Stack>
             </div>

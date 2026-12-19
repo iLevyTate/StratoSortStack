@@ -19,9 +19,9 @@
   the matching passages, summaries and paths of up to five files, or up to twelve when the question
   runs in Deep mode (including text read from images by OCR). Organization suggestions send each
   candidate's cached analysis. Search never leaves the machine.
-- **Video frames are opt-in on top of that.** With a cloud Analysis provider, a video sends up to
-  four frames with its transcript only when "Describe video keyframes" is on. Still-image pixels
-  never leave the machine. See [Video frames](#video-frames).
+- **Images and video frames have separate switches.** Both are off by default. A cloud Analysis
+  provider can receive [still images](#still-images) or [video frames](#video-frames) only with the
+  corresponding switch and consent.
 - **Consent is one answer for every cloud provider.** The first time cloud AI is enabled you are
   asked once; that answer covers any cloud provider or OpenAI-compatible endpoint configured later,
   and switching providers does not ask again. You are asked again only when the consent text changes
@@ -105,14 +105,29 @@ When a cloud provider is the default, or is chosen for an operation:
 4. **Video analysis can send up to four frames per video**, with the transcript, when "Describe
    video keyframes" is on and the consent you accepted mentions video frames. See
    [Video frames](#video-frames).
-5. **Search, undo and the index never leave your machine.** Embeddings are computed locally always;
-   the vector index is never uploaded. The pixels of still images stay local: images are analyzed by
-   the local vision model, and only the text read from them (OCR) and their saved description are
-   stored with the analysis, which chat (item 2) and suggestions (item 3) can send.
-6. **Cache stays local.** If you later disable cloud routing, the cached summaries continue to work
+5. **Image analysis can send the image itself** when "Send images to cloud AI" is on and you
+   accepted the notice covering images. See [Still images](#still-images).
+6. **Search, undo and the index stay local.** Embeddings are computed locally.
+7. **Cache stays local.** If you later disable cloud routing, the cached summaries continue to work
    — they're just JSON in your `userData/analysis-history`.
 
 The first-run consent dialog spells this out before you can store an API key.
+
+### Still images
+
+Under **Settings → AI Provider → Sent to cloud AI**, **Send images to cloud AI** is off by default.
+To send the image itself, all three conditions must hold for that file.
+
+- The switch is on.
+- Your saved consent covers still images (version 3 or later).
+- Analysis resolves to a cloud provider after any Smart Folder override.
+
+The main process checks these conditions in `src/main/analysis/cloudMedia.js`. The request includes
+the image and its analysis prompt, which can include the filename, recognized text and folder
+information. If the request fails, StratoSort tries the local vision model.
+
+Even with this switch off, cloud chat and suggestions can include recognized text or saved image
+descriptions. To keep that text local as well, use Local Llama for those operations.
 
 ### Video frames
 
@@ -120,13 +135,12 @@ Video analysis with a cloud Analysis provider (the default, the Analysis choice,
 override) sends up to four evenly spaced frames (JPEG) of each video, with its local Whisper
 transcript, in one request. This happens only when all of these hold:
 
-- **Settings → Processing limits → Describe video keyframes** is on (`captionVideoKeyframes`, off by
-  default). With it off, no frames are extracted and none are sent; videos are analyzed from their
-  transcript only.
-- The consent you accepted is the current version (it mentions video frames). The main process
-  checks this before every frame upload (`hasCloudFrameConsent` in
-  `src/main/services/ai/schemas.js`, called through `AIRouter.hasFrameConsent()` by
-  `src/main/analysis/cloudMedia.js`).
+- **Settings → AI Provider → Sent to cloud AI → Describe video keyframes** is on
+  (`captionVideoKeyframes`, off by default). With it off, no frames are extracted and none are sent;
+  videos are analyzed from their transcript only.
+- The consent you accepted covers video frames (version 2 or later). The main process checks this
+  before every frame upload (`hasCloudFrameConsent` in `src/main/services/ai/schemas.js`, called
+  through `AIRouter.hasFrameConsent()` by `src/main/analysis/cloudMedia.js`).
 
 If either is missing, or the frame request fails, the video falls back to the transcript route: the
 local vision model describes the frames (when the setting is on) and the transcript plus those
@@ -137,16 +151,15 @@ descriptions go to the Analysis provider as text. Audio never leaves the machine
 Accepting cloud AI stores `ai.consent = { acknowledgedCloudAt, version }`. `version` is
 `CLOUD_CONSENT_VERSION` from `src/shared/aiProviderRouting.js`:
 
-| Version   | What the accepted text covers                                   |
-| :-------- | :-------------------------------------------------------------- |
-| 1 or none | File text for analysis, chat passages, suggestions              |
-| 2         | Version 1, plus up to four frames per video with its transcript |
+| Version | What the accepted text covers                                   |
+| :------ | :-------------------------------------------------------------- |
+| 1       | File text for analysis, chat passages, suggestions              |
+| 2       | Version 1, plus up to four frames per video with its transcript |
+| 3       | Version 2, plus still images when the image switch is on        |
 
-Consent saved before versions existed counts as version 1. It still covers text work, so existing
-cloud routing keeps running, but no video frame is sent under it. Settings asks again with the
-current text the next time you choose a cloud provider, change a cloud provider's configuration, or
-turn on "Describe video keyframes" while Analysis is on a cloud provider. A future change to what is
-sent bumps the version again.
+Consent saved before versions existed counts as version 1. Without any saved consent, cloud routing
+is disabled. Older consent continues to cover the data it named. Turning on "Send images to cloud
+AI" asks you to accept the current notice if your consent predates version 3.
 
 ---
 
@@ -217,8 +230,8 @@ spend.
 The header shows a **Cloud AI** badge when any operation (analysis, chat or suggestions) resolves to
 a **ready** cloud provider (enabled + API key loaded). If you select OpenAI/Anthropic but it is not
 ready, that work falls back to local Llama and the badge stays hidden. Hover the badge to see where
-each operation goes and the scope (embeddings, search and the pixels of still images stay local;
-video frames are sent only as described in [Video frames](#video-frames)).
+each operation goes and what it can send, including [still images](#still-images) and
+[video frames](#video-frames). Embeddings and search stay local.
 
 ---
 
@@ -308,12 +321,8 @@ By design, the following always run locally regardless of provider config:
 - **Embedding generation** (search, dedup, semantic clustering, knowledge graph edges).
 - **OCR** (Tesseract.js, runs locally).
 - **Image preprocessing** (sharp, in a worker pool).
-- **Vision multimodal inference** (the bundled llama-server with `--mmproj`).
+- **Speech transcription** (Whisper). The resulting transcript can go to cloud analysis.
 - **Anything related to file system mutations** (move, rename, undo, redo).
-
-Cloud providers only receive text. The vision pipeline is local-only because the multimodal
-projector files are local and there's no privacy-clean equivalent to "send my screenshot to the
-cloud" that we'd want to default-on.
 
 ---
 

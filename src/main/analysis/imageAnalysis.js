@@ -597,10 +597,10 @@ function cloudImageMediaType(imageBase64) {
  * analysis, or null when the caller should use the local vision model (bytes
  * the provider cannot take, an error, a reply that is not JSON). A cancel
  * throws instead: the user asked for the work to stop, not for a fallback.
- * The caller decides whether images may leave the machine at all
- * (resolveCloudImageProvider: setting, consent, cloud routing).
+ * Recheck the caller's provider after preprocessing, OCR and prompt assembly.
  * @param {{
  *   provider: { id?: string, _model?: string, analyze: Function },
+ *   smartFolderId?: string | null,
  *   imageBase64: string,
  *   originalFileName: string,
  *   smartFolders?: any[],
@@ -612,6 +612,7 @@ function cloudImageMediaType(imageBase64) {
  */
 async function analyzeImageWithCloud({
   provider,
+  smartFolderId,
   imageBase64,
   originalFileName,
   smartFolders = [],
@@ -633,6 +634,10 @@ async function analyzeImageWithCloud({
       namingContext,
       contextTokens: CLOUD_IMAGE_PROMPT_CONTEXT_TOKENS
     });
+    // A settings change can disable uploads or replace a provider with a
+    // new endpoint under the same id. Never send this image to either one.
+    if ((await resolveCloudImageProvider(smartFolderId)) !== provider) return null;
+    if (signal?.aborted) throw createCancellationError();
     const reply = await provider.analyze(`${IMAGE_JSON_SYSTEM_PROMPT}\n\n${prompt}`, {
       maxTokens: AppConfig.ai.imageAnalysis.maxTokens,
       signal,
@@ -1819,12 +1824,7 @@ async function runImageAnalysis(filePath, smartFolders, options) {
       if (!ocrText || ocrText.length < 20) {
         return null;
       }
-      // forceLocal: true keeps OCR-extracted text from local image files OFF
-      // the cloud-router path. Even though the raw image bytes never leave
-      // the machine, OCR-derived text IS user content; routing it to
-      // Anthropic/OpenAI would violate the privacy-first guarantee. This is
-      // a regression introduced by the AIRouter (commit 27f94626) and the
-      // forceLocal option restores the v2.0.9 invariant.
+      // Keep the OCR fallback local even if document analysis uses cloud AI.
       //
       // The caller's abort signal makes a cancelled batch stop this text
       // request too, including any wait for the text model.
@@ -1875,6 +1875,7 @@ async function runImageAnalysis(filePath, smartFolders, options) {
       analysis =
         (await analyzeImageWithCloud({
           provider: cloudImageProvider,
+          smartFolderId: options?.smartFolderId,
           imageBase64,
           originalFileName: fileName,
           smartFolders,

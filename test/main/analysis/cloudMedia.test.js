@@ -15,7 +15,7 @@ const mockRouter = {
 jest.mock('../../../src/main/ipc/aiProvider', () => ({
   getActiveAiRouter: () => mockRouter
 }));
-const mockSettings = { sendImagesToCloud: true };
+const mockSettings = { sendImagesToCloud: true, captionVideoKeyframes: true };
 jest.mock('../../../src/main/services/SettingsService', () => ({
   getInstance: () => ({ getAll: () => mockSettings })
 }));
@@ -26,6 +26,12 @@ const {
   resolveCloudFrameProvider,
   resolveCloudImageProvider
 } = require('../../../src/main/analysis/cloudMedia');
+
+function selectFrameProvider(analyze, model = 'claude-test') {
+  mockRouter.frameConsent = true;
+  mockRouter.provider = { id: 'anthropic', _model: model, analyze };
+  return mockRouter.provider;
+}
 
 function writeFrame(contents) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'cloud-media-'));
@@ -110,7 +116,7 @@ describe('analyzeVideoWithCloud', () => {
     });
 
     const parsed = await analyzeVideoWithCloud({
-      provider: { id: 'anthropic', _model: 'claude-sonnet-5-5', analyze },
+      provider: selectFrameProvider(analyze, 'claude-sonnet-5-5'),
       fileName: 'standup.mp4',
       transcript: '[00:00 → 00:04] budget meeting',
       frames: [{ framePath }, { framePath: path.join(dir, 'missing.jpg') }],
@@ -153,7 +159,7 @@ describe('analyzeVideoWithCloud applies the transcript route checks', () => {
     }));
 
     const result = await analyzeVideoWithCloud({
-      provider: { id: 'anthropic', _model: 'claude-test', analyze },
+      provider: selectFrameProvider(analyze),
       fileName: 'lecture-allowlist.mp4',
       transcript: 'today we cover derivatives',
       frames: [{ framePath }],
@@ -190,7 +196,7 @@ describe('analyzeVideoWithCloud applies the transcript route checks', () => {
     const { dir, framePath } = writeFrame('frames-cache');
     const analyze = jest.fn(async () => ({ text: '{"category":"Work","confidence":80}' }));
     const args = {
-      provider: { id: 'anthropic', _model: 'claude-test', analyze },
+      provider: selectFrameProvider(analyze),
       fileName: 'cache-check.mp4',
       transcript: 'weekly sync',
       frames: [{ framePath }],
@@ -241,7 +247,7 @@ describe('analyzeVideoWithCloud and cancel', () => {
 
     await expect(
       analyzeVideoWithCloud({
-        provider: { id: 'anthropic', analyze },
+        provider: selectFrameProvider(analyze),
         fileName: 'cancel-during.mp4',
         transcript: 'x',
         frames: [{ framePath }],

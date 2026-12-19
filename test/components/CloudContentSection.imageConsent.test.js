@@ -63,6 +63,18 @@ function renderSection({ routing, consent }) {
 const imageSwitch = () => screen.getByRole('switch', { name: /send images to cloud ai/i });
 
 describe('CloudContentSection — still images and cloud consent', () => {
+  test('with local analysis, consent does not name a provider the user never chose', () => {
+    renderSection({ routing: { default: 'local', perFolder: {} }, consent: {} });
+
+    fireEvent.click(imageSwitch());
+    const dialog = screen.getByRole('dialog');
+    expect(dialog).not.toHaveTextContent(/Anthropic Claude/);
+    expect(dialog).toHaveTextContent(/analysis stays local/i);
+    expect(dialog).toHaveTextContent(/Send images to cloud AI/);
+    fireEvent.click(screen.getByRole('button', { name: 'Keep local' }));
+    expect(window.electronAPI.aiProvider.acknowledgeCloud).not.toHaveBeenCalled();
+  });
+
   test('with consent to the frame text only, turning images on asks first', async () => {
     const latest = renderSection({ routing: CLOUD_ROUTING, consent: FRAME_CONSENT });
 

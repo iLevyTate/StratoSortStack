@@ -5,9 +5,10 @@ the problems each stage solves in chunking, embedding, retrieval speed and multi
 
 By default all processing is **local and in-process** (node-llama-cpp + Orama) and no data leaves
 the machine. If a user opts into a BYOK cloud provider, text analysis, chat and organization
-suggestions can be routed to it (see [`AI_PROVIDERS.md`](AI_PROVIDERS.md)); embeddings, search and
-the pixels of still images always stay local. When `captionVideoKeyframes` is on, cloud video
-analysis also sends up to four frames per video with its transcript.
+suggestions can be routed to it (see [`AI_PROVIDERS.md`](AI_PROVIDERS.md)). Embeddings and search
+stay local. With the corresponding consent, cloud analysis can also send still images when
+`sendImagesToCloud` is on and up to four frames per video with its transcript when
+`captionVideoKeyframes` is on. Both switches default to off.
 
 ---
 

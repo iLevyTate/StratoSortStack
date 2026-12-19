@@ -116,13 +116,15 @@ function CloudAIConsentModal({ provider, onAccept, onDecline }) {
           the OS prefers-color-scheme that dark: utilities compile to.
           Scrim/radius/shadow/border mirror the shared Modal panel (U-T7). */}
       <div
-        className="rounded-2xl shadow-2xl border border-border-soft max-w-lg w-full p-6"
+        className="rounded-2xl shadow-2xl border border-border-soft max-w-lg max-h-full overflow-y-auto w-full p-6"
         style={{ backgroundColor: 'var(--surface-raised)' }}
       >
         {/* Modal-title parity (same recipe as ui/Modal's Heading as="h2"
             variant="h4") — the consent overlay is a Modal-family dialog. */}
         <Heading as="h2" variant="h4" id="cloud-ai-consent-title" className="mb-3">
-          Enable cloud AI with {providerLabel}?
+          {provider
+            ? `Enable cloud AI with ${providerLabel}?`
+            : 'Allow images for future cloud analysis?'}
         </Heading>
 
         {/*
@@ -133,6 +135,12 @@ function CloudAIConsentModal({ provider, onAccept, onDecline }) {
         */}
         {/* --- BEGIN privacy-copy --- */}
         <div className="text-sm text-system-gray-700 space-y-2 mb-5">
+          {!provider && (
+            <p>
+              Analysis stays local until you choose a cloud provider for it. This switch lets that
+              provider receive images when you do.
+            </p>
+          )}
           <p>
             With cloud AI on, <strong>{providerLabel}</strong> receives the text of each file when
             it is analyzed, and again on every chat question: the passages, summaries and file paths
@@ -184,7 +192,11 @@ function CloudAIConsentModal({ provider, onAccept, onDecline }) {
             Keep local
           </Button>
           <Button variant="primary" onClick={handleAccept} disabled={submitting || isWorking}>
-            {submitting ? 'Recording…' : 'Enable cloud AI'}
+            {submitting
+              ? 'Recording…'
+              : provider
+                ? 'Enable cloud AI'
+                : 'Allow future image sharing'}
           </Button>
         </div>
       </div>
@@ -195,7 +207,7 @@ function CloudAIConsentModal({ provider, onAccept, onDecline }) {
 }
 
 CloudAIConsentModal.propTypes = {
-  provider: PropTypes.oneOf(['anthropic', 'openaiCompatible']).isRequired,
+  provider: PropTypes.oneOf(['anthropic', 'openaiCompatible']),
   onAccept: PropTypes.func.isRequired,
   onDecline: PropTypes.func.isRequired
 };

@@ -4,9 +4,9 @@
 /**
  * The three kinds of text work the AI router places. Each can be sent to its
  * own provider (ai.routing.perOperation[id]); an operation with no entry
- * follows ai.routing.default. Embeddings, search, speech-to-text and the
- * pixels of still images stay on the machine. Video frames follow Analysis,
- * and only when "Describe video keyframes" is on. `sends` is the
+ * follows ai.routing.default. Embeddings, search and speech-to-text stay on
+ * the machine. Still images and video frames follow Analysis only with
+ * their respective switches and consent. `sends` is the
  * plain-language statement of what leaves the machine when the operation
  * resolves to a cloud provider.
  * @type {ReadonlyArray<{ id: 'analyze' | 'chat' | 'suggest', label: string, sends: string }>}
@@ -66,8 +66,8 @@ function consentVersionOf(consent) {
  * Embeddings always use the local embedding model. Speech-to-text stays
  * local because the cloud APIs used here do not accept audio. Video frames
  * are sent with the transcript when Analysis is a cloud provider and
- * "Describe video keyframes" is on. Still images are analyzed by the local
- * vision model, but the text read from them travels with chat.
+ * "Describe video keyframes" is on with frame consent. Still images need
+ * their own switch and consent. Text read from them can travel with chat.
  */
 const AI_CLOUD_ROUTING_SCOPE_DETAIL =
   'The default covers analysis and reanalysis, every Knowledge OS chat question, and organization suggestions. Each of the three can be sent to a different provider below. Analysis sends documents, audio transcripts and, when "Describe video keyframes" is on, up to four video frames with the transcript, plus each image when "Send images to cloud AI" is on. Chat sends the matching passages, summaries and paths, including text read from images. Speech-to-text, embeddings and search stay on your machine, and the pixels of still images stay there too unless "Send images to cloud AI" is on.';
