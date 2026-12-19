@@ -143,6 +143,14 @@ describe('findClosestFolderGroup', () => {
     expect(findClosestFolderGroup([held('a.xlsx', 'excel GSc')], resolve, FOLDERS)).toBeNull();
   });
 
+  test('does not offer a rejected match again as a bulk destination', () => {
+    const rejected = held('a.xlsx', 'excel GSc');
+    rejected.routing.engine.reviewReason = 'unconfirmed';
+    expect(
+      findClosestFolderGroup([rejected, held('b.xlsx', 'excel GSc')], resolve, FOLDERS)
+    ).toBeNull();
+  });
+
   test('ignores files that are not held, folders that no longer exist and Uncategorized', () => {
     const routed = {
       path: '/in/x.xlsx',

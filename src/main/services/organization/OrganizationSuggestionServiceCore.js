@@ -69,6 +69,7 @@ const {
 } = require('./suggestionRanker');
 const {
   decideRouting,
+  needsTextCheck,
   CONFIDENT_CONTENT_SCORE,
   AMBIGUOUS_MARGIN,
   ROUTING_BASIS
@@ -995,10 +996,13 @@ class OrganizationSuggestionServiceCore {
       // "could be enhanced" for this file is an idea, never a destination, and
       // a file no folder fits confidently needs review: it goes to the default
       // folder, or stays unassigned when there is none.
-      // Only a label that counts as evidence is checked against the text.
-      const textMatches = labelsCanAbstain(normalizedFile.analysis?.model)
-        ? await this.getTextFolderMatches(normalizedFile, smartFolders)
-        : [];
+      // Reuse stored chunk vectors for label agreement and for summary
+      // matches that might be contradicted by the catch-all.
+      const textMatches =
+        labelsCanAbstain(normalizedFile.analysis?.model) ||
+        semanticMatches.some((match) => needsTextCheck(match.score))
+          ? await this.getTextFolderMatches(normalizedFile, smartFolders)
+          : [];
       const decision = decideRouting({
         file: normalizedFile,
         ranked: rankedSuggestions,
@@ -1671,6 +1675,7 @@ class OrganizationSuggestionServiceCore {
           folder: smartFolder.name,
           path: smartFolder.path,
           folderId: smartFolder.id,
+          isDefault: smartFolder.isDefault === true,
           score: Number(match.score || 0)
         });
       }

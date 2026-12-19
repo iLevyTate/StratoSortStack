@@ -39,7 +39,7 @@ import { toCanonicalPath } from '../../utils/canonicalPath';
  * @property {string|null} explanation
  * @property {EngineCandidate[]} alternatives
  * @property {boolean} [needsReview] - no Smart Folder is a confident match
- * @property {string|null} [reviewReason] - no_match, weak_match or ambiguous
+ * @property {string|null} [reviewReason] - no_match, weak_match, unconfirmed or ambiguous
  * @property {string|null} [reviewClosest] - name of the closest Smart Folder
  * @property {number|null} [reviewClosestScore] - its content score, 0..1
  * @property {number|null} [reviewRunnerUpScore] - the next folder's content score, 0..1

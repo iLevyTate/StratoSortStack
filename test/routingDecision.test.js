@@ -189,6 +189,97 @@ describe('the analysis label agrees with the content', () => {
     expect(decide({ category: 'Uncategorized', model: ABSTAINS }).needsReview).toBe(true);
   });
 
+  const summaryA = () => [s(A, 0.61, 'semantic'), s(B, 0.49, 'semantic')];
+  const rejects = { category: 'Uncategorized', model: ABSTAINS };
+  const catchAllFirst = [
+    { folder: UNC.name, score: 0.6 },
+    { folder: A.name, score: 0.55 }
+  ];
+
+  test('a moderate summary match does not overrule a trusted no-folder answer', () => {
+    expect(decide(rejects, summaryA(), [])).toMatchObject({
+      needsReview: true,
+      reason: 'unconfirmed',
+      best: { folder: 'Alpha', score: 0.61 }
+    });
+    const override = { ...rejects, category: 'Alpha', categorySource: 'embedding_override' };
+    expect(
+      decide({ ...override, llmOriginalCategory: 'Uncategorized' }, summaryA()).needsReview
+    ).toBe(true);
+    expect(decide(override, summaryA()).basis).toBe('content_match');
+  });
+
+  test('a missing, guessed or unreliable label does not veto a match', () => {
+    for (const analysis of [
+      {},
+      { ...rejects, _isFallback: true },
+      { ...rejects, model: NEVER_ABSTAINS }
+    ]) {
+      expect(decide(analysis, summaryA(), []).basis).toBe('content_match');
+    }
+  });
+
+  test('the catch-all can contradict a summary even for a model that always picks a folder', () => {
+    const label = { category: 'Alpha', model: NEVER_ABSTAINS };
+    expect(decide(label, summaryA(), catchAllFirst).reason).toBe('unconfirmed');
+    expect(
+      decide(label, summaryA(), [
+        { folder: A.name, score: 0.63 },
+        { folder: UNC.name, score: 0.6 }
+      ]).needsReview
+    ).toBe(true);
+    expect(
+      decide(label, summaryA(), [
+        { folder: A.name, score: 0.63 },
+        { folder: B.name, score: 0.61 },
+        { folder: UNC.name, score: 0.4 }
+      ]).basis
+    ).toBe('content_match');
+  });
+
+  test('a clear match survives a different label or a missing text index', () => {
+    expect(decide({ category: 'Beta', model: ABSTAINS }, summaryA(), []).basis).toBe(
+      'content_match'
+    );
+    expect(decide(rejects, [s(A, 0.8, 'semantic')], []).basis).toBe('content_match');
+  });
+
+  test('a conflicting summary cannot slip through the second-ranked content path', () => {
+    const sources = [s(B, 0.8, 'strategy'), ...summaryA()];
+    expect(decide(rejects, sources, catchAllFirst).needsReview).toBe(true);
+  });
+
+  test('a cluster or direct recommendation can still independently clear the bar', () => {
+    for (const source of ['cluster', 'llm']) {
+      const confirmed = [...summaryA(), s(A, 0.58, source)];
+      expect(decide(rejects, confirmed, catchAllFirst).basis).toBe('content_match');
+      const weak = [...summaryA(), s(A, 0.46, source)];
+      expect(decide(rejects, weak, catchAllFirst).needsReview).toBe(true);
+    }
+  });
+
+  test('a renamed catch-all is recognized by its flag', () => {
+    const text = [
+      { folder: 'Other files', score: 0.62, isDefault: true },
+      { folder: A.name, score: 0.58 }
+    ];
+    expect(decide({}, summaryA(), text).reason).toBe('unconfirmed');
+  });
+
+  test('learned choices and explicit file type rules still apply', () => {
+    const learned = [s(A, 0.61, 'semantic', { method: 'learned_correction' })];
+    expect(decide(rejects, learned, catchAllFirst).basis).toBe('learned');
+    const decision = decideRouting({
+      file: file(rejects, 'memo.pdf'),
+      ranked: summaryA(),
+      sourceSuggestions: summaryA(),
+      smartFolders: [...FOLDERS, DOCS],
+      textMatches: catchAllFirst
+    });
+    expect(decision.basis).toBe('name_match');
+    expect(decision.candidate.folder).toBe('Documents');
+  });
+
   test('needs review when the label is a filename guess', () => {
     const decision = decide({ category: 'Alpha', model: ABSTAINS, _isFallback: true });
     expect(decision.needsReview).toBe(true);

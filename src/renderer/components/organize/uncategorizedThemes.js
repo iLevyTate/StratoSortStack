@@ -226,7 +226,7 @@ export function findClosestFolderGroup(files, resolveDestination, smartFolders) 
   const groups = new Map();
   for (const file of Array.isArray(files) ? files : []) {
     const routing = resolveDestination(file);
-    if (routing?.source !== 'review') continue;
+    if (routing?.source !== 'review' || routing.engine?.reviewReason === 'unconfirmed') continue;
     const name = normalize(routing.engine?.reviewClosest);
     if (!name || !leadsClearly(routing.engine)) continue;
     const folder = folders.find((candidate) => normalize(candidate.name) === name);
