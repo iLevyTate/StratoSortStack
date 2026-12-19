@@ -8,7 +8,8 @@ and your rights with respect to it.
 
 If you have read nothing else, the short version is: **StratoSort is local-first by design. Your
 files, the analyses we generate from them, and the search index we build all live on your machine.
-Nothing is sent to a server we operate.**
+Nothing is sent to a server we operate.** If you opt into cloud AI, your chosen provider receives
+content for the operations you route to it. See [Network behavior](#3-network-behavior).
 
 ---
 
@@ -104,10 +105,12 @@ StratoSort is designed to operate without network access after first run.
   provider unless you route that one operation elsewhere in Settings → AI Provider; per-folder
   overrides apply to analysis. Video analysis sends up to four frames of each video with its
   transcript, but only when "Describe video keyframes" is on and you have accepted the consent text
-  that mentions video frames; with that setting off, no frames are extracted or sent. Embeddings —
-  the data structure that powers search — and the pixels of still images always stay local
-  regardless of provider configuration (text read from images can still be sent by chat, as above).
-  See `docs/AI_PROVIDERS.md` for the full configuration surface.
+  that mentions video frames. With that setting off, no frames are extracted or sent.
+- **Still images.** Image analysis can send the image itself to your provider only if you route
+  analysis to that provider, turn on **Send images to cloud AI** and accept the consent notice
+  covering images. The switch is off by default. With it off, cloud chat can still send text read
+  from images. Embeddings and the search index stay local. See
+  [Cloud AI Providers](docs/AI_PROVIDERS.md) for details.
 - **Optional MCP server.** If you enable the Model Context Protocol server in Settings, the
   application listens on `127.0.0.1` (loopback only) for local MCP clients on your machine.
   Connections from the public internet are not accepted. The server is bearer-token authenticated

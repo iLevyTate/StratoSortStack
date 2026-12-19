@@ -558,6 +558,7 @@ async function analyzeMediaFile(filePath, dependencies = {}, options = {}) {
       const framesForCloud = pickEvenlySpaced(keyframes, 4);
       cloudAnalysis = await analyzeVideoWithCloud({
         provider: cloudProvider,
+        smartFolderId,
         fileName,
         transcript: transcriptOnlyForLlm,
         frames: framesForCloud,

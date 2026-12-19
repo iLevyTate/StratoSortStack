@@ -53,8 +53,7 @@ function CloudContentSection({ settings, setSettings }) {
   const imageConsentCurrent = useAppSelector((s) =>
     hasAcknowledgedCloudAI(s, IMAGE_CONSENT_VERSION)
   );
-  // Provider named in the consent dialog before images may be sent.
-  const [pendingImageConsent, setPendingImageConsent] = useState(null);
+  const [pendingImageConsent, setPendingImageConsent] = useState(false);
 
   const updateSetting = useCallback(
     (key, value) => {
@@ -86,7 +85,7 @@ function CloudContentSection({ settings, setSettings }) {
   // same consent again before any image is sent.
   const handleImageToggle = (checked) => {
     if (checked === true && !imageConsentCurrent) {
-      setPendingImageConsent(cloudAnalysisProvider || 'anthropic');
+      setPendingImageConsent(true);
       return;
     }
     updateSetting('sendImagesToCloud', checked === true);
@@ -133,12 +132,12 @@ function CloudContentSection({ settings, setSettings }) {
 
       {pendingImageConsent && (
         <CloudAIConsentModal
-          provider={pendingImageConsent}
+          provider={cloudAnalysisProvider}
           onAccept={() => {
-            setPendingImageConsent(null);
+            setPendingImageConsent(false);
             updateSetting('sendImagesToCloud', true);
           }}
-          onDecline={() => setPendingImageConsent(null)}
+          onDecline={() => setPendingImageConsent(false)}
         />
       )}
 

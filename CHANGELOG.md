@@ -12,6 +12,23 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [5.5.3] - 2026-12-19
+
+### Fixed
+
+- **Image and video uploads recheck your choices before sending.** If you turn off image sharing or
+  video keyframes, change providers or switch analysis to local while a file is being prepared,
+  StratoSort skips that upload. This cannot recall a request that has already started.
+- The image consent dialog no longer names Anthropic when analysis is local. You can scroll the
+  dialog on smaller screens to reach both buttons.
+- The privacy and setup guides now explain the separate switches and consent for sending still
+  images and video frames to cloud AI. Both switches remain off by default.
+
+### Changed
+
+- Updated tar, Framer Motion, Lucide and build dependencies. Manual packaging workflows now validate
+  their inputs before building.
+
 ## [5.5.2] - 2026-12-18
 
 ### Fixed
@@ -2016,7 +2033,8 @@ notes.
 Note: versions before 5.0.0 were released from predecessor repositories whose tags are not part of
 this repository's history, so they are listed without links.
 
-[Unreleased]: https://github.com/iLevyTate/StratoSortStack/compare/v5.5.2...HEAD
+[Unreleased]: https://github.com/iLevyTate/StratoSortStack/compare/v5.5.3...HEAD
+[5.5.3]: https://github.com/iLevyTate/StratoSortStack/compare/v5.5.2...v5.5.3
 [5.5.2]: https://github.com/iLevyTate/StratoSortStack/compare/v5.5.1...v5.5.2
 [5.5.1]: https://github.com/iLevyTate/StratoSortStack/compare/v5.5.0...v5.5.1
 [5.5.0]: https://github.com/iLevyTate/StratoSortStack/compare/v5.4.2...v5.5.0

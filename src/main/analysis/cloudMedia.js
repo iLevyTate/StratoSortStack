@@ -21,6 +21,7 @@ const logger = createLogger('CloudMedia');
  * @returns {Promise<any | null>}
  */
 async function resolveCloudFrameProvider(smartFolderId) {
+  if (!mediaSettingEnabled('captionVideoKeyframes')) return null;
   try {
     const { getActiveAiRouter } = require('../ipc/aiProvider');
     const router = typeof getActiveAiRouter === 'function' ? getActiveAiRouter() : null;
@@ -52,9 +53,14 @@ async function resolveCloudFrameProvider(smartFolderId) {
  * @returns {boolean}
  */
 function sendImagesToCloudSetting() {
+  return mediaSettingEnabled('sendImagesToCloud');
+}
+
+/** @param {'sendImagesToCloud' | 'captionVideoKeyframes'} key */
+function mediaSettingEnabled(key) {
   try {
     const { getInstance: getSettingsService } = require('../services/SettingsService');
-    return getSettingsService()?.getAll?.()?.sendImagesToCloud === true;
+    return getSettingsService()?.getAll?.()?.[key] === true;
   } catch {
     return false;
   }
@@ -148,6 +154,7 @@ function getCache() {
  * the analysis cache instead of paying for a second upload.
  * @param {{
  *   provider: { id?: string, _model?: string, analyze: Function },
+ *   smartFolderId?: string | null,
  *   fileName: string,
  *   transcript: string,
  *   frames: Array<{ framePath?: string }>,
@@ -159,6 +166,7 @@ function getCache() {
  */
 async function analyzeVideoWithCloud({
   provider,
+  smartFolderId,
   fileName,
   transcript,
   frames,
@@ -209,6 +217,10 @@ async function analyzeVideoWithCloud({
   }
 
   try {
+    // Recheck the switch, consent and exact provider after frame extraction
+    // and file reads. A new provider can have the same id but a different URL.
+    if ((await resolveCloudFrameProvider(smartFolderId)) !== provider) return null;
+    if (signal?.aborted) throw cancelledError();
     const result = await provider.analyze(
       buildVideoPrompt({ fileName, transcript, smartFolders }),
       {

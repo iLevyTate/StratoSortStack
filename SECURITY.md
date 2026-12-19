@@ -2,7 +2,7 @@
 
 <p align="center">
   <img src="https://img.shields.io/badge/security-priority-red?style=flat-square" alt="Security Priority" />
-  <img src="https://img.shields.io/badge/local--only-no%20cloud-green?style=flat-square" alt="Local Only" />
+  <img src="https://img.shields.io/badge/AI-local%20by%20default-green?style=flat-square" alt="AI runs locally by default" />
 </p>
 
 ## Supported Versions
@@ -18,14 +18,16 @@ Security fixes land in the latest minor release line. Older lines are not back-p
 
 StratoSort is designed with security and privacy as core principles:
 
-- **Local-First Processing.** All AI analysis happens locally, in-process. No data is sent to a
-  server we operate.
+- **Local-first processing.** AI runs locally by default. If you opt into a cloud provider, it
+  receives content for the operations you route to it. [Cloud AI Providers](docs/AI_PROVIDERS.md)
+  explains the separate controls for still images and video frames.
 - **Local search index contains document text.** To power semantic search and chat citations, the
   on-device index (Orama) stores extracted text of analyzed documents in chunks, alongside
   embeddings, file names, keywords, and tags. This data lives only under the user's application data
-  directory, is never transmitted, and is deleted when the index is rebuilt from scratch or the
-  application data directory is removed. Users indexing sensitive material should treat that
-  directory with the same care as the documents themselves (e.g. full-disk encryption).
+  directory. Cloud chat can send matching passages to your provider. The index itself stays local
+  and is deleted when the index is rebuilt from scratch or the application data directory is
+  removed. Users indexing sensitive material should treat that directory with the same care as the
+  documents themselves (e.g. full-disk encryption).
 - **Hardened Electron runtime.** Sandbox enabled, context isolation enabled, `nodeIntegration`
   disabled, `webviewTag` disabled, sender origin validated on every IPC invocation.
 - **Strict Content Security Policy.** `script-src 'self'` (no `unsafe-eval`); inline-style hashes
@@ -112,7 +114,7 @@ the maintainers’ key in an initial advisory-only message. The project may publ
 
 ### Network
 
-- StratoSort runs entirely in-process for AI and vector search
+- Vector search runs locally. AI also runs locally unless you choose another provider.
 - No telemetry or analytics are ever sent. The only outbound requests are: HTTPS update-metadata
   checks when `autoUpdateCheck` is enabled (on by default; disable in Settings → Application); AI
   model downloads from Hugging Face — the default text and embedding models download automatically
@@ -146,7 +148,7 @@ the maintainers’ key in an initial advisory-only message. The project may publ
 
 ## Security Updates
 
-Security updates will be released as patch versions (e.g., 5.5.3, 5.5.4) and announced via:
+Security updates will be released as patch versions (e.g., 5.5.4, 5.5.5) and announced via:
 
 - GitHub Releases
 - In-app update notifications (if auto-update is enabled)
@@ -158,4 +160,4 @@ Contributors who report valid security issues will be acknowledged here (with pe
 
 ---
 
-_Last updated: 2026-12-18 — applies to StratoSort Stack 5.5.2._
+_Last updated: 2026-12-19 — applies to StratoSort Stack 5.5.3._

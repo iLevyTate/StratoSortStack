@@ -26,6 +26,10 @@ const mockRouter = {
 jest.mock('../../../src/main/ipc/aiProvider', () => ({
   getActiveAiRouter: () => mockRouter
 }));
+const mockSettings = { captionVideoKeyframes: true };
+jest.mock('../../../src/main/services/SettingsService', () => ({
+  getInstance: () => ({ getAll: () => mockSettings })
+}));
 
 const { analyzeMediaFile } = require('../../../src/main/analysis/mediaAnalysis');
 
@@ -65,6 +69,7 @@ function cloudProvider() {
 }
 
 beforeEach(() => {
+  mockSettings.captionVideoKeyframes = true;
   mockRouter.frameConsent = true;
   mockRouter.provider = cloudProvider();
   mockRouter.choose.mockClear();
@@ -106,6 +111,36 @@ describe('cloud video frames', () => {
     expect(captionImage).toHaveBeenCalled();
     expect(analyzeTextWithLlama).toHaveBeenCalledTimes(1);
   });
+
+  test.each(['switch', 'consent', 'provider'])(
+    'rechecks the %s after extracting frames before sending them',
+    async (change) => {
+      const original = mockRouter.provider;
+      const extractKeyframes = async (...args) => {
+        const frames = await frameWriter()(...args);
+        if (change === 'switch') mockSettings.captionVideoKeyframes = false;
+        if (change === 'consent') mockRouter.frameConsent = false;
+        if (change === 'provider') mockRouter.provider = cloudProvider();
+        return frames;
+      };
+      const analyzeTextWithLlama = jest.fn(async () => ({ category: 'Work', confidence: 70 }));
+
+      await analyzeMediaFile(
+        '/mock/meeting.mp4',
+        {
+          whisperService: fakeWhisper(),
+          analyzeTextWithLlama,
+          extractKeyframes,
+          captionImage: null
+        },
+        { captionKeyframes: true, smartFolderId: 'work', bypassCache: true }
+      );
+
+      expect(original.analyze).not.toHaveBeenCalled();
+      expect(mockRouter.provider.analyze).not.toHaveBeenCalled();
+      expect(analyzeTextWithLlama).toHaveBeenCalledTimes(1);
+    }
+  );
 
   test('with the setting on and current consent, up to four frames go to the provider', async () => {
     const extractKeyframes = frameWriter();

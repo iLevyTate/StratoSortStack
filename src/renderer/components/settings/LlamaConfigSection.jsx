@@ -167,7 +167,7 @@ function LlamaConfigSection({
   return (
     <SettingsCard
       title="Local AI engine"
-      description="StratoSort uses on-device AI for complete privacy. No data leaves your computer."
+      description="These settings control the local AI model. Check AI Provider to see which tasks run locally and which send content to a provider."
       headerAction={
         <div className="flex flex-wrap items-center gap-compact">
           <StatusBadge variant={healthBadge.variant} className="whitespace-nowrap">

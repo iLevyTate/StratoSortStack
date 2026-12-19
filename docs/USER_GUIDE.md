@@ -266,8 +266,10 @@ Open **Settings**. Use **Simple** unless you need model, retrieval, or diagnosti
   suggestions use it; each of the three can be sent to a different provider, or kept local.
 - Audio and video analysis follow the Analysis provider: speech is still transcribed on your machine
   and the transcript is sent. A video also sends up to four frames, but only when "Describe video
-  keyframes" is on and you have accepted the current consent text. The pixels of still images stay
-  local.
+  keyframes" is on and you have accepted the notice covering frames.
+- To send still images to a cloud Analysis provider, enable **Send images to cloud AI** and accept
+  the notice covering images. This is off by default. Cloud chat may still send text read from
+  images. See [Cloud AI Providers](AI_PROVIDERS.md#still-images).
 - Anthropic or any OpenAI-compatible endpoint (OpenAI, Ollama, LM Studio, vLLM, …).
 - Per-operation and per-Smart-Folder routing; a monthly spend cap per provider; self-hosted URLs
   count as $0.
