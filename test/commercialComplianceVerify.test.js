@@ -154,6 +154,24 @@ describe('bundled renderer dependency closure', () => {
     expect(byName.shared).not.toHaveProperty('bundledRenderer');
   });
 
+  test('the checked-in inventory tracks exact versions and delivery of direct packages', () => {
+    const { dependencies } = jest.requireActual('../docs/commercial-use-inventory.json');
+    const rows = new Map(dependencies.map((row) => [row.packageName, row]));
+    const bundled = resolveBundledRendererClosure(packageLock);
+    for (const group of ['dependencies', 'devDependencies']) {
+      for (const name of Object.keys(packageJson[group])) {
+        const path = `node_modules/${name}`;
+        expect(rows.get(name)).toMatchObject({
+          packageName: name,
+          version: packageLock.packages[path].version,
+          directRuntime: group === 'dependencies',
+          directDev: group === 'devDependencies'
+        });
+        expect(Boolean(rows.get(name).bundledRenderer)).toBe(bundled.has(path));
+      }
+    }
+  });
+
   test('every BUNDLED_RENDERER_DEPS entry is a devDependency present in the real lockfile', () => {
     for (const name of BUNDLED_RENDERER_DEPS) {
       expect(packageJson.devDependencies).toHaveProperty(name);
