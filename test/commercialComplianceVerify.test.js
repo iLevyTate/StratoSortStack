@@ -189,6 +189,17 @@ describe('bundled renderer dependency closure', () => {
     expect(() => resolveBundledRendererClosure({ packages: withoutReact })).toThrow(/react/);
   });
 
+  test('the production license report includes the installed Lucide renderer package', () => {
+    const inventory = jest.requireActual('../docs/commercial-use-inventory.json');
+    const lucide = jest.requireActual('lucide-react/package.json');
+    const { packages } = buildProductionLicenses(inventory);
+
+    expect(packages[`${lucide.name}@${lucide.version}`]).toMatchObject({
+      license: lucide.license,
+      bundledRenderer: true
+    });
+  });
+
   test('production license report ships runtime rows plus the bundled closure only', () => {
     const report = {
       generatedAt: '2026-01-01T00:00:00.000Z',
