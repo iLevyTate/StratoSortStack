@@ -103,6 +103,43 @@ test('a folder named after the file type is a name match, capped below auto-move
   expect(decision.nameMatch).toEqual({ kind: 'type', value: 'Documents' });
 });
 
+describe('explicit extension rules', () => {
+  const prints = { ...B, description: 'Any .stl, .3mf or .obj file' };
+  const semantic = s(A, 0.69, 'semantic');
+  const decide = (folders, name = 'part.stl', ranked = [semantic]) =>
+    decideRouting({
+      file: file({ category: A.name, confidence: 96 }, name),
+      ranked,
+      sourceSuggestions: [semantic],
+      smartFolders: [...folders, UNC],
+      useLabels: false
+    });
+
+  test.each([
+    [prints, 'part.STL'],
+    [{ ...B, keywords: ['pine'] }, 'strategy.pine']
+  ])('a specific rule in %j outranks competing content for %s', (folder, name) => {
+    const result = decide([A, folder], name);
+    expect(result.candidate.folder).toBe(B.name);
+    expect(result.basis).toBe('name_match');
+    expect(result.candidate.confidence).toBe(NAME_ONLY_MAX_CONFIDENCE);
+  });
+
+  test('a learned correction still outranks an explicit extension', () => {
+    const correction = { ...semantic, method: 'learned_correction' };
+    expect(decide([A, prints], 'part.stl', [correction]).basis).toBe('learned');
+  });
+
+  test('guesses, generic buckets and unresolved claims cannot override content', () => {
+    expect(decide([A, { ...B, name: '3D Prints' }]).candidate.folder).toBe(A.name);
+    expect(decide([A, { ...DOCS, description: 'All .pdf' }], 'x.pdf').candidate.folder).toBe(
+      A.name
+    );
+    const extra = { ...B, id: 'c', name: 'Gamma', path: '/Gamma', description: 'Store .stl' };
+    expect(decide([A, prints, extra]).candidate.folder).toBe(A.name);
+  });
+});
+
 test('labels only name a folder when the routing mode ranks by them', () => {
   const named = file({ category: 'Alpha', vendor: 'Beta' });
   expect(findNameMatch(named, FOLDERS, { useLabels: false })).toBeNull();

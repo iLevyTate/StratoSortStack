@@ -102,7 +102,7 @@ function OrganizePhase() {
   const [focusFileIndex, setFocusFileIndex] = React.useState(null);
   const [previewPlan, setPreviewPlan] = React.useState(null);
   const [isPreviewing, setIsPreviewing] = React.useState(false);
-  const previewInFlightRef = useRef(false);
+  const previewInFlightRef = useRef(null);
   const { revealFile } = useFileActions();
 
   const {
@@ -550,8 +550,9 @@ function OrganizePhase() {
     (selectedFiles.size > 0 ? selectedFiles.size : readyFilesCount) - inPlaceForMove.skipped
   );
   // Why both Move buttons are off: the page's and the bulk bar's.
-  const moveBlockedReason =
-    inPlaceForMove.undecided > 0
+  const moveBlockedReason = isRanking
+    ? 'Checking destination folders…'
+    : inPlaceForMove.undecided > 0
       ? 'Choose what happens to the files already in their folder first.'
       : null;
   const [progressLinger, setProgressLinger] = React.useState(false);
@@ -641,6 +642,7 @@ function OrganizePhase() {
   // own file operation, not new AI work. The gate applies to Analyze and
   // Reanalyze, where inference actually runs.
   const handleOrganizeClick = useCallback(() => {
+    if (moveBlockedReason) return;
     if (selectedFiles.size > 0) {
       approveSelectedFiles();
     } else {
@@ -648,17 +650,28 @@ function OrganizePhase() {
     }
   }, [
     selectedFiles.size,
+    moveBlockedReason,
     approveSelectedFiles,
     handleOrganizeFiles,
     moveAfterStaleCheck,
     unprocessedFiles
   ]);
 
+  // A new ranking replaces destinations. Discard both an open plan and
+  // any late disk check for the previous destinations.
+  useEffect(() => {
+    if (!isRanking) return;
+    previewInFlightRef.current = null;
+    setIsPreviewing(false);
+    setPreviewPlan(null);
+  }, [isRanking]);
+
   // The plan checks every file on disk, so a large queue takes a moment: the
   // button shows it is working, and a second press waits for the first.
   const handlePreviewClick = useCallback(async () => {
-    if (previewInFlightRef.current) return;
-    previewInFlightRef.current = true;
+    if (isRanking || previewInFlightRef.current) return;
+    const request = Symbol();
+    previewInFlightRef.current = request;
     setIsPreviewing(true);
     try {
       const filesToProcess =
@@ -666,6 +679,7 @@ function OrganizePhase() {
           ? unprocessedFiles.filter((f) => selectedFiles.has(toCanonicalPath(f.path)))
           : unprocessedFiles;
       const plan = await handlePreviewOrganize(filesToProcess);
+      if (previewInFlightRef.current !== request) return;
       if (!plan) {
         addNotification(
           'None of these files has a destination yet, so there is nothing to preview.',
@@ -679,6 +693,7 @@ function OrganizePhase() {
       // toast did not say where anything would go.
       setPreviewPlan(plan);
     } catch (error) {
+      if (previewInFlightRef.current !== request) return;
       addNotification(
         `The preview could not be built: ${error?.message || 'unknown error'}`,
         'error',
@@ -686,10 +701,12 @@ function OrganizePhase() {
         'organize-preview'
       );
     } finally {
-      previewInFlightRef.current = false;
-      setIsPreviewing(false);
+      if (previewInFlightRef.current === request) {
+        previewInFlightRef.current = null;
+        setIsPreviewing(false);
+      }
     }
-  }, [selectedFiles, unprocessedFiles, handlePreviewOrganize, addNotification]);
+  }, [selectedFiles, unprocessedFiles, handlePreviewOrganize, addNotification, isRanking]);
 
   // Refresh the smart-folder list after the user creates a folder inline.
   // useLoadInitialData only fetches when the list is empty; this fetches
@@ -1064,7 +1081,9 @@ function OrganizePhase() {
                 <Text variant="tiny" className="text-system-gray-500">
                   {isOrganizing
                     ? 'Destinations update as each file lands. You can cancel or pause below.'
-                    : `${readyFilesCount} file${readyFilesCount !== 1 ? 's' : ''} ready to move. You can still undo after the batch finishes.`}
+                    : isRanking
+                      ? 'Checking destination folders…'
+                      : `${readyFilesCount} file${readyFilesCount !== 1 ? 's' : ''} ready to move. You can still undo after the batch finishes.`}
                 </Text>
               </div>
               {!isOrganizing && !isPaused ? (
@@ -1074,7 +1093,9 @@ function OrganizePhase() {
                     variant="secondary"
                     size="md"
                     disabled={
-                      (selectedFiles.size === 0 ? readyFilesCount === 0 : false) || isOrganizing
+                      (selectedFiles.size === 0 ? readyFilesCount === 0 : false) ||
+                      isOrganizing ||
+                      isRanking
                     }
                     isLoading={isPreviewing}
                   >
@@ -1088,7 +1109,7 @@ function OrganizePhase() {
                     disabled={
                       (selectedFiles.size === 0 ? readyFilesCount === 0 : false) ||
                       isOrganizing ||
-                      inPlaceForMove.undecided > 0 ||
+                      Boolean(moveBlockedReason) ||
                       moveCount === 0
                     }
                     title={moveBlockedReason || undefined}

@@ -109,8 +109,8 @@ function makeService(textHits) {
   return { service, vectorDb };
 }
 
-const suggest = (service, file) =>
-  service.getSuggestionsForFile(file, FOLDERS, {
+const suggest = (service, file, folders = FOLDERS) =>
+  service.getSuggestionsForFile(file, folders, {
     skipSmartFolderEmbeddings: true,
     skipGeneration: true,
     skipImprovementCandidates: true,
@@ -180,6 +180,24 @@ test.each([ABSTAINS, ALWAYS_NAMES_A_FOLDER])(
     expect(result.explanation).toContain('Invoices');
   }
 );
+
+test('the catch-all can contradict a summary even below the first eight text matches', async () => {
+  const extras = Array.from({ length: 9 }, (_, i) => ({
+    id: `other-${i}`,
+    name: `Other ${i}`,
+    path: `/library/other-${i}`
+  }));
+  const folders = [INVOICES, RECEIPTS, ...extras, UNCATEGORIZED];
+  const hits = folders.map((folder, i) => textHit(folder, 0.59 - i * 0.004));
+  const { service, vectorDb } = makeService([]);
+  vectorDb.queryFoldersByFileText.mockImplementation(async (_, k) => hits.slice(0, k));
+  vectorDb.queryFolders.mockResolvedValue([textHit(INVOICES, 0.59), textHit(RECEIPTS, 0.48)]);
+
+  const result = await suggest(service, statement(ABSTAINS), folders);
+
+  expect(result.needsReview).toBe(true);
+  expect(result.routingDecision.reason).toBe('unconfirmed');
+});
 
 test('a failed text lookup leaves the file for review', async () => {
   const { service, vectorDb } = makeService([]);

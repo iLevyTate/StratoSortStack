@@ -98,9 +98,14 @@ content against these descriptions to decide where it fits best.
 
 ### Writing folder descriptions
 
-The AI reads each folder's name and description, and nothing else, to decide where a file goes, so a
-few words of description decide where many files land. It is normal to find a description too vague
-only after seeing where files land; that is what the sample below is for.
+Organize uses each folder's name, description and keywords to match files. Setup keeps the
+description you save. If you leave it blank, the app may suggest one in the background. When you
+rewrite a description, the app clears keywords carried over from the old wording.
+
+If a particular file type always belongs in one folder, include its extension with a dot. For
+example, “Ready to slice .stl and .3mf models” gives that folder priority over a prediction. Keep
+each extension in one specific folder to avoid competing rules. Your choice on a file's card still
+takes priority.
 
 What to include:
 
@@ -141,6 +146,11 @@ It asks again only after you change a folder's name, description or location.
 
 When you change a Smart Folder, **Organize** ranks the files waiting there again with the current
 folders, without analyzing them again. Most files get a current folder that way.
+
+After **Analyze again**, Organize refreshes the suggestions for those files. **Preview** and
+**Move** become available when the new destinations are ready. If a summary points to a folder but
+the file's own text fits **Uncategorized** almost as well, the file may show **Needs review**. Check
+its destination before moving the batch.
 
 Some files can still point to a folder picked from your old Smart Folders: the folder the analysis
 picked when nothing else ranks the file. StratoSort does not move those unnoticed. **Organize**

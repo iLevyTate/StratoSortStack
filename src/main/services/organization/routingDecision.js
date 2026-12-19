@@ -36,7 +36,7 @@ const path = require('path');
 const { THRESHOLDS } = require('../../../shared/performanceConstants');
 const {
   findSmartFolderNamedByLabel,
-  findSmartFolderForExtension,
+  findExtensionMatch,
   isDefaultCategoryName
 } = require('../../../shared/categoryFolderMatching');
 const { isFallbackAnalysis } = require('../../../shared/analysisProvenance');
@@ -232,7 +232,7 @@ function bestOtherContentScore(contentScores, suggestion) {
  * @param {any} file
  * @param {any[]} smartFolders
  * @param {{ useLabels?: boolean }} [options]
- * @returns {{ folder: any, kind: 'extension'|'label'|'type', field?: string, value?: string } | null}
+ * @returns {{ folder: any, kind: 'extension'|'label'|'type', field?: string, value?: string, explicit?: boolean } | null}
  */
 function findNameMatch(file, smartFolders, { useLabels = true } = {}) {
   const folders = (Array.isArray(smartFolders) ? smartFolders : []).filter(
@@ -244,8 +244,8 @@ function findNameMatch(file, smartFolders, { useLabels = true } = {}) {
     .replace(/^\./, '')
     .toLowerCase();
 
-  const claimed = extension ? findSmartFolderForExtension(extension, folders) : null;
-  if (claimed) return { folder: claimed, kind: 'extension', value: extension };
+  const claimed = extension ? findExtensionMatch(extension, folders) : null;
+  if (claimed) return { ...claimed, kind: 'extension', value: extension };
 
   const analysis = file?.analysis && typeof file.analysis === 'object' ? file.analysis : {};
   // A fallback analysis guessed its label from the file name, and an
@@ -454,15 +454,24 @@ function decideRouting({
   });
 
   const top = candidates[0] || null;
+  // A specific extension rule is part of the user's folder definition.
+  // Saved corrections still win, inferred type matches stay below content.
+  const learned = candidates.find((candidate) => isLearned(candidate, learnedKeys));
+  if (nameMatch?.explicit && !isNamed(top)) {
+    if (learned) return route(learned, ROUTING_BASIS.LEARNED);
+    return route(
+      candidates.find(isNamed) || buildNameCandidate(nameMatch, file),
+      ROUTING_BASIS.NAME
+    );
+  }
   if (top) {
     // The folder already in front keeps its place whenever it is confident,
     // so confident matches and learned corrections route as before.
-    if (isLearned(top, learnedKeys)) return route(top, ROUTING_BASIS.LEARNED);
+    if (top === learned) return route(top, ROUTING_BASIS.LEARNED);
     if (isContentConfident(top)) return route(top, ROUTING_BASIS.CONTENT);
     if (isNamed(top)) return route(top, ROUTING_BASIS.NAME);
   }
 
-  const learned = candidates.find((candidate) => isLearned(candidate, learnedKeys));
   if (learned) return route(learned, ROUTING_BASIS.LEARNED);
 
   const contentBest = byContent[0]

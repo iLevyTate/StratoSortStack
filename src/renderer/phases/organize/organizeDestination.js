@@ -182,15 +182,11 @@ export function resolveOrganizeDestination({
     return { folder: engineFolder, source: 'engine', engine };
   }
 
-  // Fallback 2: name matching. Generic buckets (Uncategorized, Documents)
-  // from the label lose to a per-file match: .stl belongs in "3D Prints".
-  const categoryFolder = findSmartFolderForCategory(analysis.category);
+  // The per-file matcher checks explicit extensions before the same category
+  // lookup, then tries other fields when the category doesn't resolve.
   const fileFolder =
     typeof findSmartFolderForFile === 'function' ? findSmartFolderForFile(fileWithEdits) : null;
-  const named =
-    fileFolder && (!categoryFolder || isGenericBucketFolder(categoryFolder))
-      ? fileFolder
-      : categoryFolder;
+  const named = fileFolder || findSmartFolderForCategory(analysis.category);
   if (named) return { folder: named, source: 'name', engine };
 
   if (engineFolder) return { folder: engineFolder, source: 'engine', engine };

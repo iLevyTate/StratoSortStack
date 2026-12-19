@@ -247,6 +247,7 @@ async function buildCorpus(dir, variant = 0) {
 
 // The fields Organize's ranking reads (toSuggestionFile in useOrganizeSuggestions).
 const HEAVY_ANALYSIS_KEYS = [
+  'rawText',
   'extractedText',
   'ocrText',
   'transcript',
@@ -796,8 +797,8 @@ test.describe('Local routing review (real models)', () => {
     );
 
     await fs.mkdir(REPORT_DIR, { recursive: true });
-    // The background enhancer can rewrite descriptions and keywords after add.
-    // Save the actual inputs so two runs with different folders are distinguishable.
+    // Retain the folder definitions with the scores. Setup must preserve the
+    // descriptions supplied above for the whole run.
     report.folders = await window.evaluate(async () => {
       const result = await window.electronAPI.smartFolders.get();
       return (Array.isArray(result) ? result : result.folders).map(
@@ -814,5 +815,8 @@ test.describe('Local routing review (real models)', () => {
     expect(analyzed).toHaveLength(corpus.length);
     expect(ranked.ok).toBe(true);
     expect(ranked.byPath.size).toBe(corpus.length);
+    for (const folder of TOUR_FOLDERS) {
+      expect(report.folders).toContainEqual({ ...folder, keywords: [] });
+    }
   });
 });

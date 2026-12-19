@@ -1001,7 +1001,7 @@ class OrganizationSuggestionServiceCore {
       const textMatches =
         labelsCanAbstain(normalizedFile.analysis?.model) ||
         semanticMatches.some((match) => needsTextCheck(match.score))
-          ? await this.getTextFolderMatches(normalizedFile, smartFolders)
+          ? await this.getTextFolderMatches(normalizedFile, smartFolders, smartFolderIndex)
           : [];
       const decision = decideRouting({
         file: normalizedFile,
@@ -1651,24 +1651,24 @@ class OrganizationSuggestionServiceCore {
    *
    * @param {any} file
    * @param {any[]} smartFolders
+   * @param {ReturnType<typeof buildSmartFolderIndex>} [index]
    * @returns {Promise<{ folder: string, path: string, folderId?: string, score: number }[]>}
    */
-  async getTextFolderMatches(file, smartFolders) {
+  async getTextFolderMatches(file, smartFolders, index = buildSmartFolderIndex(smartFolders)) {
     if (typeof this.vectorDb?.queryFoldersByFileText !== 'function') return [];
     try {
+      // The candidate and catch-all can be close even when either falls
+      // outside the shortlist used to generate suggestions.
       const matches = await this.vectorDb.queryFoldersByFileText(
         getSemanticFileId(file.path),
-        this.config.topKSemanticMatches
+        Math.max(this.config.topKSemanticMatches, smartFolders.length)
       );
       const ranked = [];
       for (const match of Array.isArray(matches) ? matches : []) {
         const meta = match?.metadata || {};
-        const matchPath = meta.path || meta.folderPath || '';
-        const smartFolder = smartFolders.find(
-          (/** @type {any} */ f) =>
-            f?.id === match.id ||
-            (matchPath && f?.path === matchPath) ||
-            f?.name === meta.folderName
+        const smartFolder = findSmartFolderMatch(
+          { id: match?.id, path: meta.path || meta.folderPath, folder: meta.folderName },
+          index
         );
         if (!smartFolder) continue;
         ranked.push({

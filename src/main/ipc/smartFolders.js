@@ -933,13 +933,18 @@ async function handleSmartFoldersAdd(
         };
       }
 
+      // Setup sends this placeholder when the description field is blank.
+      // User wording (including an accepted AI draft) defines the folder.
+      const placeholder = `Smart folder for ${sanitizedName}`;
+      const description = folder.description?.trim() || placeholder;
+      const keywords = Array.isArray(folder.keywords) ? [...folder.keywords] : [];
       /** @type {Record<string, any>} */
       const newFolder = {
         id: `sf-${Date.now()}-${crypto.randomBytes(4).toString('hex')}`,
         name: sanitizedName,
         path: normalizedPath,
-        description: folder.description?.trim() || `Smart folder for ${sanitizedName}`,
-        keywords: [],
+        description,
+        keywords,
         category: 'general',
         isDefault: folder.isDefault || false,
         createdAt: new Date().toISOString(),
@@ -967,6 +972,17 @@ async function handleSmartFoldersAdd(
                   const currentFolders = getCustomFolders();
                   const folderIndex = currentFolders.findIndex((f) => f.id === newFolder.id);
                   if (folderIndex === -1) return;
+                  // The user may have saved an edit during inference. A
+                  // result for the old folder must not change its meaning.
+                  const current = currentFolders[folderIndex];
+                  if (
+                    current.name !== sanitizedName ||
+                    current.path !== normalizedPath ||
+                    current.description !== placeholder ||
+                    current.keywords?.length ||
+                    current.updatedAt
+                  )
+                    return;
 
                   const descriptionFromLlm =
                     (typeof llmAnalysis.improvedDescription === 'string' &&
@@ -1129,9 +1145,11 @@ async function handleSmartFoldersAdd(
           scanPaths: [newFolder.path],
           getSmartFolderWatcher
         });
-        runBackgroundLlmEnhancement().catch((err) =>
-          logger.warn('[SMART-FOLDERS] LLM enhancement failed in background:', err?.message)
-        );
+        if (description === placeholder && keywords.length === 0) {
+          runBackgroundLlmEnhancement().catch((err) =>
+            logger.warn('[SMART-FOLDERS] LLM enhancement failed in background:', err?.message)
+          );
+        }
         logger.info(
           '[SMART-FOLDERS] Added folder:',
           newFolder.id,
@@ -1845,15 +1863,18 @@ async function handleSmartFoldersEdit(
     const descriptionChanged =
       typeof updatedFolder.description === 'string' &&
       updatedFolder.description.trim() !== String(originalFolder.description || '').trim();
+    // Setup submits the whole folder, including the old derived keywords.
+    // Keep replacement keywords only when the caller actually changed them.
+    const replacedKeywords =
+      Array.isArray(updatedFolder.keywords) &&
+      JSON.stringify(updatedFolder.keywords) !== JSON.stringify(originalFolder.keywords || []);
     try {
       customFolders[folderIndex] = {
         ...customFolders[folderIndex],
-        // Keywords were derived from the old description. Once the user says
-        // what the folder is for, their wording alone shapes its matching.
-        ...(descriptionChanged && !Array.isArray(updatedFolder.keywords)
-          ? { keywords: [], semanticTags: [] }
-          : {}),
         ...updatedFolder,
+        ...(descriptionChanged
+          ? { keywords: replacedKeywords ? updatedFolder.keywords : [], semanticTags: [] }
+          : {}),
         updatedAt: new Date().toISOString()
       };
       // The rename moved every Smart Folder nested under the old directory
