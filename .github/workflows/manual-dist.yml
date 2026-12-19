@@ -31,7 +31,7 @@ on:
         default: ''
         type: string
       release_name:
-        description: Optional release title (defaults to tag)
+        description: Optional single-line release title (defaults to tag)
         required: false
         default: ''
         type: string
@@ -309,10 +309,18 @@ jobs:
       }}
     runs-on: ubuntu-latest
     steps:
-      - name: Validate release tag
+      - name: Validate release metadata
+        env:
+          RELEASE_TAG: ${{ inputs.release_tag }}
+          RELEASE_NAME: ${{ inputs.release_name }}
         run: |
-          if [ -z "${{ inputs.release_tag }}" ]; then
-            echo "release_tag is required when publish_release=true"
+          set -euo pipefail
+          if ! git check-ref-format "refs/tags/$RELEASE_TAG"; then
+            echo "::error::release_tag must be a valid Git tag name."
+            exit 1
+          fi
+          if [[ "$RELEASE_NAME" == *$'\r'* || "$RELEASE_NAME" == *$'\n'* ]]; then
+            echo "::error::release_name must be a single line."
             exit 1
           fi
 
@@ -348,10 +356,14 @@ jobs:
           path: release-upload/macos-intel
 
       - name: Prepare merged release files
+        env:
+          BUILD_WINDOWS: ${{ toJSON(inputs.build_windows) }}
+          BUILD_MACOS: ${{ toJSON(inputs.build_macos) }}
+          BUILD_MACOS_INTEL: ${{ toJSON(inputs.build_macos_intel) }}
         run: |
           mkdir -p release-upload/final
 
-          if [ "${{ inputs.build_windows }}" = "true" ] && [ -d release-upload/windows ]; then
+          if [ "$BUILD_WINDOWS" = "true" ] && [ -d release-upload/windows ]; then
             for f in release-upload/windows/*; do
               [ -f "$f" ] || continue
               base="$(basename "$f")"
@@ -359,7 +371,7 @@ jobs:
             done
           fi
 
-          if [ "${{ inputs.build_macos }}" = "true" ] && [ -d release-upload/macos ]; then
+          if [ "$BUILD_MACOS" = "true" ] && [ -d release-upload/macos ]; then
             for f in release-upload/macos/*; do
               [ -f "$f" ] || continue
               base="$(basename "$f")"
@@ -375,7 +387,7 @@ jobs:
             done
           fi
 
-          if [ "${{ inputs.build_macos_intel }}" = "true" ] && [ -d release-upload/macos-intel ]; then
+          if [ "$BUILD_MACOS_INTEL" = "true" ] && [ -d release-upload/macos-intel ]; then
             for f in release-upload/macos-intel/*; do
               [ -f "$f" ] || continue
               base="$(basename "$f")"
@@ -417,22 +429,11 @@ jobs:
           rm -f "${staged[@]}"
           node ../../scripts/verify-updater-metadata.js --platform=mac --build-root=release-upload/final
 
-      - name: Resolve release metadata
-        id: release_meta
-        run: |
-          tag="${{ inputs.release_tag }}"
-          name="${{ inputs.release_name }}"
-          if [ -z "$name" ]; then
-            name="$tag"
-          fi
-          echo "tag=$tag" >> "$GITHUB_OUTPUT"
-          echo "name=$name" >> "$GITHUB_OUTPUT"
-
       - name: Create draft release and upload artifacts
         uses: softprops/action-gh-release@76df9a0d4636bcedaa4271df5a97749b18adabf5 # v3.0.6
         with:
-          tag_name: ${{ steps.release_meta.outputs.tag }}
-          name: ${{ steps.release_meta.outputs.name }}
+          tag_name: ${{ inputs.release_tag }}
+          name: ${{ inputs.release_name || inputs.release_tag }}
           draft: true
           prerelease: false
           generate_release_notes: true

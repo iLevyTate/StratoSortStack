@@ -73,8 +73,25 @@ jobs:
 
     runs-on: ${{ matrix.os }}
     timeout-minutes: 60
+    env:
+      FFMPEG_VERSION: ${{ inputs.ffmpeg_version }}
 
     steps:
+      - name: Validate FFmpeg release inputs
+        env:
+          RELEASE_TAG: ${{ inputs.release_tag }}
+        run: |
+          set -euo pipefail
+          # This value becomes a URL component and a source archive filename.
+          if ! [[ "$FFMPEG_VERSION" =~ ^[0-9]+(\.[0-9]+)+$ ]]; then
+            echo "::error::ffmpeg_version must be a numeric release such as 7.1 or 7.1.2."
+            exit 1
+          fi
+          if ! git check-ref-format "refs/tags/$RELEASE_TAG"; then
+            echo "::error::release_tag must be a valid Git tag name."
+            exit 1
+          fi
+
       # Only the pinned FFmpeg release-signing key is needed from the repo.
       - name: Checkout signing key
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -116,9 +133,9 @@ jobs:
       - name: Download FFmpeg ${{ inputs.ffmpeg_version }} source
         run: |
           set -euo pipefail
-          curl -fsSL "https://ffmpeg.org/releases/ffmpeg-${{ inputs.ffmpeg_version }}.tar.xz" \
+          curl -fsSL "https://ffmpeg.org/releases/ffmpeg-${FFMPEG_VERSION}.tar.xz" \
             -o ffmpeg.tar.xz
-          curl -fsSL "https://ffmpeg.org/releases/ffmpeg-${{ inputs.ffmpeg_version }}.tar.xz.asc" \
+          curl -fsSL "https://ffmpeg.org/releases/ffmpeg-${FFMPEG_VERSION}.tar.xz.asc" \
             -o ffmpeg.tar.xz.asc
 
       - name: Verify FFmpeg source signature
@@ -301,7 +318,7 @@ jobs:
         # the complete corresponding source. Upload the exact tarball we built
         # from (once — the arm64 job; both jobs download the same bytes).
         if: matrix.arch == 'arm64'
-        run: cp ffmpeg.tar.xz "dist/ffmpeg-${{ inputs.ffmpeg_version }}-source.tar.xz"
+        run: cp ffmpeg.tar.xz "dist/ffmpeg-${FFMPEG_VERSION}-source.tar.xz"
 
       - name: Upload source tarball
         if: matrix.arch == 'arm64'
