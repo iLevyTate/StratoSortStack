@@ -12,6 +12,21 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [5.5.4] - 2026-12-19
+
+### Fixed
+
+- **Organize refreshes destinations after you analyze a file again.** Preview and Move wait for the
+  new suggestions. If the destinations change while a preview is open or still loading, Organize
+  discards the old preview. Your choices on file cards still take priority.
+- **Smart Folders keep the descriptions you save.** A background draft can no longer overwrite an
+  edit. Changing a description clears keywords carried over from the previous wording.
+- A specific folder that lists an extension such as `.stl` or `.pine` now takes priority over a
+  conflicting prediction. Organize still respects your saved corrections.
+- Organize sends more uncertain matches to **Needs review** when a summary suggests a folder but the
+  file's text or analysis casts doubt on it. The check includes Uncategorized even when it falls
+  outside the first eight suggestions.
+
 ## [5.5.3] - 2026-12-19
 
 ### Fixed
@@ -2033,7 +2048,8 @@ notes.
 Note: versions before 5.0.0 were released from predecessor repositories whose tags are not part of
 this repository's history, so they are listed without links.
 
-[Unreleased]: https://github.com/iLevyTate/StratoSortStack/compare/v5.5.3...HEAD
+[Unreleased]: https://github.com/iLevyTate/StratoSortStack/compare/v5.5.4...HEAD
+[5.5.4]: https://github.com/iLevyTate/StratoSortStack/compare/v5.5.3...v5.5.4
 [5.5.3]: https://github.com/iLevyTate/StratoSortStack/compare/v5.5.2...v5.5.3
 [5.5.2]: https://github.com/iLevyTate/StratoSortStack/compare/v5.5.1...v5.5.2
 [5.5.1]: https://github.com/iLevyTate/StratoSortStack/compare/v5.5.0...v5.5.1

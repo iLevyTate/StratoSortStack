@@ -148,7 +148,7 @@ the maintainers’ key in an initial advisory-only message. The project may publ
 
 ## Security Updates
 
-Security updates will be released as patch versions (e.g., 5.5.4, 5.5.5) and announced via:
+Security updates will be released as patch versions (e.g., 5.5.5, 5.5.6) and announced via:
 
 - GitHub Releases
 - In-app update notifications (if auto-update is enabled)
@@ -160,4 +160,4 @@ Contributors who report valid security issues will be acknowledged here (with pe
 
 ---
 
-_Last updated: 2026-12-19 — applies to StratoSort Stack 5.5.3._
+_Last updated: 2026-12-19 — applies to StratoSort Stack 5.5.4._
