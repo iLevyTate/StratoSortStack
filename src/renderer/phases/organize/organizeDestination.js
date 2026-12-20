@@ -39,7 +39,7 @@ import { toCanonicalPath } from '../../utils/canonicalPath';
  * @property {string|null} explanation
  * @property {EngineCandidate[]} alternatives
  * @property {boolean} [needsReview] - no Smart Folder is a confident match
- * @property {string|null} [reviewReason] - no_match, weak_match or ambiguous
+ * @property {string|null} [reviewReason] - no_match, weak_match, unconfirmed or ambiguous
  * @property {string|null} [reviewClosest] - name of the closest Smart Folder
  * @property {number|null} [reviewClosestScore] - its content score, 0..1
  * @property {number|null} [reviewRunnerUpScore] - the next folder's content score, 0..1
@@ -182,15 +182,11 @@ export function resolveOrganizeDestination({
     return { folder: engineFolder, source: 'engine', engine };
   }
 
-  // Fallback 2: name matching. Generic buckets (Uncategorized, Documents)
-  // from the label lose to a per-file match: .stl belongs in "3D Prints".
-  const categoryFolder = findSmartFolderForCategory(analysis.category);
+  // The per-file matcher checks explicit extensions before the same category
+  // lookup, then tries other fields when the category doesn't resolve.
   const fileFolder =
     typeof findSmartFolderForFile === 'function' ? findSmartFolderForFile(fileWithEdits) : null;
-  const named =
-    fileFolder && (!categoryFolder || isGenericBucketFolder(categoryFolder))
-      ? fileFolder
-      : categoryFolder;
+  const named = fileFolder || findSmartFolderForCategory(analysis.category);
   if (named) return { folder: named, source: 'name', engine };
 
   if (engineFolder) return { folder: engineFolder, source: 'engine', engine };

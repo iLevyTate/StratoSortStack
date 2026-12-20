@@ -647,9 +647,9 @@ function findFolderClaimingExtension(ext, folders) {
  *
  * @param {string} extension
  * @param {any[]} smartFolders
- * @returns {any|null}
+ * @returns {{folder: any, explicit: boolean}|null}
  */
-function findSmartFolderForExtension(extension, smartFolders) {
+function findExtensionMatch(extension, smartFolders) {
   const ext = String(extension || '')
     .trim()
     .replace(/^\./, '')
@@ -657,12 +657,17 @@ function findSmartFolderForExtension(extension, smartFolders) {
   if (!ext) return null;
 
   const folders = (Array.isArray(smartFolders) ? smartFolders : []).filter(
-    (f) => f && typeof f.name === 'string' && f.name.trim() && !isDefaultCategoryName(f.name)
+    (f) =>
+      f &&
+      !f.isDefault &&
+      typeof f.name === 'string' &&
+      f.name.trim() &&
+      !isDefaultCategoryName(f.name)
   );
   if (folders.length === 0) return null;
 
   const claimed = findFolderClaimingExtension(ext, folders);
-  if (claimed) return claimed;
+  if (claimed) return { folder: claimed, explicit: !isGenericBucketFolder(claimed) };
 
   const concepts = SPECIALIZED_EXTENSION_CONCEPTS[ext];
   if (!concepts) return null;
@@ -691,13 +696,18 @@ function findSmartFolderForExtension(extension, smartFolders) {
 
   if (ranked.length === 0) return null;
   ranked.sort((a, b) => b.score - a.score);
-  return ranked[0].score >= 2 ? ranked[0].folder : null;
+  return ranked[0].score >= 2 ? { folder: ranked[0].folder, explicit: false } : null;
+}
+
+/** @param {string} extension @param {any[]} smartFolders */
+function findSmartFolderForExtension(extension, smartFolders) {
+  return findExtensionMatch(extension, smartFolders)?.folder || null;
 }
 
 const FILE_MATCH_FIELDS = ['category', 'vendor', 'organization', 'entity', 'sender', 'project'];
 
 /**
- * Resolve a file to a smart folder: analysis labels first, then extension.
+ * A specific folder's explicit rule takes priority over a predicted label.
  * Generic buckets (Uncategorized / Documents / Models) yield to a specialized
  * extension match so .stl lands in "3D Prints" instead of the catch-all.
  *
@@ -709,7 +719,9 @@ function findSmartFolderForFile(file, smartFolders) {
   const folders = Array.isArray(smartFolders) ? smartFolders : [];
   if (folders.length === 0) return null;
 
-  const specialized = findSmartFolderForExtension(extensionFromFile(file), folders);
+  const match = findExtensionMatch(extensionFromFile(file), folders);
+  const specialized = match?.folder;
+  if (match?.explicit) return specialized;
   const analysis = file?.analysis && typeof file.analysis === 'object' ? file.analysis : file;
 
   /** @type {any} */
@@ -753,6 +765,7 @@ module.exports = {
   findBestSemanticFolder,
   findSmartFolderForLabel,
   findSmartFolderNamedByLabel,
+  findExtensionMatch,
   findSmartFolderForExtension,
   findSmartFolderForFile,
   isGenericBucketFolder

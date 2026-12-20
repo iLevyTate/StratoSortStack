@@ -479,7 +479,8 @@ analysis data while regenerating the search index.
 - **Auto-organize Downloads** — Automatically analyze and organize new files in your Downloads
   folder
 - **Smart Folder Routing** — Choose routing strategy:
-  - Auto (starts LLM-only, shifts to hybrid as embeddings build)
+  - Auto uses folder embeddings as soon as they are available. With only a small number of indexed
+    files and no folder embeddings, it uses Hybrid. Without usable embeddings it uses LLM-only.
   - LLM-only
   - Embedding-first
   - Hybrid

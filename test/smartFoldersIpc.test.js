@@ -378,6 +378,67 @@ describe('Smart Folders IPC', () => {
       );
     });
 
+    test('explicit folder wording survives add and is not replaced by inferred keywords', async () => {
+      const { enhanceSmartFolderWithLLM } = require('../src/main/services/SmartFoldersLLMService');
+      enhanceSmartFolderWithLLM.mockResolvedValue({
+        improvedDescription: 'Receipts and bills',
+        suggestedKeywords: ['bills']
+      });
+      fs.stat.mockResolvedValue({ isDirectory: () => true });
+      fs.writeFile.mockResolvedValue();
+      fs.unlink.mockResolvedValue();
+      const result = await getHandler(IPC_CHANNELS.SMART_FOLDERS.ADD)(
+        {},
+        {
+          name: 'Tax',
+          path: 'C:\\Users\\Test\\Documents\\Tax',
+          description: 'Only year-end tax forms'
+        }
+      );
+      expect(result.success).toBe(true);
+      expect(enhanceSmartFolderWithLLM).not.toHaveBeenCalled();
+      expect(mockFoldersService.setCustomFolders.mock.calls.at(-1)[0].at(-1)).toMatchObject({
+        description: 'Only year-end tax forms',
+        keywords: []
+      });
+    });
+
+    test('a late background description cannot overwrite an edit', async () => {
+      const { enhanceSmartFolderWithLLM } = require('../src/main/services/SmartFoldersLLMService');
+      let finish;
+      const pending = new Promise((resolve) => {
+        finish = resolve;
+      });
+      enhanceSmartFolderWithLLM.mockReturnValueOnce(pending);
+      let folders = mockFoldersService.getCustomFolders();
+      mockFoldersService.getCustomFolders.mockImplementation(() => [...folders]);
+      mockFoldersService.setCustomFolders.mockImplementation((next) => {
+        folders = [...next];
+      });
+      fs.stat.mockResolvedValue({ isDirectory: () => true });
+      fs.writeFile.mockResolvedValue();
+      fs.unlink.mockResolvedValue();
+      const result = await getHandler(IPC_CHANNELS.SMART_FOLDERS.ADD)(
+        {},
+        {
+          name: 'Tax',
+          path: 'C:\\Users\\Test\\Documents\\Tax'
+        }
+      );
+      expect(result.success).toBe(true);
+      const saved = await getHandler(IPC_CHANNELS.SMART_FOLDERS.EDIT)({}, folders.at(-1).id, {
+        description: 'Only year-end tax forms'
+      });
+      expect(saved.success).toBe(true);
+      finish({ improvedDescription: 'Receipts and bills', suggestedKeywords: ['bills'] });
+      await pending;
+      await new Promise((resolve) => setImmediate(resolve));
+      expect(folders.at(-1)).toMatchObject({
+        description: 'Only year-end tax forms',
+        keywords: []
+      });
+    });
+
     test('the AI enhancement never gives a new folder the catch-all category', async () => {
       const handler = getHandler(IPC_CHANNELS.SMART_FOLDERS.ADD);
       const { enhanceSmartFolderWithLLM } = require('../src/main/services/SmartFoldersLLMService');
@@ -401,7 +462,7 @@ describe('Smart Folders IPC', () => {
 
       const result = await handler(
         {},
-        { name: 'Other', path: 'C:\\Users\\Test\\Documents\\Other', description: 'Anything else' }
+        { name: 'Other', path: 'C:\\Users\\Test\\Documents\\Other' }
       );
       expect(result.success).toBe(true);
 
@@ -535,6 +596,29 @@ describe('Smart Folders IPC', () => {
   });
 
   describe('SMART_FOLDERS.EDIT description changes', () => {
+    test.each([
+      [['receipts'], []],
+      [['agreements'], ['agreements']]
+    ])(
+      'drops unchanged keywords on full-folder edits but allows replacements (%j)',
+      async (keywords, expected) => {
+        const original = {
+          ...mockFoldersService.getCustomFolders()[0],
+          keywords: ['receipts'],
+          semanticTags: ['accounting']
+        };
+        mockFoldersService.getCustomFolders.mockReturnValue([original]);
+        const result = await getHandler(IPC_CHANNELS.SMART_FOLDERS.EDIT)({}, original.id, {
+          name: original.name,
+          description: 'Client contracts',
+          keywords,
+          semanticTags: original.semanticTags
+        });
+        expect(result.success).toBe(true);
+        expect(result.folder.keywords).toEqual(expected);
+        expect(result.folder.semanticTags).toEqual([]);
+      }
+    );
     test('a reworded description is reported to the suggestion service and drops derived keywords', async () => {
       const recordFolderDescriptionChange = jest.fn().mockResolvedValue({});
       mockServiceIntegration.suggestionService = { recordFolderDescriptionChange };

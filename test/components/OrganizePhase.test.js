@@ -351,6 +351,29 @@ describe('OrganizePhase premium preflight copy', () => {
     expect(screen.getByText(/Move 2 files/i)).toBeInTheDocument();
   });
 
+  test('waits for routing before allowing a preview or a move', async () => {
+    const previous = window.electronAPI;
+    let finish;
+    const pending = new Promise((resolve) => {
+      finish = resolve;
+    });
+    const getBatchSuggestions = jest.fn(() => pending);
+    window.electronAPI = { ...previous, suggestions: { getBatchSuggestions } };
+    try {
+      render(<OrganizePhase />);
+      await waitFor(() => expect(getBatchSuggestions).toHaveBeenCalled());
+      const move = screen.getByRole('button', { name: /Move 2 files/i });
+      const preview = screen.getByRole('button', { name: /^Preview$/i });
+      expect(move).toBeDisabled();
+      expect(preview).toBeDisabled();
+      await act(async () => finish({ success: true, groups: [] }));
+      expect(move).toBeEnabled();
+      expect(preview).toBeEnabled();
+    } finally {
+      window.electronAPI = previous;
+    }
+  });
+
   test('allows the top review card to be minimized', () => {
     render(<OrganizePhase />);
 
@@ -628,6 +651,52 @@ describe('OrganizePhase Preview button', () => {
       '/tmp/notes.txt'
     ]);
     expect(mockAddNotification).not.toHaveBeenCalled();
+  });
+
+  test.each(['open', 'pending'])('reanalysis invalidates the %s preview', async (phase) => {
+    const { useOrganizeState } = require('../../src/renderer/phases/organize/useOrganizeState');
+    const { useOrganization } = require('../../src/renderer/phases/organize/useOrganization');
+    const original = useOrganizeState.getMockImplementation();
+    const previous = window.electronAPI;
+    const getBatchSuggestions = jest.fn().mockResolvedValueOnce({ success: true, groups: [] });
+    let finishRanking;
+    getBatchSuggestions.mockReturnValueOnce(
+      new Promise((resolve) => {
+        finishRanking = resolve;
+      })
+    );
+    window.electronAPI = { ...previous, suggestions: { getBatchSuggestions } };
+    let finishPreview;
+    const handlePreviewOrganize = jest.fn(
+      () =>
+        new Promise((resolve) => {
+          finishPreview = resolve;
+        })
+    );
+    useOrganization.mockReturnValue({ ...useOrganization(), handlePreviewOrganize });
+    try {
+      const { rerender } = render(<OrganizePhase />);
+      const preview = screen.getByRole('button', { name: 'Preview' });
+      await waitFor(() => expect(preview).toBeEnabled());
+      fireEvent.click(preview);
+      expect(handlePreviewOrganize).toHaveBeenCalledTimes(1);
+      if (phase === 'open') {
+        await act(async () => finishPreview(PLAN));
+        expect(screen.getByText('PREVIEW_MODAL:1')).toBeInTheDocument();
+      }
+      const state = original();
+      state.filesWithAnalysis[0].analyzedAt = 123;
+      useOrganizeState.mockReturnValue(state);
+      rerender(<OrganizePhase />);
+      await waitFor(() => expect(getBatchSuggestions).toHaveBeenCalledTimes(2));
+      await act(async () => finishRanking({ success: true, groups: [] }));
+      if (phase === 'pending') await act(async () => finishPreview(PLAN));
+      expect(screen.queryByText('PREVIEW_MODAL:1')).not.toBeInTheDocument();
+      expect(preview).toBeEnabled();
+    } finally {
+      window.electronAPI = previous;
+      useOrganizeState.mockImplementation(original);
+    }
   });
 
   // A large queue takes a moment to check on disk. Pressing again must not

@@ -13,6 +13,7 @@ import {
   isStaleDestination,
   findStaleFiles
 } from '../src/renderer/phases/organize/organizeDestination';
+import { findSmartFolderForFile } from '../src/shared/categoryFolderMatching';
 
 const FINANCE = { id: 'f-fin', name: 'Finance', path: '/library/Finance' };
 const TAXES = { id: 'f-tax', name: 'Taxes', path: '/library/Taxes' };
@@ -47,6 +48,18 @@ function resolve({ analysis = {}, edits = null, engine = null } = {}) {
 }
 
 describe('resolveOrganizeDestination', () => {
+  test('the file extension rule still applies when ranking is unavailable', () => {
+    const scripts = { ...TAXES, description: 'All .pine strategies' };
+    const folders = [FINANCE, scripts, UNCATEGORIZED];
+    const result = resolveOrganizeDestination({
+      fileWithEdits: { name: 'strategy.pine', analysis: { category: 'Finance' } },
+      smartFolders: folders,
+      findSmartFolderForCategory: byName,
+      findSmartFolderForFile: (file) => findSmartFolderForFile(file, folders)
+    });
+    expect(result.folder).toBe(scripts);
+  });
+
   test('the engine outranks the label when the label names another folder', () => {
     const result = resolve({ analysis: { category: 'Taxes' }, engine: engineFor(FINANCE) });
     expect(result.folder).toBe(FINANCE);

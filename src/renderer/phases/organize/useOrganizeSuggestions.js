@@ -6,7 +6,7 @@
  * Fetches `suggestions.getBatchSuggestions` in chunks, with text generation
  * and folder-improvement candidates off, so a batch of files ranks from
  * embeddings, learned placements and feedback memory in seconds rather than
- * one LLM call per file. Each path is fetched once per smart-folder set: a
+ * one LLM call per file. Each analysis is fetched once per smart-folder set: a
  * later edit on the card does not refetch, so the ranking stays what the app
  * suggested before the user chose. Files the engine has no answer for, and
  * any failed chunk, fall back to name matching in `resolveOrganizeDestination`.
@@ -99,8 +99,10 @@ export function useOrganizeSuggestions(files, smartFolders) {
   const [suggestionsByPath, setSuggestionsByPath] = useState(
     () => /** @type {Map<string, import('./organizeDestination').EngineSuggestion>} */ (new Map())
   );
-  const [inFlight, setInFlight] = useState(0);
-  const requestedRef = useRef(/** @type {Set<string>} */ (new Set()));
+  const [ranking, setRanking] = useState(false);
+  const requestedRef = useRef(
+    /** @type {Map<string, { analyzedAt: unknown, request: symbol|null }>} */ (new Map())
+  );
   const generationRef = useRef(0);
   const mountedRef = useRef(true);
   const signature = useMemo(() => folderSignature(smartFolders), [smartFolders]);
@@ -115,7 +117,8 @@ export function useOrganizeSuggestions(files, smartFolders) {
   // the fetch effect so the reset runs first on the same commit.
   useEffect(() => {
     generationRef.current += 1;
-    requestedRef.current = new Set();
+    requestedRef.current = new Map();
+    setRanking(false);
     // Returning the same empty map lets React skip the render on mount.
     setSuggestionsByPath((prev) => (prev.size === 0 ? prev : new Map()));
   }, [signature]);
@@ -132,24 +135,49 @@ export function useOrganizeSuggestions(files, smartFolders) {
   useEffect(() => {
     const api = window?.electronAPI?.suggestions?.getBatchSuggestions;
     if (typeof api !== 'function' || !hasFolders || !servicesReady) return;
+    const requested = requestedRef.current;
+    const request = Symbol();
+    const active = new Set();
+    const invalidated = new Set();
     const pending = (Array.isArray(files) ? files : []).filter((file) => {
       const key = toCanonicalPath(file?.path);
-      return key && file?.analysis && !requestedRef.current.has(key);
+      if (!key || !file?.analysis || active.has(key)) return false;
+      active.add(key);
+      // Discover stamps each completed analysis. Editing a card changes
+      // the category or name but leaves that timestamp intact.
+      const previous = requested.get(key);
+      if (previous && previous.analyzedAt === file.analyzedAt) return false;
+      if (previous) invalidated.add(key);
+      requested.set(key, { analyzedAt: file.analyzedAt, request });
+      return true;
     });
+    for (const key of requested.keys()) {
+      if (active.has(key)) continue;
+      invalidated.add(key);
+      requested.delete(key);
+    }
+    if (invalidated.size) {
+      setSuggestionsByPath((prev) => {
+        const next = new Map(prev);
+        invalidated.forEach((key) => next.delete(key));
+        return next;
+      });
+      setRanking([...requested.values()].some((entry) => entry.request !== null));
+    }
     if (pending.length === 0) return;
 
-    // Mark before the first await so a re-render with the same files (every
-    // Redux update produces a new array) does not queue them twice.
-    for (const file of pending) requestedRef.current.add(toCanonicalPath(file.path));
     const generation = generationRef.current;
     const current = () => generation === generationRef.current;
 
-    setInFlight((n) => n + 1);
+    setRanking(true);
     (async () => {
       try {
         for (let i = 0; i < pending.length; i += SUGGESTION_CHUNK_SIZE) {
           if (!current()) return;
-          const chunk = pending.slice(i, i + SUGGESTION_CHUNK_SIZE);
+          const chunk = pending
+            .slice(i, i + SUGGESTION_CHUNK_SIZE)
+            .filter((file) => requested.get(toCanonicalPath(file.path))?.request === request);
+          if (!chunk.length) continue;
           let response;
           try {
             response = await api(chunk.map(toSuggestionFile), RANKING_OPTIONS);
@@ -174,6 +202,9 @@ export function useOrganizeSuggestions(files, smartFolders) {
           ];
           for (const entry of entries) {
             const key = toCanonicalPath(entry?.path);
+            // A reanalysis or removal may have superseded this response
+            // while other files in its chunk are still current.
+            if (requested.get(key)?.request !== request) continue;
             const normalized = normalizeEngineEntry(entry);
             if (key && normalized) updates.set(key, normalized);
           }
@@ -186,7 +217,14 @@ export function useOrganizeSuggestions(files, smartFolders) {
           }
         }
       } finally {
-        if (mountedRef.current) setInFlight((n) => Math.max(0, n - 1));
+        if (mountedRef.current && current()) {
+          let stillRanking = false;
+          for (const entry of requested.values()) {
+            if (entry.request === request) entry.request = null;
+            else if (entry.request) stillRanking = true;
+          }
+          setRanking(stillRanking);
+        }
       }
     })();
   }, [files, signature, hasFolders, servicesReady]);
@@ -194,6 +232,10 @@ export function useOrganizeSuggestions(files, smartFolders) {
   // Waiting for startup counts as ranking: the ranking runs as soon as it ends.
   return {
     suggestionsByPath,
-    isRanking: inFlight > 0 || (servicesState === 'pending' && hasFolders)
+    isRanking:
+      ranking ||
+      (servicesState === 'pending' &&
+        hasFolders &&
+        Boolean(window?.electronAPI?.suggestions?.getBatchSuggestions))
   };
 }

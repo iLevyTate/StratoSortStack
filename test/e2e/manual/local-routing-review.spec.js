@@ -21,6 +21,7 @@
  *   $env:STRATOSORT_E2E_ROUTING_REVIEW='1'
  *   $env:STRATOSORT_E2E_MODELS_DIR="$env:APPDATA\StratoSort Stack\models"
  *   $env:STRATOSORT_E2E_TEXT_MODEL='Qwen2.5-7B-Instruct-Q4_K_M.gguf'  # optional
+ *   $env:STRATOSORT_E2E_ROUTING_CONTROLS='1'  # add 19 unrelated guides to the tour
  *   npx playwright test test/e2e/manual/local-routing-review.spec.js --retries=0
  */
 
@@ -28,6 +29,8 @@ const { test, expect } = require('@playwright/test');
 const path = require('path');
 const fs = require('fs/promises');
 const XlsxPopulate = require('xlsx-populate');
+const { labelsCanAbstain } = require('../../../src/shared/modelRegistry');
+const { needsTextCheck } = require('../../../src/main/services/organization/routingDecision');
 const { launchApp, closeApp, waitForAppReady } = require('../helpers/electronApp');
 const { createTempDir, cleanupTempDir } = require('../helpers/testFixtures');
 const {
@@ -37,6 +40,7 @@ const {
 } = require('../helpers/liveLlm');
 
 const ENABLED = process.env.STRATOSORT_E2E_ROUTING_REVIEW === '1';
+const INCLUDE_CONTROLS = process.env.STRATOSORT_E2E_ROUTING_CONTROLS === '1';
 // Text model to analyze with (a .gguf name from STRATOSORT_E2E_MODELS_DIR);
 // unset keeps the hardware default.
 const TEXT_MODEL = process.env.STRATOSORT_E2E_TEXT_MODEL || '';
@@ -243,6 +247,7 @@ async function buildCorpus(dir, variant = 0) {
 
 // The fields Organize's ranking reads (toSuggestionFile in useOrganizeSuggestions).
 const HEAVY_ANALYSIS_KEYS = [
+  'rawText',
   'extractedText',
   'ocrText',
   'transcript',
@@ -485,6 +490,7 @@ function summarizeCondition(key, description, analyzedAfter, corpus, ranked, set
   const held = rows.filter((r) => r.needsReview);
   const closestCounts = {};
   for (const r of held) {
+    if (r.reason === 'unconfirmed' || r.reason === 'ambiguous') continue;
     if (r.closest) closestCounts[r.closest] = (closestCounts[r.closest] || 0) + 1;
   }
   const [offerFolder, offerCount] =
@@ -497,8 +503,10 @@ function summarizeCondition(key, description, analyzedAfter, corpus, ranked, set
     rankError: ranked.error,
     settledMs,
     rows,
-    correct: rows.filter(
-      (r) => !r.needsReview && String(r.expected).split(' or ').includes(r.folder)
+    correct: rows.filter((r) =>
+      r.expected === 'Needs review'
+        ? r.needsReview === true
+        : r.needsReview === false && String(r.expected).split(' or ').includes(r.folder)
     ).length,
     held: held.length,
     barOffer:
@@ -592,7 +600,7 @@ test.describe('Local routing review (real models)', () => {
       async () => (await window.electronAPI.settings.get())?.textModel || null
     );
 
-    workDir = await createTempDir('stratosort-routing-review-');
+    workDir = await createTempDir('stratosort-e2e-routing-review-');
     const inbox = path.join(workDir, 'inbox');
     await fs.mkdir(inbox, { recursive: true });
     const corpus = await buildCorpus(inbox);
@@ -701,10 +709,41 @@ test.describe('Local routing review (real models)', () => {
       async () => (await window.electronAPI.settings.get())?.textModel || null
     );
 
-    workDir = await createTempDir('stratosort-routing-review-tour-');
+    workDir = await createTempDir('stratosort-e2e-routing-review-tour-');
     const inbox = path.join(workDir, 'inbox');
     await fs.mkdir(inbox, { recursive: true });
     const corpus = await buildTourCorpus(inbox);
+    if (INCLUDE_CONTROLS) {
+      // These guides belong in none of the three tour folders. Keep their
+      // identities stable across runs even as the docs directory grows.
+      const names = [
+        'PHILOSOPHY',
+        'SEMANTIC_PIPELINE',
+        'ARCHITECTURE',
+        'CODE_QUALITY_STANDARDS',
+        'CONFIG',
+        'DEBUGGING_GUIDE',
+        'DEPENDENCY_BOUNDARIES',
+        'DI_PATTERNS',
+        'ERROR_HANDLING_GUIDE',
+        'FEATURES_GRAPH',
+        'IPC_CONTRACTS',
+        'MAC_SIGNING',
+        'MCP_SERVER',
+        'MOTION_SYSTEM',
+        'NETWORK_TRANSPARENCY',
+        'ORAMA_VECTOR_SIDECAR',
+        'PACKAGE_SCRIPTS',
+        'RELEASING',
+        'TESTING'
+      ];
+      for (const stem of names) {
+        const name = 'stratosort-' + stem.toLowerCase().replaceAll('_', '-') + '.md';
+        const dest = path.join(inbox, name);
+        await fs.copyFile(path.resolve(TOUR_DEMO_DIR, '../..', stem + '.md'), dest);
+        corpus.push({ path: dest, name, expected: 'Needs review' });
+      }
+    }
     for (const folder of TOUR_FOLDERS) {
       const added = await window.evaluate(async (f) => window.electronAPI.smartFolders.add(f), {
         ...folder,
@@ -729,8 +768,20 @@ test.describe('Local routing review (real models)', () => {
     // then time the ranking itself.
     let ranked = await rank(window, analyzed);
     const waitStart = Date.now();
-    const hasText = (r) => [...r.byPath.values()].filter((v) => v.textBest).length;
-    while (hasText(ranked) < analyzed.length && Date.now() - waitStart < 120_000) {
+    // Models that always name a folder only request text for moderate
+    // summary matches. Other files will never return a text ranking.
+    const waitingForText = (r) =>
+      analyzed.some((file) => {
+        const row = r.byPath.get(file.path);
+        // A weak score can round up to 0.55 in the report. No text
+        // lookup was requested for it unless the model can abstain.
+        return (
+          !row?.textBest &&
+          (labelsCanAbstain(file.analysis.model) ||
+            (row?.reason !== 'weak_match' && needsTextCheck(row?.closestScore)))
+        );
+      });
+    while (waitingForText(ranked) && Date.now() - waitStart < 120_000) {
       await new Promise((r) => setTimeout(r, 5000));
       ranked = await rank(window, analyzed);
     }
@@ -746,8 +797,26 @@ test.describe('Local routing review (real models)', () => {
     );
 
     await fs.mkdir(REPORT_DIR, { recursive: true });
-    await fs.writeFile(path.join(REPORT_DIR, 'tour-report.json'), JSON.stringify(report, null, 2));
+    // Retain the folder definitions with the scores. Setup must preserve the
+    // descriptions supplied above for the whole run.
+    report.folders = await window.evaluate(async () => {
+      const result = await window.electronAPI.smartFolders.get();
+      return (Array.isArray(result) ? result : result.folders).map(
+        ({ name, description, keywords }) => ({ name, description, keywords })
+      );
+    });
+    const reportPath = path.join(
+      REPORT_DIR,
+      INCLUDE_CONTROLS ? 'tour-controls-report.json' : 'tour-report.json'
+    );
+    await fs.writeFile(reportPath, JSON.stringify(report, null, 2));
     console.log(`[routing-review] tour rank ms: ${JSON.stringify(rankMs)}`);
-    console.log(`[routing-review] report: ${path.join(REPORT_DIR, 'tour-report.json')}`);
+    console.log(`[routing-review] report: ${reportPath}`);
+    expect(analyzed).toHaveLength(corpus.length);
+    expect(ranked.ok).toBe(true);
+    expect(ranked.byPath.size).toBe(corpus.length);
+    for (const folder of TOUR_FOLDERS) {
+      expect(report.folders).toContainEqual({ ...folder, keywords: [] });
+    }
   });
 });

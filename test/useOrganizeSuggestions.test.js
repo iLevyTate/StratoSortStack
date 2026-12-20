@@ -181,6 +181,76 @@ test('a new array of the same files does not refetch; a new file fetches only it
   expect(getBatchSuggestions.mock.calls[1][0].map((f) => f.path)).toEqual(['/in/new-0.pdf']);
 });
 
+test('reanalyzing the same path replaces its old destination without reranking edits or siblings', async () => {
+  const files = makeFiles(2).map((f) => ({ ...f, analyzedAt: '2026-12-01T12:00:00Z' }));
+  const { result, rerender } = renderHook(({ list }) => useOrganizeSuggestions(list, FOLDERS), {
+    initialProps: { list: files }
+  });
+  await waitFor(() => expect(result.current.suggestionsByPath.size).toBe(2));
+  const edited = {
+    ...files[1],
+    analysis: { ...files[1].analysis, category: 'Taxes', userCategory: 'Taxes' }
+  };
+  const replacement = { ...files[0], analyzedAt: '2026-12-02T12:00:00Z' };
+  let finish;
+  getBatchSuggestions.mockImplementationOnce(
+    () =>
+      new Promise((resolve) => {
+        finish = resolve;
+      })
+  );
+  rerender({ list: [replacement, edited] });
+  expect(getBatchSuggestions).toHaveBeenCalledTimes(2);
+  expect(getBatchSuggestions.mock.calls[1][0].map((f) => f.path)).toEqual([replacement.path]);
+  expect(result.current.suggestionsByPath.has(replacement.path)).toBe(false);
+  expect(result.current.suggestionsByPath.get(edited.path).folder).toBe('Finance');
+  await act(async () =>
+    finish({
+      success: true,
+      groups: [],
+      unassigned: [{ path: replacement.path, needsReview: true }]
+    })
+  );
+  expect(result.current.suggestionsByPath.get(replacement.path).needsReview).toBe(true);
+});
+
+test('a late response cannot replace a more recent analysis of the same file', async () => {
+  let completeOld;
+  const files = makeFiles(1);
+  getBatchSuggestions.mockImplementationOnce(
+    () =>
+      new Promise((resolve) => {
+        completeOld = resolve;
+      })
+  );
+  getBatchSuggestions.mockResolvedValueOnce({
+    success: true,
+    groups: [],
+    unassigned: [{ path: files[0].path, needsReview: true }]
+  });
+  const { result, rerender } = renderHook(({ list }) => useOrganizeSuggestions(list, FOLDERS), {
+    initialProps: { list: files }
+  });
+  await waitFor(() => expect(getBatchSuggestions).toHaveBeenCalledTimes(1));
+  rerender({ list: [{ ...files[0], analyzedAt: '2026-12-02T12:00:00Z' }] });
+  await act(async () => completeOld(respondFinance(files)));
+  expect(result.current.suggestionsByPath.get(files[0].path).needsReview).toBe(true);
+  expect(result.current.isRanking).toBe(false);
+});
+
+test('removing and adding a file again invalidates the previous ranking', async () => {
+  const files = makeFiles(1);
+  const { result, rerender } = renderHook(({ list }) => useOrganizeSuggestions(list, FOLDERS), {
+    initialProps: { list: files }
+  });
+  await waitFor(() => expect(result.current.suggestionsByPath.size).toBe(1));
+  rerender({ list: [] });
+  expect(result.current.suggestionsByPath.size).toBe(0);
+  rerender({ list: files });
+  await waitFor(() => expect(result.current.isRanking).toBe(false));
+  expect(getBatchSuggestions).toHaveBeenCalledTimes(2);
+});
+
 test('changing the smart folders ranks everything again', async () => {
   const files = makeFiles(2);
   const { result, rerender } = renderHook(({ folders }) => useOrganizeSuggestions(files, folders), {

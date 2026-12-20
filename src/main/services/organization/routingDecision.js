@@ -10,7 +10,8 @@
  *   - learned: a learned pattern, a learned correction or a saved feedback
  *     rule points there
  *   - content: what the file contains matches it at CONFIDENT_CONTENT_SCORE
- *     or more, and no other folder comes within AMBIGUOUS_MARGIN
+ *     or more, and no other folder comes within AMBIGUOUS_MARGIN. A summary
+ *     alone must also clear the no-folder checks below.
  *   - agreement: the analysis model labeled the file with this folder, the
  *     content's best match is this folder, the model is one that answers
  *     "Uncategorized" when nothing fits (modelRegistry labelsCanAbstain), and
@@ -35,7 +36,7 @@ const path = require('path');
 const { THRESHOLDS } = require('../../../shared/performanceConstants');
 const {
   findSmartFolderNamedByLabel,
-  findSmartFolderForExtension,
+  findExtensionMatch,
   isDefaultCategoryName
 } = require('../../../shared/categoryFolderMatching');
 const { isFallbackAnalysis } = require('../../../shared/analysisProvenance');
@@ -61,6 +62,10 @@ const CONFIDENT_CONTENT_SCORE = THRESHOLDS.FOLDER_MATCH_CONFIDENCE ?? 0.55;
  */
 const AMBIGUOUS_MARGIN = THRESHOLDS.CONFIDENCE_CALIBRATION?.NO_SPREAD_THRESHOLD ?? 0.03;
 
+// Match the analysis step's requirements for overriding an unmatched label.
+const OVERRIDE_FLOOR = THRESHOLDS.FOLDER_MATCH_UNMATCHED_CATEGORY_FLOOR ?? 0.75;
+const DEFAULT_MARGIN = THRESHOLDS.CONFIDENCE_CALIBRATION?.NARROW_SPREAD_THRESHOLD ?? 0.07;
+
 /**
  * A folder chosen by name alone, with no ranked evidence of its own, is
  * capped below the auto-organize default (0.75): it routes the file in
@@ -79,7 +84,8 @@ const ROUTING_BASIS = Object.freeze({
 const REVIEW_REASONS = Object.freeze({
   NO_MATCH: 'no_match',
   WEAK_MATCH: 'weak_match',
-  AMBIGUOUS: 'ambiguous'
+  AMBIGUOUS: 'ambiguous',
+  UNCONFIRMED: 'unconfirmed'
 });
 
 /** Analysis fields whose value can name a folder outright. */
@@ -164,11 +170,13 @@ function isDestinationCandidate(suggestion) {
  * folder, so it is judged by the name rule instead.
  *
  * @param {any[]} sourceSuggestions - canonicalized, source-tagged suggestions
- * @returns {Map<string, number>}
+ * @returns {{scores: Map<string, number>, nonSemantic: Map<string, number>}}
  */
 function buildContentScores(sourceSuggestions) {
   /** @type {Map<string, number>} */
   const scores = new Map();
+  /** @type {Map<string, number>} */
+  const nonSemantic = new Map();
   for (const suggestion of Array.isArray(sourceSuggestions) ? sourceSuggestions : []) {
     if (!isDestinationCandidate(suggestion)) continue;
     const isContent =
@@ -181,8 +189,11 @@ function buildContentScores(sourceSuggestions) {
     const score = Math.max(0, Math.min(1, raw));
     const key = folderKey(suggestion);
     scores.set(key, Math.max(scores.get(key) || 0, score));
+    if (suggestion.source !== 'semantic') {
+      nonSemantic.set(key, Math.max(nonSemantic.get(key) || 0, score));
+    }
   }
-  return scores;
+  return { scores, nonSemantic };
 }
 
 /**
@@ -221,7 +232,7 @@ function bestOtherContentScore(contentScores, suggestion) {
  * @param {any} file
  * @param {any[]} smartFolders
  * @param {{ useLabels?: boolean }} [options]
- * @returns {{ folder: any, kind: 'extension'|'label'|'type', field?: string, value?: string } | null}
+ * @returns {{ folder: any, kind: 'extension'|'label'|'type', field?: string, value?: string, explicit?: boolean } | null}
  */
 function findNameMatch(file, smartFolders, { useLabels = true } = {}) {
   const folders = (Array.isArray(smartFolders) ? smartFolders : []).filter(
@@ -233,8 +244,8 @@ function findNameMatch(file, smartFolders, { useLabels = true } = {}) {
     .replace(/^\./, '')
     .toLowerCase();
 
-  const claimed = extension ? findSmartFolderForExtension(extension, folders) : null;
-  if (claimed) return { folder: claimed, kind: 'extension', value: extension };
+  const claimed = extension ? findExtensionMatch(extension, folders) : null;
+  if (claimed) return { ...claimed, kind: 'extension', value: extension };
 
   const analysis = file?.analysis && typeof file.analysis === 'object' ? file.analysis : {};
   // A fallback analysis guessed its label from the file name, and an
@@ -262,27 +273,45 @@ function findNameMatch(file, smartFolders, { useLabels = true } = {}) {
 }
 
 /**
- * The folder the analysis model's own label names, when that label is evidence:
+ * The analysis model's own label, when that label is evidence:
  * the model can answer "Uncategorized" (so naming a folder means something) and
  * the analysis is not a filename guess. An embedding override replaced the
  * label with the content's folder, so read the model's original one.
  *
  * @param {any} file
- * @param {any[]} smartFolders
- * @returns {any|null} smart folder record
+ * @returns {string|null}
  */
-function findTrustedLabelFolder(file, smartFolders) {
+function trustedLabel(file) {
   const analysis = file?.analysis && typeof file.analysis === 'object' ? file.analysis : {};
   if (!labelsCanAbstain(analysis.model) || isFallbackAnalysis(analysis)) return null;
   const label =
     analysis.categorySource === 'embedding_override'
       ? analysis.llmOriginalCategory
       : analysis.category;
-  if (typeof label !== 'string' || !label.trim()) return null;
+  return typeof label === 'string' && label.trim() ? label.trim() : null;
+}
+
+/**
+ * @param {string|null} label
+ * @param {any[]} smartFolders
+ * @returns {any|null} smart folder record
+ */
+function findTrustedLabelFolder(label, smartFolders) {
+  if (!label || isDefaultCategoryName(label)) return null;
   const folders = (Array.isArray(smartFolders) ? smartFolders : []).filter(
     (f) => f?.name && !f.isDefault && !isDefaultCategoryName(f.name)
   );
   return findSmartFolderNamedByLabel(label, folders);
+}
+
+/**
+ * A summary includes words supplied by the model. Compare the file's own
+ * text to the catch-all before letting the summary decide. The catch-all
+ * can cast doubt on a match but never becomes a destination this way.
+ * @param {number} score
+ */
+function needsTextCheck(score) {
+  return score >= CONFIDENT_CONTENT_SCORE && score < OVERRIDE_FLOOR;
 }
 
 /**
@@ -322,7 +351,7 @@ function isLearned(candidate, learnedKeys) {
  * @param {any[]} params.sourceSuggestions - canonicalized per-source suggestions, before merging
  * @param {any[]} [params.patternMatches] - learned user-pattern suggestions
  * @param {any[]} params.smartFolders
- * @param {{ folder: string, path?: string, folderId?: string, score: number }[]} [params.textMatches] -
+ * @param {{ folder: string, path?: string, folderId?: string, isDefault?: boolean, score: number }[]} [params.textMatches] -
  *   Smart Folders ranked against the file's own text, best first
  * @param {boolean} [params.useLabels] - the routing mode ranks by the analysis label
  * @returns {RoutingDecision}
@@ -337,7 +366,7 @@ function decideRouting({
   useLabels = true
 }) {
   const candidates = (Array.isArray(ranked) ? ranked : []).filter(isDestinationCandidate);
-  const contentScores = buildContentScores(sourceSuggestions);
+  const { scores: contentScores, nonSemantic } = buildContentScores(sourceSuggestions);
   const learnedKeys = new Set(
     (Array.isArray(patternMatches) ? patternMatches : [])
       .filter((match) => match?.method === 'user_pattern' && match.folder)
@@ -351,14 +380,10 @@ function decideRouting({
   );
   const nameMatch = findNameMatch(file, smartFolders, { useLabels });
 
-  /** @param {any} candidate */
-  const isContentConfident = (candidate) => {
-    const score = contentScoreOf(contentScores, candidate);
-    return (
-      score >= CONFIDENT_CONTENT_SCORE &&
-      score - bestOtherContentScore(contentScores, candidate) >= AMBIGUOUS_MARGIN
-    );
-  };
+  /** @param {any} candidate @param {number} [score] */
+  const clearsContentBar = (candidate, score = contentScoreOf(contentScores, candidate)) =>
+    score >= CONFIDENT_CONTENT_SCORE &&
+    score - bestOtherContentScore(contentScores, candidate) >= AMBIGUOUS_MARGIN;
   /** @param {any} candidate */
   const isNamed = (candidate) => Boolean(nameMatch && isSameFolder(candidate, nameMatch.folder));
 
@@ -378,6 +403,25 @@ function decideRouting({
 
   const textRanked = Array.isArray(textMatches) ? textMatches : [];
   const textBest = textRanked[0] || null;
+  const textDefault = textRanked.find(isDefaultFolderSuggestion);
+  const label = trustedLabel(file);
+
+  // A model that always picks a folder cannot be trusted to opt out. It
+  // still gets the independent text check when chunks are available. Keep
+  // cluster and direct model recommendations separate from summary scores.
+  /** @param {any} candidate */
+  const isUnconfirmed = (candidate) => {
+    const score = contentScoreOf(contentScores, candidate);
+    if (!needsTextCheck(score)) return false;
+    if (clearsContentBar(candidate, contentScoreOf(nonSemantic, candidate))) return false;
+    if (label && isDefaultCategoryName(label)) return true;
+    if (!textDefault) return false;
+    const own = textRanked.find((match) => isSameFolder(match, candidate));
+    return !own || own.score - textDefault.score < DEFAULT_MARGIN;
+  };
+  /** @param {any} candidate */
+  const isContentConfident = (candidate) =>
+    clearsContentBar(candidate) && !isUnconfirmed(candidate);
   /** @param {any} match */
   const describeText = (match) =>
     match ? { folder: match.folder, score: Math.round(match.score * 100) / 100 } : null;
@@ -410,15 +454,24 @@ function decideRouting({
   });
 
   const top = candidates[0] || null;
+  // A specific extension rule is part of the user's folder definition.
+  // Saved corrections still win, inferred type matches stay below content.
+  const learned = candidates.find((candidate) => isLearned(candidate, learnedKeys));
+  if (nameMatch?.explicit && !isNamed(top)) {
+    if (learned) return route(learned, ROUTING_BASIS.LEARNED);
+    return route(
+      candidates.find(isNamed) || buildNameCandidate(nameMatch, file),
+      ROUTING_BASIS.NAME
+    );
+  }
   if (top) {
     // The folder already in front keeps its place whenever it is confident,
     // so confident matches and learned corrections route as before.
-    if (isLearned(top, learnedKeys)) return route(top, ROUTING_BASIS.LEARNED);
+    if (top === learned) return route(top, ROUTING_BASIS.LEARNED);
     if (isContentConfident(top)) return route(top, ROUTING_BASIS.CONTENT);
     if (isNamed(top)) return route(top, ROUTING_BASIS.NAME);
   }
 
-  const learned = candidates.find((candidate) => isLearned(candidate, learnedKeys));
   if (learned) return route(learned, ROUTING_BASIS.LEARNED);
 
   const contentBest = byContent[0]
@@ -434,7 +487,7 @@ function decideRouting({
   }
 
   // After the name rule, so a file a folder claims by name still goes there.
-  const labelFolder = findTrustedLabelFolder(file, smartFolders);
+  const labelFolder = findTrustedLabelFolder(label, smartFolders);
   if (
     contentBest &&
     labelFolder &&
@@ -448,7 +501,8 @@ function decideRouting({
   const topContent = byContent[0]?.score || 0;
   /** @type {string} */
   let reason = REVIEW_REASONS.NO_MATCH;
-  if (topContent >= CONFIDENT_CONTENT_SCORE) reason = REVIEW_REASONS.AMBIGUOUS;
+  if (contentBest && clearsContentBar(contentBest)) reason = REVIEW_REASONS.UNCONFIRMED;
+  else if (topContent >= CONFIDENT_CONTENT_SCORE) reason = REVIEW_REASONS.AMBIGUOUS;
   else if (candidates.length > 0) reason = REVIEW_REASONS.WEAK_MATCH;
   return {
     needsReview: true,
@@ -501,6 +555,7 @@ module.exports = {
   NAME_ONLY_MAX_CONFIDENCE,
   ROUTING_BASIS,
   REVIEW_REASONS,
+  needsTextCheck,
   decideRouting,
   findNameMatch,
   isDestinationCandidate

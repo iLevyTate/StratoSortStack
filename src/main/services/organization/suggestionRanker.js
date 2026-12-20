@@ -235,6 +235,9 @@ function generateExplanation(suggestion, file) {
 function explainReview(review) {
   const best = review?.best?.folder;
   const runnerUp = review?.runnerUp?.folder;
+  if (review?.reason === 'unconfirmed' && best) {
+    return `The summary suggests "${best}", but the analysis or file text doesn't confirm it.`;
+  }
   if (review?.reason === 'ambiguous' && best && runnerUp) {
     return `"${best}" and "${runnerUp}" matched this file about equally.`;
   }
