@@ -1,22 +1,29 @@
 const { test, expect } = require('@playwright/test');
 const fs = require('fs/promises');
 const path = require('path');
-const { launchApp, closeApp, waitForAppReady } = require('../helpers/electronApp');
+const {
+  launchApp,
+  closeApp,
+  waitForAppReady,
+  createIsolatedE2eUserDataDir
+} = require('../helpers/electronApp');
 const { createTempDir, cleanupTempDir } = require('../helpers/testFixtures');
 
 test('a saved extension rule survives ranking, preview, move and undo', async () => {
   test.setTimeout(120_000);
   const root = await createTempDir('stratosort-e2e-rule-move-');
+  const profile = createIsolatedE2eUserDataDir();
   let app;
   try {
-    const profile = path.join(root, 'profile');
     const inbox = path.join(root, 'inbox');
     const prints = path.join(root, 'Prints');
-    for (const dir of [profile, inbox, prints]) await fs.mkdir(dir);
+    for (const dir of [inbox, prints]) await fs.mkdir(dir);
+    const settingsPath = path.join(profile, 'settings.json');
+    const settings = JSON.parse(await fs.readFile(settingsPath, 'utf8'));
     await fs.writeFile(
-      path.join(profile, 'settings.json'),
+      settingsPath,
       JSON.stringify({
-        modelAutoDownloadSkipped: true,
+        ...settings,
         experienceMode: 'advanced',
         smartFolderWatchEnabled: false,
         downloadWatcherEnabled: false,
@@ -98,7 +105,7 @@ test('a saved extension rule survives ranking, preview, move and undo', async ()
     await checkFiles(false);
     expect(await list()).toContainEqual(expect.objectContaining(folder));
   } finally {
-    if (app) await closeApp(app);
+    await closeApp(app, profile);
     await cleanupTempDir(root);
   }
 });
