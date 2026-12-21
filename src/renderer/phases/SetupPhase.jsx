@@ -18,6 +18,7 @@ import {
 import { Heading, Text } from '../components/ui/Typography';
 import AlertBox from '../components/ui/AlertBox';
 import WatcherStatusLine from '../components/setup/WatcherStatusLine';
+import SmartFolderTransfer from '../components/setup/SmartFolderTransfer';
 import { ActionBar, Inline, PageHeader } from '../components/layout';
 import { SmartFolderSkeleton } from '../components/ui/LoadingSkeleton';
 import { SmartFolderItem, AddSmartFolderModal } from '../components/setup';
@@ -100,6 +101,7 @@ function SetupPhase() {
   const [isSavingEdit, setIsSavingEdit] = useState(false);
   const [isDeletingFolder, setIsDeletingFolder] = useState(null);
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
+  const [isTransferOpen, setIsTransferOpen] = useState(false);
   const [expandedFolders, setExpandedFolders] = useState(new Set());
   const [viewMode, setViewMode] = useState('compact'); // 'compact' or 'expanded'
   const [isListScrollable, setIsListScrollable] = useState(false);
@@ -710,6 +712,14 @@ function SetupPhase() {
         </Inline>
 
         <Inline gap="default">
+          <Button
+            variant="secondary"
+            size="sm"
+            disabled={isLoading}
+            onClick={() => setIsTransferOpen(true)}
+          >
+            Import / export
+          </Button>
           {smartFolders.length > 0 && (
             <Button
               onClick={handleResetToDefaults}
@@ -935,6 +945,13 @@ function SetupPhase() {
         showNotification={addNotification}
       />
 
+      {isTransferOpen && (
+        <SmartFolderTransfer
+          onClose={() => setIsTransferOpen(false)}
+          folders={smartFolders}
+          onRefresh={loadSmartFolders}
+        />
+      )}
       <ConfirmDialog />
     </div>
   );
