@@ -1,6 +1,10 @@
 // @ts-check
 // Portable Smart Folder configuration. No filesystem or Electron dependencies.
-const { validateSmartFolderName, namesAreEquivalent } = require('./smartFolderNameValidation');
+const {
+  validateSmartFolderName,
+  namesAreEquivalent,
+  isInvalidWindowsPathComponent
+} = require('./smartFolderNameValidation');
 const { isUncategorizedFolder } = require('./uncategorizedFolder');
 const {
   NAMING_CONVENTIONS,
@@ -189,6 +193,14 @@ function planImport(records, existing, root) {
         throw new Error('The built-in Uncategorized folder cannot be imported.');
       const path = resolvePath(raw.path, root);
       if (path.length > 2048) throw new Error('Path too long.');
+      // Check after resolution so relative rows inherit the selected base's path rules.
+      if (/^(?:[A-Za-z]:[\\/]|[\\/]{2})/.test(path)) {
+        const parts = path.replace(/^[A-Za-z]:/, '').split(/[\\/]/);
+        if (parts.some(isInvalidWindowsPathComponent))
+          throw new Error(
+            'Invalid Windows path. Check for reserved names, invalid characters or trailing dots and spaces.'
+          );
+      }
       const description = raw.description === undefined ? '' : raw.description;
       const keywords = raw.keywords === undefined ? [] : raw.keywords;
       if (
@@ -243,11 +255,20 @@ function exportConfig(folders, namingDefaults) {
   );
 }
 
+/** IPC failures can be strings or structured errors. Never render the error object or its details.
+ * @param {unknown} error
+ * @returns {string}
+ */
+function addFailureMessage(error) {
+  const message = error && typeof error === 'object' && 'message' in error ? error.message : error;
+  return typeof message === 'string' && message.trim() ? message : 'Folder was not added.';
+}
+
 // Serial execution lets the canonical main-process add handler revalidate
 // against current state for every row. Never retry a rejected IPC implicitly.
 /**
  * @param {ImportRow[]} plan
- * @param {(folder: TransferFolder) => Promise<{success?: boolean, error?: string}>} add
+ * @param {(folder: TransferFolder) => Promise<{success?: boolean, error?: unknown}>} add
  * @param {(results: ImportRow[]) => void} [onProgress]
  * @returns {Promise<ImportRow[]>}
  */
@@ -261,7 +282,7 @@ async function applyImport(plan, add, onProgress = () => {}) {
         result = {
           ...item,
           status: response?.success ? 'added' : 'failed',
-          message: response?.success ? '' : response?.error || 'Folder was not added.'
+          message: response?.success ? '' : addFailureMessage(response?.error)
         };
       } catch {
         result = {

@@ -18,6 +18,17 @@ const ILLEGAL_CHARS = /[<>:"|?*\x00-\x1f]/;
 const RESERVED_DEVICE_NAMES = /^(CON|PRN|AUX|NUL|COM[1-9]|LPT[1-9])(\..*)?$/i;
 const TRAILING_DOT_OR_SPACE = /[. ]$/;
 
+/** Check a single path component without trimming or rewriting the destination.
+ * @param {string} part
+ */
+function isInvalidWindowsPathComponent(part) {
+  return (
+    ILLEGAL_CHARS.test(part) ||
+    TRAILING_DOT_OR_SPACE.test(part) ||
+    RESERVED_DEVICE_NAMES.test(part.split('.')[0].trimEnd())
+  );
+}
+
 /**
  * Validate a smart folder name against all server-enforced rules.
  *
@@ -227,6 +238,7 @@ function findEquivalentFolderGroups(folders) {
 }
 
 module.exports = {
+  isInvalidWindowsPathComponent,
   validateSmartFolderName,
   canonicalizeFolderName,
   namesAreEquivalent,
