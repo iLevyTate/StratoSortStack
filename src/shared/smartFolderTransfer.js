@@ -1,3 +1,4 @@
+// @ts-check
 // Portable Smart Folder configuration. No filesystem or Electron dependencies.
 const { validateSmartFolderName, namesAreEquivalent } = require('./smartFolderNameValidation');
 const { isUncategorizedFolder } = require('./uncategorizedFolder');
@@ -14,10 +15,20 @@ const NAMING_FIELDS = ['namingConvention', 'dateFormat', 'caseConvention', 'sepa
 const CSV_TEMPLATE =
   'name,path,description,keywords\r\nInvoices,Finance/Invoices,"Vendor bills and receipts","invoice;receipt"\r\nResearch,Research,"Research papers and notes",research\r\n';
 
+/**
+ * @typedef {{name: string, path: string, description: string, keywords: string[]}} TransferFolder
+ * @typedef {{name: string, path: string, description?: string, keywords?: string[], category?: string, isDefault?: boolean}} ExistingFolder
+ * @typedef {{namingConvention: string, dateFormat: string, caseConvention: string, separator: string}} NamingDefaults
+ * @typedef {{row: number, folder?: TransferFolder, status: 'ready' | 'skipped' | 'invalid' | 'added' | 'failed', message: string}} ImportRow
+ */
+
+/** @param {string} text */
 function parseCsv(text) {
+  /** @type {string[][]} */
   const rows = [];
-  let row = [],
-    field = '',
+  /** @type {string[]} */
+  let row = [];
+  let field = '',
     quoted = false,
     closed = false;
   function finishField() {
@@ -66,8 +77,9 @@ function parseCsv(text) {
   return rows.map((values, i) => {
     if (values.length !== header.length)
       throw new Error('CSV record ' + (i + 2) + ' has the wrong number of columns.');
+    /** @type {Record<string, any>} */
     const record = Object.fromEntries(header.map((key, j) => [key, values[j]]));
-    if (record.keywords !== undefined)
+    if (typeof record.keywords === 'string')
       record.keywords = record.keywords
         .split(';')
         .map((v) => v.trim())
@@ -76,6 +88,7 @@ function parseCsv(text) {
   });
 }
 
+/** @param {any} raw - untrusted configuration input. @returns {NamingDefaults | null} */
 function validateNaming(raw) {
   if (raw === undefined) return null;
   if (
@@ -90,9 +103,15 @@ function validateNaming(raw) {
     !SEPARATOR_PATTERN.test(raw.separator)
   )
     throw new Error('Invalid file naming defaults.');
-  return Object.fromEntries(NAMING_FIELDS.map((key) => [key, raw[key]]));
+  return {
+    namingConvention: raw.namingConvention,
+    dateFormat: raw.dateFormat,
+    caseConvention: raw.caseConvention,
+    separator: raw.separator
+  };
 }
 
+/** @param {unknown} text @returns {{folders: any[], naming: NamingDefaults | null}} */
 function parseConfig(text) {
   if (typeof text !== 'string' || new TextEncoder().encode(text).length > MAX_BYTES) {
     throw new Error('Configuration must be UTF-8 text, at most 1 MiB.');
@@ -118,10 +137,12 @@ function parseConfig(text) {
   return { folders, naming };
 }
 
+/** @param {string} value */
 function isAbsolute(value) {
   return /^(?:[A-Za-z]:[\\/]|\/(?!\/)|[\\/]{2}[^\\/]+[\\/][^\\/]+)/.test(value);
 }
 
+/** @param {unknown} value @param {string} root */
 function resolvePath(value, root) {
   if (typeof value !== 'string' || !value.trim() || [...value].some((ch) => ch.charCodeAt(0) < 32))
     throw new Error('Path is required.');
@@ -137,6 +158,7 @@ function resolvePath(value, root) {
   return root.replace(/[\\/]+$/, '') + sep + raw.replace(/[\\/]+/g, sep);
 }
 
+/** @param {string} path */
 function pathKey(path) {
   const key = String(path || '')
     .normalize('NFC')
@@ -145,6 +167,12 @@ function pathKey(path) {
   return /^[A-Za-z]:|^[\\/]{2}/.test(path) ? key.toLowerCase() : key;
 }
 
+/**
+ * @param {any[]} records - untrusted folder records, validated below.
+ * @param {ExistingFolder[]} existing
+ * @param {string} root
+ * @returns {ImportRow[]}
+ */
 function planImport(records, existing, root) {
   const occupied = [...existing];
   return records.map((raw, index) => {
@@ -168,7 +196,7 @@ function planImport(records, existing, root) {
         description.length > 1000 ||
         !Array.isArray(keywords) ||
         keywords.length > 200 ||
-        keywords.some((k) => typeof k !== 'string' || k.length > 200)
+        keywords.some((/** @type {unknown} */ k) => typeof k !== 'string' || k.length > 200)
       )
         throw new Error('Invalid description or keywords.');
       const folder = { name: v.sanitizedName, path, description, keywords };
@@ -183,11 +211,16 @@ function planImport(records, existing, root) {
       occupied.push(folder);
       return { row, folder, status: 'ready', message: '' };
     } catch (error) {
-      return { row, status: 'invalid', message: error.message };
+      return {
+        row,
+        status: 'invalid',
+        message: error instanceof Error ? error.message : String(error)
+      };
     }
   });
 }
 
+/** @param {ExistingFolder[]} folders @param {NamingDefaults | null} [namingDefaults] */
 function exportConfig(folders, namingDefaults) {
   return (
     JSON.stringify(
@@ -212,6 +245,12 @@ function exportConfig(folders, namingDefaults) {
 
 // Serial execution lets the canonical main-process add handler revalidate
 // against current state for every row. Never retry a rejected IPC implicitly.
+/**
+ * @param {ImportRow[]} plan
+ * @param {(folder: TransferFolder) => Promise<{success?: boolean, error?: string}>} add
+ * @param {(results: ImportRow[]) => void} [onProgress]
+ * @returns {Promise<ImportRow[]>}
+ */
 async function applyImport(plan, add, onProgress = () => {}) {
   const results = [];
   for (const item of plan) {
