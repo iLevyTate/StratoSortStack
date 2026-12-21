@@ -712,7 +712,12 @@ function SetupPhase() {
         </Inline>
 
         <Inline gap="default">
-          <Button variant="secondary" size="sm" disabled={isLoading} onClick={() => setIsTransferOpen(true)}>
+          <Button
+            variant="secondary"
+            size="sm"
+            disabled={isLoading}
+            onClick={() => setIsTransferOpen(true)}
+          >
             Import / export
           </Button>
           {smartFolders.length > 0 && (
