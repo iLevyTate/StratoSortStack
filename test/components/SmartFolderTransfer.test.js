@@ -99,6 +99,35 @@ describe('Smart Folder transfer dialog', () => {
     expect(saveNamingDefaults).not.toHaveBeenCalled();
   });
 
+  test('a Windows wildcard blocks the entire preview until corrected', () => {
+    setup();
+    paste('name,path\nBefore,C:\\Before\nInvalid,C:\\bad*path\nAfter,C:\\After');
+    expect(screen.getAllByText('ready')).toHaveLength(2);
+    expect(screen.getByText('invalid')).toBeTruthy();
+    expect(screen.queryByLabelText(/I reviewed/)).toBeNull();
+    expect(screen.getByRole('button', { name: 'Import 2 destinations' }).disabled).toBe(true);
+    expect(smartFoldersIpc.add).not.toHaveBeenCalled();
+  });
+
+  test('renders structured add errors as text and continues the batch', async () => {
+    setup();
+    smartFoldersIpc.add.mockResolvedValueOnce({ success: true }).mockResolvedValueOnce({
+      success: false,
+      error: {
+        code: 'INVALID_PATH',
+        message: 'Destination refused',
+        details: { reason: 'private' }
+      }
+    });
+    paste('name,path\nBefore,C:\\Before\nRefused,C:\\Refused\nAfter,C:\\After');
+    confirm();
+    fireEvent.click(screen.getByRole('button', { name: 'Import 3 destinations' }));
+    await screen.findByText(/2 added; 0 skipped; 1 failed/);
+    expect(screen.getByText('Destination refused')).toBeTruthy();
+    expect(screen.queryByText(/private/)).toBeNull();
+    expect(smartFoldersIpc.add).toHaveBeenCalledTimes(3);
+  });
+
   test('a changing preview invalidates prior approval', () => {
     const { rerender, props } = setup();
     paste('name,path\nInvoices,/workspace/Finance/Invoices\nResearch,/workspace/Research');

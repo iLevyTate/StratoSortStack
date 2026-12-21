@@ -92,6 +92,27 @@ describe('Smart Folder transfer', () => {
     expect(planImport([{ ...invoice, path }], [], '/home/user')[0].status).toBe('invalid');
   });
 
+  test.each([
+    'C:\\Work\\bad*path',
+    'D:/Work/a?b/Invoices',
+    '\\\\server\\share\\bad|path',
+    '//server/share/a<b',
+    'C:\\Work\\stream:data',
+    'bad*path',
+    'parent./child',
+    'parent /child',
+    'NUL.txt/child'
+  ])('rejects invalid Windows path components before adding %s', (path) => {
+    const [row] = planImport([{ ...invoice, path }], [], 'C:\\Work');
+    expect(row.status).toBe('invalid');
+    expect(row.message).toMatch(/Windows/);
+  });
+
+  test('Windows component rules do not reject POSIX filenames', () => {
+    const [row] = planImport([{ ...invoice, path: 'a*b' }], [], '/home/user');
+    expect(row.status).toBe('ready');
+  });
+
   test('requires base for relative paths and supports Windows/UNC destinations', () => {
     expect(planImport([invoice], [], '')[0].status).toBe('invalid');
     expect(planImport([invoice], [], 'C:\\Users\\Example')[0].folder.path).toBe(
@@ -139,6 +160,15 @@ describe('Smart Folder transfer', () => {
     );
     expect(plan.every((p) => p.status === 'invalid')).toBe(true);
   });
+
+  test.each([null, {}, { message: { details: 'private' } }, { message: ' ' }])(
+    'falls back to plain text for an unusable IPC error %j',
+    async (error) => {
+      const plan = planImport([invoice], [], 'C:\\Work');
+      const [row] = await applyImport(plan, async () => ({ success: false, error }));
+      expect(row).toMatchObject({ status: 'failed', message: 'Folder was not added.' });
+    }
+  );
 
   test('sequential add reports partial failures, skips and uncertain IPC outcomes', async () => {
     const rows = [
