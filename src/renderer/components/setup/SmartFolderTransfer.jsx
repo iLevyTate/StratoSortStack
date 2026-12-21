@@ -182,13 +182,13 @@ function SmartFolderTransfer({ onClose, folders, onRefresh }) {
       closeOnEsc={!busy}
       closeOnOverlayClick={!busy}
     >
-      <div className="flex flex-col gap-3">
+      <div className="flex flex-col gap-cozy">
         <p>
           Import CSV or version 1 JSON to add destinations. Existing folders are skipped, never
           replaced. No files are moved or deleted by import. Existing files in new destinations may
           be analyzed by the watcher according to your current settings.
         </p>
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex flex-wrap items-center gap-compact">
           <Button
             variant="secondary"
             size="sm"
