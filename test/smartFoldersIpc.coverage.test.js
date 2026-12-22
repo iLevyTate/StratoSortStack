@@ -20,7 +20,8 @@ jest.mock('fs', () => ({
     unlink: jest.fn(),
     rm: jest.fn(),
     rename: jest.fn(),
-    readdir: jest.fn()
+    readdir: jest.fn(),
+    opendir: jest.fn()
   }
 }));
 
@@ -320,6 +321,145 @@ describe('Smart Folders IPC - extended coverage', () => {
       expect(result.success).toBe(true);
       expect(result.fallback).toBe(true);
       expect(result.description).toContain('Finance');
+    });
+
+    function mockTextModel(response = 'Supplier invoices and bills.') {
+      const generateText = jest.fn(async () => ({ response }));
+      require('../src/main/services/LlamaService').getInstance.mockReturnValue({
+        initialize: jest.fn().mockResolvedValue(undefined),
+        generateText
+      });
+      return generateText;
+    }
+
+    function mockFolderListing(entries) {
+      fs.opendir.mockResolvedValue({
+        async *[Symbol.asyncIterator]() {
+          for (const [name, isFile] of entries) yield { name, isFile: () => isFile };
+        }
+      });
+    }
+
+    test('writes against the files in the folder and the other folders', async () => {
+      const generateText = mockTextModel();
+      mockFolderListing([
+        ['part-render.png', true],
+        ['.DS_Store', true],
+        ['old-builds', false],
+        ['mount.stl', true]
+      ]);
+      const handler = getHandler(IPC_CHANNELS.SMART_FOLDERS.GENERATE_DESCRIPTION);
+
+      const result = await handler({}, 'Prints', {
+        folderPath: 'C:\\Users\\Test\\Documents\\Prints',
+        otherFolders: [{ name: 'Brand', description: 'Brand files and marks' }]
+      });
+
+      expect(result).toEqual({ success: true, description: 'Supplier invoices and bills.' });
+      const { prompt } = generateText.mock.calls[0][0];
+      expect(prompt).toContain('- part-render.png');
+      expect(prompt).toContain('- mount.stl');
+      expect(prompt).not.toContain('.DS_Store');
+      expect(prompt).not.toContain('old-builds');
+      expect(prompt).toContain('- Brand: Brand files and marks');
+    });
+
+    test('a folder that does not exist yet is written from the name alone', async () => {
+      const generateText = mockTextModel();
+      fs.opendir.mockRejectedValue(Object.assign(new Error('missing'), { code: 'ENOENT' }));
+      const handler = getHandler(IPC_CHANNELS.SMART_FOLDERS.GENERATE_DESCRIPTION);
+
+      const result = await handler({}, 'Invoices', { folderPath: 'C:\\New\\Invoices' });
+
+      expect(result.success).toBe(true);
+      expect(generateText.mock.calls[0][0].prompt).not.toContain('Files already in this folder');
+    });
+
+    test('a reply longer than the AI reads is cut to that length', async () => {
+      mockTextModel('word '.repeat(200));
+      const handler = getHandler(IPC_CHANNELS.SMART_FOLDERS.GENERATE_DESCRIPTION);
+
+      const result = await handler({}, 'Invoices');
+
+      const { TRUNCATION } = require('../src/shared/performanceConstants');
+      expect(result.description.length).toBeLessThanOrEqual(
+        TRUNCATION.PROMPT_FOLDER_DESCRIPTION_MAX
+      );
+      expect(fs.opendir).not.toHaveBeenCalled();
+    });
+
+    test('adds a sentence after words the user wrote, keeping them as written', async () => {
+      const generateText = mockTextModel('Includes renders and photos of printed parts.');
+      const handler = getHandler(IPC_CHANNELS.SMART_FOLDERS.GENERATE_DESCRIPTION);
+
+      const result = await handler({}, 'Prints', { description: 'Any .stl or .3mf file' });
+
+      expect(result).toEqual({
+        success: true,
+        description: 'Any .stl or .3mf file. Includes renders and photos of printed parts.',
+        addition: 'Includes renders and photos of printed parts.'
+      });
+      const { prompt } = generateText.mock.calls[0][0];
+      expect(prompt).toContain('The user wrote this description');
+      expect(prompt).toContain('Any .stl or .3mf file');
+    });
+
+    test('drops the user words when the model repeats them before its sentence', async () => {
+      mockTextModel('Any .stl or .3mf file. Includes renders of printed parts.');
+      const handler = getHandler(IPC_CHANNELS.SMART_FOLDERS.GENERATE_DESCRIPTION);
+
+      const result = await handler({}, 'Prints', { description: 'Any .stl or .3mf file.' });
+
+      expect(result.addition).toBe('Includes renders of printed parts.');
+      expect(result.description).toBe('Any .stl or .3mf file. Includes renders of printed parts.');
+    });
+
+    test('keeps the whole result within what the AI reads', async () => {
+      const { TRUNCATION } = require('../src/shared/performanceConstants');
+      mockTextModel('More words about printed parts and fixtures. '.repeat(10));
+      const handler = getHandler(IPC_CHANNELS.SMART_FOLDERS.GENERATE_DESCRIPTION);
+      const typed = 'Printed parts. '.repeat(10).trim();
+
+      const result = await handler({}, 'Prints', { description: typed });
+
+      expect(result.description.startsWith(typed)).toBe(true);
+      expect(result.description.length).toBeLessThanOrEqual(
+        TRUNCATION.PROMPT_FOLDER_DESCRIPTION_MAX
+      );
+    });
+
+    test('a description with no room left is not sent to the AI', async () => {
+      const generateText = mockTextModel();
+      const handler = getHandler(IPC_CHANNELS.SMART_FOLDERS.GENERATE_DESCRIPTION);
+
+      const result = await handler({}, 'Invoices', { description: 'x'.repeat(280) });
+
+      expect(result.success).toBe(false);
+      expect(result.error).toMatch(/Shorten it/);
+      expect(generateText).not.toHaveBeenCalled();
+    });
+
+    test('when the AI is unavailable, typed words are not replaced by the template', async () => {
+      const handler = getHandler(IPC_CHANNELS.SMART_FOLDERS.GENERATE_DESCRIPTION);
+
+      const result = await handler({}, 'Finance', { description: 'Tax returns and receipts' });
+
+      expect(result).toEqual({
+        success: false,
+        error: 'The AI is unavailable, so your description was left as it is.'
+      });
+    });
+
+    test('placeholder text is written over, not added to', async () => {
+      mockTextModel('Tax returns, receipts and bank statements.');
+      const handler = getHandler(IPC_CHANNELS.SMART_FOLDERS.GENERATE_DESCRIPTION);
+
+      const result = await handler({}, 'Finance', { description: 'Smart folder for Finance' });
+
+      expect(result).toEqual({
+        success: true,
+        description: 'Tax returns, receipts and bank statements.'
+      });
     });
   });
 

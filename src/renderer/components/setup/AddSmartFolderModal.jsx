@@ -14,7 +14,11 @@ import {
   validateSmartFolderName,
   namesAreEquivalent
 } from '../../../shared/smartFolderNameValidation';
-import { checkFolderDescription } from '../../../shared/smartFolderDescriptionCheck';
+import {
+  checkFolderDescription,
+  isPlaceholderDescription,
+  appendToDescription
+} from '../../../shared/smartFolderDescriptionCheck';
 
 const logger = createLogger('AddSmartFolderModal');
 const getPathSeparator = (path) => (path && path.includes('\\') ? '\\' : '/');
@@ -54,6 +58,14 @@ function AddSmartFolderModal({
   const genRequestIdRef = useRef(0);
   const [genFallbackHint, setGenFallbackHint] = useState(null);
   const isMountedRef = useRef(true);
+  // Latest typed description, read after the AI replies so words typed while
+  // it was writing are never overwritten.
+  const descriptionRef = useRef(description);
+  useEffect(() => {
+    descriptionRef.current = description;
+  }, [description]);
+  // With words of the user's own in the box, the AI button adds to them.
+  const hasOwnDescription = !isPlaceholderDescription(folderName, description);
   const formId = useId();
   const folderPathId = useId();
   const descriptionId = useId();
@@ -176,10 +188,25 @@ function AddSmartFolderModal({
     }, 15000);
 
     try {
-      const result = await smartFoldersIpc.generateDescription(folderName.trim());
+      const sentDescription = description;
+      const result = await smartFoldersIpc.generateDescription(folderName.trim(), {
+        folderPath,
+        description,
+        otherFolders: existingFolders
+      });
       // Late return after Cancel — abandon silently.
       if (!isMountedRef.current || genRequestIdRef.current !== requestId) return;
-      if (result?.success && result.description) {
+      const typedMeanwhile = descriptionRef.current.trim() !== sentDescription.trim();
+      if (result?.success && result.addition) {
+        // Added to the user's words: after whatever is in the box now.
+        setDescription(appendToDescription(descriptionRef.current, result.addition));
+        setGenFallbackHint(null);
+        showNotification?.('Added to your description', 'success');
+      } else if (result?.success && result.description && typedMeanwhile) {
+        // A whole description, but the user started typing their own.
+        setGenFallbackHint(null);
+        showNotification?.('You typed a description while the AI worked, so it was kept', 'info');
+      } else if (result?.success && result.description) {
         setDescription(result.description);
         if (result.fallback) {
           // Backend used the template path. Don't drop the user into "Why
@@ -494,7 +521,9 @@ function AddSmartFolderModal({
                   className="text-stratosort-blue bg-stratosort-blue/10 border-stratosort-blue/20 hover:bg-stratosort-blue/20"
                 >
                   {!isGeneratingDescription
-                    ? 'Generate with AI'
+                    ? hasOwnDescription
+                      ? 'Add to it with AI'
+                      : 'Generate with AI'
                     : genPhase === 'loading'
                       ? 'Loading model…'
                       : genPhase === 'long-wait'

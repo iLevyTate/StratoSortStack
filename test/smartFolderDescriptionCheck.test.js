@@ -2,7 +2,12 @@
  * checkFolderDescription: plain warnings for Smart Folder descriptions that
  * give the AI too little to go on, are cut off, or read like another folder's.
  */
-const { checkFolderDescription } = require('../src/shared/smartFolderDescriptionCheck');
+const {
+  checkFolderDescription,
+  templateDescription,
+  isPlaceholderDescription,
+  appendToDescription
+} = require('../src/shared/smartFolderDescriptionCheck');
 const { TRUNCATION } = require('../src/shared/performanceConstants');
 
 const codes = (issues) => issues.map((issue) => issue.code);
@@ -66,6 +71,29 @@ describe('checkFolderDescription', () => {
     ).toEqual([]);
   });
 
+  test('a description that mostly lists file types is flagged', () => {
+    const issues = checkFolderDescription({
+      name: 'Audio',
+      description: 'Any .wav, .flac, .mp3 or other audio file type.'
+    });
+    expect(codes(issues)).toEqual(['file_types']);
+    expect(issues[0].message).toMatch(/what the files are about/);
+    expect(
+      codes(checkFolderDescription({ name: 'Images', description: 'All .jpg and .png images' }))
+    ).toEqual(['file_types']);
+  });
+
+  test('file types after a subject, or dots that are not extensions, are fine', () => {
+    for (const description of [
+      'Invoices from suppliers as .pdf or .xlsx',
+      'Audio recordings and music (.wav, .flac, .mp3) plus cover art and liner notes',
+      'Release notes for v1.2 and v2.0 published on example.com',
+      'Meeting notes saved as .txt'
+    ]) {
+      expect(codes(checkFolderDescription({ name: 'X', description }))).toEqual([]);
+    }
+  });
+
   test('another folder with a template description is not compared', () => {
     expect(
       checkFolderDescription({
@@ -74,5 +102,34 @@ describe('checkFolderDescription', () => {
         otherFolders: [{ name: 'Bing', description: 'Smart folder for Bing' }, null]
       })
     ).toEqual([]);
+  });
+});
+
+describe('isPlaceholderDescription', () => {
+  test('empty, the save-time text and the template hold nothing of the user', () => {
+    expect(isPlaceholderDescription('Finance', '')).toBe(true);
+    expect(isPlaceholderDescription('Finance', 'Smart folder for Finance')).toBe(true);
+    expect(isPlaceholderDescription('Finance', templateDescription('Finance'))).toBe(true);
+  });
+
+  test('anything the user typed is theirs', () => {
+    expect(isPlaceholderDescription('Finance', 'Tax returns')).toBe(false);
+    expect(isPlaceholderDescription('Finance', templateDescription('Legal'))).toBe(false);
+  });
+});
+
+describe('appendToDescription', () => {
+  test('keeps the user words exactly and adds a full stop only when missing', () => {
+    expect(appendToDescription('Any .stl file', 'Includes renders.')).toBe(
+      'Any .stl file. Includes renders.'
+    );
+    expect(appendToDescription('Any .stl file!', 'Includes renders.')).toBe(
+      'Any .stl file! Includes renders.'
+    );
+  });
+
+  test('an empty side leaves the other as it is', () => {
+    expect(appendToDescription('Any .stl file', '  ')).toBe('Any .stl file');
+    expect(appendToDescription('', 'Includes renders.')).toBe('Includes renders.');
   });
 });

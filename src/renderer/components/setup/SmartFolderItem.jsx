@@ -24,7 +24,11 @@ import { selectRedactPaths } from '../../store/selectors';
 import { filesIpc, smartFoldersIpc } from '../../services/ipc';
 import SmartFolderAIOverrideField from './SmartFolderAIOverrideField';
 import { isUncategorizedBucket } from '../../utils/smartFolderDestinations';
-import { checkFolderDescription } from '../../../shared/smartFolderDescriptionCheck';
+import {
+  checkFolderDescription,
+  isPlaceholderDescription,
+  appendToDescription
+} from '../../../shared/smartFolderDescriptionCheck';
 
 const NO_FOLDERS = [];
 
@@ -65,6 +69,11 @@ const SmartFolderItem = memo(function SmartFolderItem({
     [draftName, draftDescription, smartFolders, folder.id]
   );
   const firstDescriptionIssue = descriptionIssues[0]?.message || null;
+  // With words of the user's own in the box, the AI button adds to them.
+  const hasOwnDescription = !isPlaceholderDescription(draftName, draftDescription);
+  const generateLabel = hasOwnDescription
+    ? 'Add to description with AI'
+    : 'Generate description with AI';
   const [hasMounted, setHasMounted] = useState(false);
   const [isGeneratingDescription, setIsGeneratingDescription] = useState(false);
   // 'loading' for first 3s of a description-gen call (cold LLM init can run
@@ -247,16 +256,34 @@ const SmartFolderItem = memo(function SmartFolderItem({
               if (genPhaseTimerRef.current) clearTimeout(genPhaseTimerRef.current);
               genPhaseTimerRef.current = setTimeout(() => setGenPhase('generating'), 3000);
               try {
-                const result = await smartFoldersIpc.generateDescription(folderName);
+                const sentDescription = editingFolder?.description || '';
+                const result = await smartFoldersIpc.generateDescription(folderName, {
+                  folderPath: editingFolder?.path,
+                  description: sentDescription,
+                  otherFolders: smartFolders.filter((other) => other && other.id !== folder.id)
+                });
                 if (result?.success && result.description) {
                   setEditingFolder((prev) => {
                     if (prev?.id !== targetFolderId) return prev;
+                    const current = prev?.description || '';
+                    // Added to the user's words: after whatever is there now.
+                    if (result.addition) {
+                      return {
+                        ...(prev || folder),
+                        description: appendToDescription(current, result.addition)
+                      };
+                    }
+                    // Words typed while the AI worked are never overwritten.
+                    if (current.trim() !== sentDescription.trim()) return prev;
                     return {
                       ...(prev || folder),
                       description: result.description
                     };
                   });
-                  addNotification?.('Description generated', 'success');
+                  addNotification?.(
+                    result.addition ? 'Added to your description' : 'Description generated',
+                    'success'
+                  );
                 } else {
                   addNotification?.(result?.error || 'Failed to generate description', 'error');
                 }
@@ -283,14 +310,14 @@ const SmartFolderItem = memo(function SmartFolderItem({
             className="absolute right-2 top-2 h-7 w-7 text-system-gray-400 hover:text-stratosort-blue hover:bg-stratosort-blue/10"
             title={
               !isGeneratingDescription
-                ? 'Generate description with AI'
+                ? generateLabel
                 : genPhase === 'loading'
                   ? 'Loading model…'
                   : 'Generating description…'
             }
             aria-label={
               !isGeneratingDescription
-                ? 'Generate description with AI'
+                ? generateLabel
                 : genPhase === 'loading'
                   ? 'Loading model'
                   : 'Generating description'
