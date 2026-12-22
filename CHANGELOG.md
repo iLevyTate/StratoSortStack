@@ -25,6 +25,9 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - The description hints now warn when a description mostly lists file types, such as "Any .wav,
   .flac or .mp3 file". Files are matched by what they are about, so a render, photo or PDF of the
   same subject would not match. Extensions still help, after a few words about the subject.
+- A collapsed Smart Folder card marks a description tip with a small warning icon (the tip shows on
+  hover) instead of a third line that read like the description and made the card taller. Expanded
+  cards and the description hints use the theme's warning colour, which also reads in dark mode.
 
 ### Fixed
 

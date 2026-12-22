@@ -140,16 +140,21 @@ const SmartFolderItem = memo(function SmartFolderItem({
           <Text variant="tiny" className="truncate">
             {displayPath}
           </Text>
-          {firstDescriptionIssue && (
-            <Text
-              variant="tiny"
-              className="truncate text-stratosort-warning"
-              title={firstDescriptionIssue}
-            >
-              {firstDescriptionIssue}
-            </Text>
-          )}
         </div>
+        {/* A marker, not a line of text: a third line read like the
+            description and made this card taller than its neighbours. The
+            full warning shows on hover, to screen readers, and in the
+            expanded card. */}
+        {firstDescriptionIssue && (
+          <span
+            role="img"
+            aria-label={`Description tip: ${firstDescriptionIssue}`}
+            title={firstDescriptionIssue}
+            className="text-stratosort-warning shrink-0"
+          >
+            <Info className="w-4 h-4" aria-hidden="true" />
+          </span>
+        )}
         <ChevronDown className="w-4 h-4 text-system-gray-400 shrink-0" />
       </Card>
     );
@@ -330,7 +335,7 @@ const SmartFolderItem = memo(function SmartFolderItem({
           <div
             id={descriptionHintsId}
             aria-live="polite"
-            className="border-amber-200 bg-amber-50 text-amber-800 flex items-start gap-compact rounded-md border px-3 py-2 text-xs"
+            className="border-stratosort-warning/30 bg-stratosort-warning/10 text-stratosort-warning flex items-start gap-compact rounded-md border px-3 py-2 text-xs"
           >
             <Info className="mt-0.5 h-3.5 w-3.5 flex-shrink-0" aria-hidden="true" />
             <ul className="leading-relaxed flex flex-col gap-1">
@@ -412,10 +417,13 @@ const SmartFolderItem = memo(function SmartFolderItem({
           <Text variant="small">{folder.description}</Text>
         </div>
       )}
+      {/* The editor's hint box: Text's own grey wins over a colour class
+          added to it, so a warning there looked like plain description. */}
       {firstDescriptionIssue && (
-        <Text variant="tiny" className="text-stratosort-warning">
-          {firstDescriptionIssue}
-        </Text>
+        <div className="border-stratosort-warning/30 bg-stratosort-warning/10 text-stratosort-warning flex items-start gap-compact rounded-md border px-3 py-2 text-xs">
+          <Info className="mt-0.5 h-3.5 w-3.5 flex-shrink-0" aria-hidden="true" />
+          <span className="leading-relaxed">{firstDescriptionIssue}</span>
+        </div>
       )}
 
       <div className="flex items-center justify-between border-t border-border-soft/50 mt-auto pt-3">
