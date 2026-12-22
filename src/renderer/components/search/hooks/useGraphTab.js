@@ -4231,7 +4231,6 @@ export function useGraphTab(
 
   const rfFitViewOptions = useMemo(() => getDefaultGraphFitViewOptions(), []);
   const rfDefaultViewport = useMemo(() => ({ x: 0, y: 0, zoom: 1 }), []);
-  const rfProOptions = useMemo(() => ({ hideAttribution: true }), []);
 
   const miniMapPalette = useMemo(
     () => resolveGraphMiniMapPalette(),
@@ -4852,7 +4851,6 @@ export function useGraphTab(
     rfEdges,
     rfFitViewOptions,
     rfNodes,
-    rfProOptions,
     runGraphSearch,
     scatteredFileIds,
     searchWithinScope,

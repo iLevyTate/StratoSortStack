@@ -188,3 +188,36 @@ describe('calibrateConfidence — LLM and embedding disagree', () => {
     expect(result.reason).toBe('no_spread');
   });
 });
+
+// A cloud run (Opus) said 92-95% on most files, and the spread caps cut a
+// third of them to exactly 60%: the local embedding ties folders on files a
+// cloud model places with confidence. Only contrary evidence caps it now.
+describe('calibrateConfidence — cloud model', () => {
+  const tied = { ...baseRequest, topScore: 0.62, runnerUpScore: 0.61 }; // spread = 0.01
+
+  test('a tied embedding does not cap a cloud answer', () => {
+    const result = calibrateConfidence({ ...tied, cloudModel: true });
+    expect(result.confidence).toBe(95);
+    expect(result.reason).toBeNull();
+  });
+
+  test('the same tie still caps a local answer', () => {
+    expect(calibrateConfidence({ ...tied, cloudModel: false }).reason).toBe('no_spread');
+  });
+
+  test('disagreement still caps a cloud answer', () => {
+    const result = calibrateConfidence({ ...tied, cloudModel: true, signalsDisagree: true });
+    expect(result.confidence).toBe(65);
+    expect(result.reason).toBe('llm_embedding_disagree');
+  });
+
+  test('a low top score and an unmatchable category still cap a cloud answer', () => {
+    expect(
+      calibrateConfidence({ ...baseRequest, topScore: 0.5, runnerUpScore: 0.2, cloudModel: true })
+        .reason
+    ).toBe('low_top_embedding');
+    expect(
+      calibrateConfidence({ ...baseRequest, llmCategoryUnmatchable: true, cloudModel: true }).reason
+    ).toBe('unmatchable_category');
+  });
+});
