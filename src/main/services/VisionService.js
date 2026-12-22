@@ -1793,7 +1793,12 @@ class VisionService {
       String(port),
       '--no-webui',
       '--parallel',
-      '1'
+      '1',
+      // llama-server keeps a host-RAM prompt cache, 8192 MiB by default. Each
+      // image prompt is unique, so it never hits and only grows the process by
+      // up to that much over a batch. LLAMA_CPP_RELEASE_TAG supports the flag.
+      '--cache-ram',
+      '0'
     ];
 
     if (apiKey) {

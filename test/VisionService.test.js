@@ -134,6 +134,14 @@ describe('VisionService', () => {
       expect(args[args.indexOf('--api-key') + 1]).toBe('secret');
       expect(args).toContain('127.0.0.1');
     });
+
+    test('disables the host-RAM prompt cache', () => {
+      // llama-server defaults --cache-ram to 8192 MiB. Every image prompt is
+      // unique, so the cache never hits and only grows the process by ~8 GB.
+      const args = service._buildServerArgs({ modelPath: '/models/vision.gguf' }, 12345, 'secret');
+      expect(args).toContain('--cache-ram');
+      expect(args[args.indexOf('--cache-ram') + 1]).toBe('0');
+    });
   });
 
   describe('_isReady lifecycle', () => {
