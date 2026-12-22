@@ -117,7 +117,7 @@ describe('AddSmartFolderModal — Generate with AI feedback', () => {
     });
     expect(screen.getByRole('button', { name: /Generating description/i })).toBeInTheDocument();
     expect(screen.getByRole('status')).toHaveTextContent(
-      /Generating description from your folder name/i
+      /Writing a description from the folder name, its files and your other folders/i
     );
 
     // Phase 3: at 15s the long-wait banner explains slow-hardware reality
