@@ -501,6 +501,34 @@ describe('Image Analysis Behavior', () => {
     expect(mockCacheInstance.set).toHaveBeenCalled();
   });
 
+  test('an answer with no category lands in the catch-all folder, never the generic "image"', async () => {
+    // The vision model answered without a category and the image
+    // was stored with category "image", which is not a Smart Folder.
+    const FolderMatchingService = require('../src/main/services/FolderMatchingService');
+    FolderMatchingService.matchCategoryToFolderWithSuggestion.mockImplementationOnce((cat) => ({
+      folder: cat || 'Uncategorized',
+      suggestedNewFolder: null,
+      source: 'matched'
+    }));
+    mockLlamaService.analyzeImage.mockResolvedValue({
+      response: JSON.stringify({
+        category: null,
+        keywords: ['logo', 'sketch'],
+        confidence: 70,
+        suggestedName: 'icon_sketch',
+        has_text: false
+      })
+    });
+
+    const result = await analyzeImageFile('/path/to/logo.png', [{ name: 'Uncategorized' }]);
+
+    expect(FolderMatchingService.matchCategoryToFolderWithSuggestion).toHaveBeenCalledWith(
+      '',
+      expect.any(Array)
+    );
+    expect(result.category).toBe('Uncategorized');
+  });
+
   test('preserves dotted basenames when restoring the source extension', async () => {
     mockLlamaService.analyzeImage.mockResolvedValue({
       response: JSON.stringify({

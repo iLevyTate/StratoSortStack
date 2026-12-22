@@ -287,6 +287,41 @@ describe('FolderMatchingService.matchCategoryToFolderWithSuggestion — rich ret
     expect(result.suggestedNewFolder).toBeNull();
   });
 
+  test('routes a missing category to the Uncategorized folder', () => {
+    // A vision model that returned no category used to leave the image
+    // labelled with the generic fallback "image", which is not a folder.
+    const folders = [{ name: 'Invoices' }, { name: 'Uncategorized' }];
+    for (const category of [null, undefined, '', '   ']) {
+      expect(FolderMatchingService.matchCategoryToFolderWithSuggestion(category, folders)).toEqual({
+        folder: 'Uncategorized',
+        suggestedNewFolder: null,
+        source: 'matched'
+      });
+    }
+  });
+
+  test('routes a generic label to the catch-all under whatever name it was given', () => {
+    const folders = [
+      { name: 'Invoices' },
+      { name: 'Inbox', category: 'uncategorized', isDefault: true }
+    ];
+    const result = FolderMatchingService.matchCategoryToFolderWithSuggestion('image', folders);
+    expect(result.folder).toBe('Inbox');
+    expect(result.suggestedNewFolder).toBeNull();
+  });
+
+  test('never hands back a null or generic folder when no catch-all folder exists', () => {
+    const folders = [{ name: 'Invoices' }, { name: 'Notes' }];
+    expect(FolderMatchingService.matchCategoryToFolderWithSuggestion('image', folders)).toEqual({
+      folder: 'Uncategorized',
+      suggestedNewFolder: null,
+      source: 'matched'
+    });
+    expect(FolderMatchingService.matchCategoryToFolderWithSuggestion('marketing', folders)).toEqual(
+      { folder: 'Uncategorized', suggestedNewFolder: 'marketing', source: 'fallback' }
+    );
+  });
+
   test('reports no-folders source when smart folders list is empty', () => {
     const result = FolderMatchingService.matchCategoryToFolderWithSuggestion('anything', []);
     expect(result).toEqual({
