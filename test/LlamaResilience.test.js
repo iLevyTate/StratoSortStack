@@ -235,6 +235,25 @@ describe('LlamaResilience', () => {
       expect(breaker.getStats().failedRequests).toBe(0);
     });
 
+    // VisionService already turns every image away at once; an open breaker
+    // would only swap its clear message for "Circuit breaker is OPEN".
+    test('a wedged vision runtime does not open the circuit breaker', async () => {
+      withRetry.mockImplementation((operation) => operation);
+      const wedged = new Error('Vision runtime is stuck in the graphics driver');
+      wedged.code = 'VISION_RUNTIME_WEDGED';
+      const wedgedOp = jest.fn().mockRejectedValue(wedged);
+
+      for (let i = 0; i < 6; i++) {
+        await expect(
+          withLlamaResilience(wedgedOp, { modelType: 'vision', allowCPUFallback: false })
+        ).rejects.toThrow(/stuck in the graphics driver/i);
+      }
+
+      const breaker = _circuitBreakers.get('vision');
+      expect(breaker.getState()).toBe('CLOSED');
+      expect(breaker.getStats().failedRequests).toBe(0);
+    });
+
     test('getLlamaCircuitSummary lists breaker states and the open ones', () => {
       expect(getLlamaCircuitSummary()).toEqual({ states: {}, open: [] });
 

@@ -4575,6 +4575,11 @@ class LlamaService extends EventEmitter {
                   throw missingError;
                 }
 
+                const visionService = getVisionService();
+                // A runtime stuck in the GPU driver: fail before unloading the
+                // text model, which the OCR fallback would only load again.
+                visionService.assertRuntimeUsable?.();
+
                 // Free VRAM for vision server (it runs out-of-process, no shared memory)
                 // In batch mode, enterVisionBatchMode() already handled this —
                 // unless a text load inside the batch has since evicted the
@@ -4585,7 +4590,6 @@ class LlamaService extends EventEmitter {
                   await this._releaseMemoryForBatchVisionRespawn(signal);
                 }
 
-                const visionService = getVisionService();
                 const forceCpuVision = retryOptions?.forceCPU === true;
                 const visionServerGpuLayers = await this._resolveGpuLayersForVisionServer(
                   modelName,
