@@ -960,6 +960,69 @@ describe('semanticFolderMatcher', () => {
     expect(analysis.category).toBe('Research');
     expect(analysis.categorySource).toBe('embedding_override');
   });
+
+  /** @param {Array<{ name: string, score: number }>} hits */
+  async function calibrate(hits, analysis) {
+    const matcher = {
+      embeddingCache: { initialized: true },
+      initialize: jest.fn(),
+      batchUpsertFolders: jest.fn().mockResolvedValue({ count: 1 }),
+      embedText: jest.fn().mockResolvedValue({ vector: [1, 2, 3], model: 'm' }),
+      matchVectorToFolders: jest
+        .fn()
+        .mockResolvedValue(hits.map((h) => ({ ...h, path: `C:\\Sorted\\${h.name}` })))
+    };
+    stubServices({ initialize: jest.fn().mockResolvedValue(undefined) }, matcher, 'auto');
+    await applySemanticFolderMatching({
+      analysis,
+      filePath: 'C:\\protein.txt',
+      fileName: 'protein.txt',
+      fileExtension: '.txt',
+      smartFolders: hits.map((h) => ({ name: h.name, path: `C:\\Sorted\\${h.name}` }))
+    });
+    return analysis;
+  }
+
+  test('the catch-all folder is not the runner-up that caps a decisive pick', async () => {
+    const analysis = await calibrate(
+      [
+        { name: 'Research', score: 0.9 },
+        { name: 'Uncategorized', score: 0.89 },
+        { name: 'Nature', score: 0.6 }
+      ],
+      { category: 'Research', confidence: 95, provider: 'local' }
+    );
+    expect(analysis.confidence).toBe(95);
+    expect(analysis.confidenceCalibration).toBeUndefined();
+  });
+
+  test('a tie between two real folders caps a local answer but not a cloud one', async () => {
+    const tie = [
+      { name: 'Research', score: 0.9 },
+      { name: 'Nature', score: 0.89 }
+    ];
+    const local = await calibrate(tie, { category: 'Research', confidence: 95, provider: 'local' });
+    expect(local.confidence).toBe(60);
+    expect(local.confidenceCalibration.reason).toBe('no_spread');
+
+    const cloud = await calibrate(tie, {
+      category: 'Research',
+      confidence: 95,
+      provider: 'anthropic'
+    });
+    expect(cloud.confidence).toBe(95);
+  });
+
+  test('a confidence of exactly 1 reads as 1%, not 100%', async () => {
+    const analysis = await calibrate(
+      [
+        { name: 'Research', score: 0.9 },
+        { name: 'Nature', score: 0.3 }
+      ],
+      { category: 'Research', confidence: 1, provider: 'local' }
+    );
+    expect(analysis.confidence).toBe(1);
+  });
 });
 
 describe('normalizeLlmConfidence', () => {

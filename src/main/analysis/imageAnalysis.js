@@ -142,6 +142,10 @@ const VISION_PROMPT_CONTEXT_TOKENS = 4608;
 // Folder budget for the cloud image prompt. A cloud model's context is not
 // shared with a small local vision window, so every folder fits.
 const CLOUD_IMAGE_PROMPT_CONTEXT_TOKENS = 32000;
+// Reply budget for the cloud image request. The local vision budget (512)
+// stopped Opus mid-JSON on about 40% of images, which then fell back to the
+// local model. Matches the cloud document budget in documentLlm.
+const CLOUD_IMAGE_OUTPUT_TOKENS = 2048;
 // Largest image handed to OCR, and the longest side it is resized to. The
 // vision model gets a 1024 px copy; Tesseract reads the original resized to
 // A4 at 150 DPI (the same ceiling as the PDF OCR path) because a 1440p
@@ -639,7 +643,7 @@ async function analyzeImageWithCloud({
     if ((await resolveCloudImageProvider(smartFolderId)) !== provider) return null;
     if (signal?.aborted) throw createCancellationError();
     const reply = await provider.analyze(`${IMAGE_JSON_SYSTEM_PROMPT}\n\n${prompt}`, {
-      maxTokens: AppConfig.ai.imageAnalysis.maxTokens,
+      maxTokens: CLOUD_IMAGE_OUTPUT_TOKENS,
       signal,
       images: [{ mediaType, data: imageBase64 }]
     });

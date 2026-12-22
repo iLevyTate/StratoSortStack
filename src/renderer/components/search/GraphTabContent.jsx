@@ -187,7 +187,6 @@ export default function GraphTabContent({
     rfEdges,
     rfFitViewOptions,
     rfNodes,
-    rfProOptions,
     runGraphSearch,
     scatteredFileIds,
     selectedClusterInfo,
@@ -1548,7 +1547,7 @@ export default function GraphTabContent({
                       zoomOnScroll
                       panOnScroll={false}
                       defaultViewport={rfDefaultViewport}
-                      proOptions={rfProOptions}
+                      attributionPosition="bottom-center"
                     >
                       <Background color="rgba(196, 221, 233, 0.18)" gap={16} />
                       <MiniMap

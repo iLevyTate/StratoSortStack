@@ -12,6 +12,18 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Fixed
+
+- **Cloud image analysis no longer stops partway through its answer.** Cloud requests now allow a
+  longer reply. About 40% of images had been falling back to the local vision model.
+- **Confidence from a cloud model is no longer cut to 60% when two folders look alike.** That check
+  exists for small local models. A cloud answer is still lowered when the folders point somewhere
+  else, when no folder fits well, or when its category matches no folder.
+- Uncategorized no longer counts as the runner-up folder, so it cannot make a clear match look
+  close.
+- A reported confidence of exactly 1 now shows as 1% instead of 100%.
+- The Knowledge Graph shows the React Flow credit again, at the bottom center.
+
 ## [5.5.4] - 2026-12-19
 
 ### Fixed

@@ -222,6 +222,11 @@ function normalizeLlmConfidence(raw) {
  * @param {boolean} params.llmCategoryUnmatchable - LLM picked a label that maps to no folder
  * @param {boolean} [params.signalsDisagree] - The LLM's folder was kept although the
  *   embedding's best folder is a different one
+ * @param {boolean} [params.cloudModel] - A cloud model wrote the analysis. The
+ *   spread caps are skipped: they exist for small local models, and the local
+ *   embedding ties folders (spread under 0.03) on most files a cloud model
+ *   places with confidence. Contrary evidence (disagreement, a low top score,
+ *   an unmatchable category) still caps it.
  * @returns {{confidence: number, cap: number, reason: string|null, original: number, spread: number|null}}
  */
 function calibrateConfidence({
@@ -229,7 +234,8 @@ function calibrateConfidence({
   topScore,
   runnerUpScore,
   llmCategoryUnmatchable,
-  signalsDisagree = false
+  signalsDisagree = false,
+  cloudModel = false
 }) {
   const original =
     typeof rawConfidence === 'number' && Number.isFinite(rawConfidence)
@@ -268,12 +274,15 @@ function calibrateConfidence({
       setCap(CAL.LOW_TOP_SCORE_CAP ?? 70, 'low_top_embedding');
     }
 
-    if (spread < (CAL.NO_SPREAD_THRESHOLD ?? 0.03)) {
-      setCap(CAL.NO_SPREAD_CAP ?? 60, 'no_spread');
-    } else if (spread < (CAL.NARROW_SPREAD_THRESHOLD ?? 0.07)) {
-      setCap(CAL.NARROW_SPREAD_CAP ?? 75, 'narrow_spread');
-    } else if (spread < (CAL.MODERATE_SPREAD_THRESHOLD ?? 0.12)) {
-      setCap(CAL.MODERATE_SPREAD_CAP ?? 85, 'moderate_spread');
+    // Spread caps do not apply to a cloud model (see @param cloudModel).
+    if (!cloudModel) {
+      if (spread < (CAL.NO_SPREAD_THRESHOLD ?? 0.03)) {
+        setCap(CAL.NO_SPREAD_CAP ?? 60, 'no_spread');
+      } else if (spread < (CAL.NARROW_SPREAD_THRESHOLD ?? 0.07)) {
+        setCap(CAL.NARROW_SPREAD_CAP ?? 75, 'narrow_spread');
+      } else if (spread < (CAL.MODERATE_SPREAD_THRESHOLD ?? 0.12)) {
+        setCap(CAL.MODERATE_SPREAD_CAP ?? 85, 'moderate_spread');
+      }
     }
   }
 
@@ -685,9 +694,10 @@ async function applySemanticFolderMatching(params) {
 
     // Calculate confidence percent
     const rawConfidence = analysis.confidence ?? 0;
+    // 1 reads as 1%, as in normalizeLlmConfidence; `> 1` showed it as 100%.
     const preCalibrationPercent =
       typeof rawConfidence === 'number'
-        ? rawConfidence > 1
+        ? rawConfidence >= 1
           ? Math.round(rawConfidence)
           : Math.round(rawConfidence * 100)
         : 0;
@@ -698,14 +708,21 @@ async function applySemanticFolderMatching(params) {
     // runner-up is a false-precision UX trap (see Issue 2: resume → AVA at
     // 95% because both contained "Liberty University"). Caps only — never
     // boosts — and preserves the original for downstream learning signals.
+    // The runner-up skips the catch-all folder: its broad description sits
+    // close to every file, so it ties with the real pick without being a
+    // second place the file could belong.
     const topCandidate = Array.isArray(liveCandidates) ? liveCandidates[0] : null;
-    const runnerUpCandidate = Array.isArray(liveCandidates) ? liveCandidates[1] : null;
+    const runnerUpCandidate = Array.isArray(liveCandidates)
+      ? liveCandidates.slice(1).find((c) => !isDefaultCategoryName(c?.name)) || null
+      : null;
+    const provider = typeof analysis.provider === 'string' ? analysis.provider : '';
     const calibration = calibrateConfidence({
       rawConfidence: preCalibrationPercent,
       topScore: typeof topCandidate?.score === 'number' ? topCandidate.score : null,
       runnerUpScore: typeof runnerUpCandidate?.score === 'number' ? runnerUpCandidate.score : null,
       llmCategoryUnmatchable,
-      signalsDisagree
+      signalsDisagree,
+      cloudModel: provider !== '' && provider !== 'local'
     });
     const confidencePercent = calibration.confidence;
     if (calibration.reason) {
@@ -726,7 +743,9 @@ async function applySemanticFolderMatching(params) {
         calibrated: confidencePercent,
         reason: calibration.reason,
         spread: calibration.spread,
-        topScore: typeof topCandidate?.score === 'number' ? topCandidate.score : null
+        topScore: typeof topCandidate?.score === 'number' ? topCandidate.score : null,
+        topFolder: topCandidate?.name || null,
+        runnerUpFolder: runnerUpCandidate?.name || null
       });
     } else {
       // No calibration fired — still normalize the stored field so downstream
