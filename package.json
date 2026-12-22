@@ -188,6 +188,12 @@
       "cmake-js": "^9.0.0"
     },
     "plist": "^3.1.1",
+    "@types/jsdom@21.1.7": {
+      "parse5": "8.1.1"
+    },
+    "jsdom@26.1.0": {
+      "parse5": "8.1.1"
+    },
     "adm-zip": "^0.6.1",
     "brace-expansion": "^5.0.12",
     "csv-parse": "$csv-parse",
