@@ -133,6 +133,14 @@ jobs:
           fi
           echo "App: $app_path"
 
+          # Mask the Apple Team ID before a later step prints it: codesign -dv
+          # shows it as TeamIdentifier= and in the Developer ID Authority line,
+          # and spctl can show it in its origin= line.
+          team_id=$(codesign -dv --verbose=4 "$app_path" 2>&1 | sed -n 's/^TeamIdentifier=//p' | head -n1 || true)
+          if [ -n "$team_id" ] && [ "$team_id" != "not set" ]; then
+            echo "::add-mask::$team_id"
+          fi
+
           echo "dmg_path=$dmg_path" >> "$GITHUB_OUTPUT"
           echo "mount_point=$mount_point" >> "$GITHUB_OUTPUT"
           echo "app_path=$app_path" >> "$GITHUB_OUTPUT"
