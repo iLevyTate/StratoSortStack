@@ -811,25 +811,11 @@ STRICT OUTPUT REQUIREMENT:
 - Ensure all keys required by the schema are present.
 - If any field is unknown, use null.`;
 
-        if (!parsedJson && !proseLikeResponse) {
-          const repairedResponse = await attemptJsonRepairWithLlama(
-            llamaService,
-            normalizedResponse,
-            {
-              schema: IMAGE_ANALYSIS_SCHEMA,
-              maxTokens: AppConfig.ai.imageAnalysis.maxTokens,
-              operation: 'Image analysis'
-            }
-          );
-          if (repairedResponse) {
-            parsedJson = extractAndParseJSON(repairedResponse, null, {
-              source: 'imageAnalysis.repair',
-              fileName: originalFileName,
-              model: modelToUse
-            });
-          }
-        }
-
+        // Strict vision retry before the text-model JSON repair: the vision
+        // runtime is still warm, while the repair uses the text model, which
+        // on low-memory machines cannot be resident alongside vision and
+        // costs a full model swap each way.
+        let strictResponse = '';
         if (!parsedJson && normalizedResponse.length >= 50) {
           try {
             logger.info('[IMAGE-ANALYSIS] Retrying vision request with strict JSON prompt', {
@@ -848,7 +834,7 @@ STRICT OUTPUT REQUIREMENT:
               // to its own timeout, wasting VRAM under pressure.
               signal: options?.signal
             });
-            const strictResponse = stripJsonCodeFence(strictRetry?.response || '');
+            strictResponse = stripJsonCodeFence(strictRetry?.response || '');
             if (strictResponse) {
               parsedJson = extractAndParseJSON(strictResponse, null, {
                 source: 'imageAnalysis.strictRetry',
@@ -860,6 +846,35 @@ STRICT OUTPUT REQUIREMENT:
             logger.debug('[IMAGE-ANALYSIS] Strict vision retry failed', {
               fileName: originalFileName,
               error: strictRetryError?.message
+            });
+          }
+        }
+
+        // The text-model steps below take no caller signal; stop here rather
+        // than swap models for an analysis that was cancelled mid-retry.
+        if (!parsedJson && options?.signal?.aborted) {
+          throw createCancellationError();
+        }
+
+        if (!parsedJson && !proseLikeResponse) {
+          // Repair the strict answer when it is JSON-shaped: it was written
+          // under the stricter instruction at temperature 0, so it is the
+          // closer of the two to the schema. Fall back to the original when
+          // the retry was skipped, threw, or came back empty or as prose.
+          const repairSource =
+            strictResponse && !isClearlyProseVisionResponse(strictResponse)
+              ? strictResponse
+              : normalizedResponse;
+          const repairedResponse = await attemptJsonRepairWithLlama(llamaService, repairSource, {
+            schema: IMAGE_ANALYSIS_SCHEMA,
+            maxTokens: AppConfig.ai.imageAnalysis.maxTokens,
+            operation: 'Image analysis'
+          });
+          if (repairedResponse) {
+            parsedJson = extractAndParseJSON(repairedResponse, null, {
+              source: 'imageAnalysis.repair',
+              fileName: originalFileName,
+              model: modelToUse
             });
           }
         }
@@ -907,6 +922,7 @@ STRICT OUTPUT REQUIREMENT:
 
         return normalizeImageModelJson(parsedJson, originalFileName);
       } catch (e) {
+        if (e?.code === 'OPERATION_CANCELLED') throw e;
         logger.error('Error parsing AI JSON response for image', {
           error: e.message
         });

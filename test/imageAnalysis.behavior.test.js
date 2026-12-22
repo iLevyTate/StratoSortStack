@@ -1017,6 +1017,124 @@ describe('Image Analysis Behavior', () => {
     expect(result.suggestedName).toBe('invoice_totals.png');
   });
 
+  describe('malformed vision JSON', () => {
+    // Truncated JSON: not prose-like, unparseable, and long enough (>= 50
+    // chars) for the strict vision retry.
+    const MALFORMED = '{"category": "Projects", "keywords": ["bracket", "mount"], "confidence": 8';
+    const VALID = {
+      category: 'Engineering',
+      keywords: ['bracket', 'mount', 'render'],
+      confidence: 87,
+      suggestedName: 'bracket_render',
+      has_text: false
+    };
+
+    test('retries with the strict vision prompt before the text-model repair', async () => {
+      const strictMalformed = '{"category": "Engineering", "keywords": ["bracket"], "confi';
+      mockLlamaService.analyzeImage
+        .mockResolvedValueOnce({ response: MALFORMED })
+        .mockResolvedValueOnce({ response: strictMalformed });
+      const { attemptJsonRepairWithLlama } = require('../src/main/utils/llmJsonRepair');
+      attemptJsonRepairWithLlama.mockResolvedValueOnce(JSON.stringify(VALID));
+
+      const result = await analyzeImageFile('/path/to/render.png');
+
+      expect(mockLlamaService.analyzeImage).toHaveBeenCalledTimes(2);
+      expect(mockLlamaService.analyzeImage.mock.calls[1][0].prompt).toContain(
+        'STRICT OUTPUT REQUIREMENT'
+      );
+      expect(attemptJsonRepairWithLlama).toHaveBeenCalledTimes(1);
+      expect(mockLlamaService.analyzeImage.mock.invocationCallOrder[1]).toBeLessThan(
+        attemptJsonRepairWithLlama.mock.invocationCallOrder[0]
+      );
+      // The strict answer was written under the stricter JSON instruction, so
+      // it is the one handed to the repair.
+      expect(attemptJsonRepairWithLlama.mock.calls[0][1]).toBe(strictMalformed);
+      expect(attemptJsonRepairWithLlama.mock.calls[0][2].schema).toBeDefined();
+      expect(result.error).toBeUndefined();
+      expect(result.category).toBe('Engineering');
+    });
+
+    test('never loads the text model for repair when the strict vision retry parses', async () => {
+      mockLlamaService.analyzeImage
+        .mockResolvedValueOnce({ response: MALFORMED })
+        .mockResolvedValueOnce({ response: JSON.stringify(VALID) });
+      const {
+        attemptJsonRepairWithLlama,
+        attemptProseExtractionWithLlama
+      } = require('../src/main/utils/llmJsonRepair');
+
+      const result = await analyzeImageFile('/path/to/render.png');
+
+      expect(mockLlamaService.analyzeImage).toHaveBeenCalledTimes(2);
+      expect(attemptJsonRepairWithLlama).not.toHaveBeenCalled();
+      expect(attemptProseExtractionWithLlama).not.toHaveBeenCalled();
+      expect(result.error).toBeUndefined();
+      expect(result.category).toBe('Engineering');
+    });
+
+    test('repairs the original answer and then tries prose extraction when the strict retry fails', async () => {
+      mockLlamaService.analyzeImage
+        .mockResolvedValueOnce({ response: MALFORMED })
+        .mockRejectedValueOnce(new Error('vision runtime crashed'));
+      const {
+        attemptJsonRepairWithLlama,
+        attemptProseExtractionWithLlama
+      } = require('../src/main/utils/llmJsonRepair');
+      attemptProseExtractionWithLlama.mockResolvedValueOnce(JSON.stringify(VALID));
+
+      const result = await analyzeImageFile('/path/to/render.png');
+
+      expect(mockLlamaService.analyzeImage).toHaveBeenCalledTimes(2);
+      expect(attemptJsonRepairWithLlama).toHaveBeenCalledTimes(1);
+      expect(attemptJsonRepairWithLlama.mock.calls[0][1]).toBe(MALFORMED);
+      expect(attemptProseExtractionWithLlama).toHaveBeenCalledTimes(1);
+      expect(attemptJsonRepairWithLlama.mock.invocationCallOrder[0]).toBeLessThan(
+        attemptProseExtractionWithLlama.mock.invocationCallOrder[0]
+      );
+      expect(result.error).toBeUndefined();
+      expect(result.category).toBe('Engineering');
+    });
+
+    test('a cancel during the strict retry does not go on to load the text model', async () => {
+      const controller = new AbortController();
+      mockLlamaService.analyzeImage
+        .mockResolvedValueOnce({ response: MALFORMED })
+        .mockImplementationOnce(async () => {
+          controller.abort();
+          throw Object.assign(new Error('aborted'), { name: 'AbortError' });
+        });
+      const {
+        attemptJsonRepairWithLlama,
+        attemptProseExtractionWithLlama
+      } = require('../src/main/utils/llmJsonRepair');
+
+      await expect(
+        analyzeImageFile('/path/to/render.png', [], { abortSignal: controller.signal })
+      ).rejects.toMatchObject({ code: 'OPERATION_CANCELLED' });
+      expect(mockLlamaService.analyzeImage.mock.calls[1][0].signal).toBe(controller.signal);
+      expect(attemptJsonRepairWithLlama).not.toHaveBeenCalled();
+      expect(attemptProseExtractionWithLlama).not.toHaveBeenCalled();
+    });
+
+    test('a short malformed answer skips the strict retry and goes straight to repair', async () => {
+      mockLlamaService.analyzeImage.mockResolvedValueOnce({ response: '{"category": "Wo' });
+      const {
+        attemptJsonRepairWithLlama,
+        attemptProseExtractionWithLlama
+      } = require('../src/main/utils/llmJsonRepair');
+      attemptJsonRepairWithLlama.mockResolvedValueOnce(JSON.stringify(VALID));
+
+      const result = await analyzeImageFile('/path/to/render.png');
+
+      expect(mockLlamaService.analyzeImage).toHaveBeenCalledTimes(1);
+      expect(attemptJsonRepairWithLlama).toHaveBeenCalledTimes(1);
+      expect(attemptJsonRepairWithLlama.mock.calls[0][1]).toBe('{"category": "Wo');
+      expect(attemptProseExtractionWithLlama).not.toHaveBeenCalled();
+      expect(result.category).toBe('Engineering');
+    });
+  });
+
   test('routes non-recoverable vision error payloads through final OCR/text fallback', async () => {
     mockLlamaService.analyzeImage
       .mockResolvedValueOnce({
