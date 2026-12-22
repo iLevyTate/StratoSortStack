@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-19T08:17:58.288Z",
+  "generatedAt": "2026-12-22T07:41:55.498Z",
   "projectLicense": {
     "riskLevel": "allowed",
     "reason": "Project license is PolyForm Noncommercial 1.0.0 for personal/noncommercial use. Commercial rights are sold separately; third-party dependency obligations remain governed by their own licenses.",
@@ -260,7 +260,7 @@
     },
     {
       "packageName": "@babel/core",
-      "version": "8.1.8",
+      "version": "8.1.9",
       "license": "MIT",
       "riskLevel": "allowed",
       "directRuntime": false,
@@ -290,7 +290,7 @@
     },
     {
       "packageName": "@babel/core/node_modules/@babel/generator",
-      "version": "8.1.8",
+      "version": "8.1.9",
       "license": "MIT",
       "riskLevel": "allowed",
       "directRuntime": false,
@@ -350,7 +350,7 @@
     },
     {
       "packageName": "@babel/core/node_modules/@babel/parser",
-      "version": "8.1.8",
+      "version": "8.1.9",
       "license": "MIT",
       "riskLevel": "allowed",
       "directRuntime": false,
@@ -5580,7 +5580,7 @@
     },
     {
       "packageName": "@colordx/core",
-      "version": "7.5.0",
+      "version": "7.6.0",
       "license": "MIT",
       "riskLevel": "allowed",
       "directRuntime": false,
@@ -6471,7 +6471,7 @@
     },
     {
       "packageName": "@isaacs/nonrecursive-glob-match",
-      "version": "1.1.0",
+      "version": "1.1.9",
       "license": "BlueOak-1.0.0",
       "riskLevel": "allowed",
       "directRuntime": false,
@@ -7361,7 +7361,7 @@
     },
     {
       "packageName": "@modelcontextprotocol/sdk",
-      "version": "1.32.2",
+      "version": "1.32.3",
       "license": "MIT",
       "riskLevel": "allowed",
       "directRuntime": true,
@@ -8491,7 +8491,7 @@
     },
     {
       "packageName": "@playwright/test",
-      "version": "1.66.0",
+      "version": "1.66.1",
       "license": "Apache-2.0",
       "riskLevel": "allowed",
       "directRuntime": false,
@@ -12055,7 +12055,7 @@
     },
     {
       "packageName": "caniuse-lite",
-      "version": "1.0.30001832",
+      "version": "1.0.30001835",
       "license": "CC-BY-4.0",
       "riskLevel": "allowed",
       "directRuntime": false,
@@ -12506,7 +12506,7 @@
     },
     {
       "packageName": "core-js",
-      "version": "3.51.0",
+      "version": "3.52.0",
       "license": "MIT",
       "riskLevel": "allowed",
       "directRuntime": false,
@@ -12666,7 +12666,7 @@
     },
     {
       "packageName": "cssnano",
-      "version": "10.1.1",
+      "version": "10.2.0",
       "license": "MIT",
       "riskLevel": "allowed",
       "directRuntime": false,
@@ -13297,7 +13297,7 @@
     },
     {
       "packageName": "electron",
-      "version": "45.7.0",
+      "version": "45.8.2",
       "license": "MIT",
       "riskLevel": "allowed",
       "directRuntime": false,
@@ -13509,7 +13509,7 @@
     },
     {
       "packageName": "enhanced-resolve",
-      "version": "5.27.0",
+      "version": "5.27.3",
       "license": "MIT",
       "riskLevel": "allowed",
       "directRuntime": false,
@@ -13883,7 +13883,7 @@
     },
     {
       "packageName": "eslint-plugin-jest",
-      "version": "29.17.5",
+      "version": "29.18.2",
       "license": "MIT",
       "riskLevel": "allowed",
       "directRuntime": false,
@@ -17277,7 +17277,7 @@
     },
     {
       "packageName": "knip",
-      "version": "6.56.0",
+      "version": "6.56.2",
       "license": "ISC",
       "riskLevel": "allowed",
       "directRuntime": false,
@@ -17287,7 +17287,7 @@
     },
     {
       "packageName": "knip/node_modules/strip-json-comments",
-      "version": "5.1.0",
+      "version": "5.0.3",
       "license": "MIT",
       "riskLevel": "allowed",
       "directRuntime": false,
@@ -17639,7 +17639,7 @@
     },
     {
       "packageName": "lucide-react",
-      "version": "1.93.0",
+      "version": "1.94.0",
       "license": "ISC",
       "riskLevel": "allowed",
       "directRuntime": false,
@@ -17881,7 +17881,7 @@
     },
     {
       "packageName": "minimatch",
-      "version": "11.0.13",
+      "version": "11.0.18",
       "license": "BlueOak-1.0.0",
       "riskLevel": "allowed",
       "directRuntime": true,
@@ -17901,7 +17901,7 @@
     },
     {
       "packageName": "minimizer-webpack-plugin",
-      "version": "5.14.1",
+      "version": "5.16.2",
       "license": "MIT",
       "riskLevel": "allowed",
       "directRuntime": false,
@@ -18565,7 +18565,7 @@
     },
     {
       "packageName": "officeparser",
-      "version": "8.9.0",
+      "version": "8.9.1",
       "license": "MIT",
       "riskLevel": "allowed",
       "directRuntime": true,
@@ -19165,7 +19165,7 @@
     },
     {
       "packageName": "playwright",
-      "version": "1.66.0",
+      "version": "1.66.1",
       "license": "Apache-2.0",
       "riskLevel": "allowed",
       "directRuntime": false,
@@ -19175,7 +19175,7 @@
     },
     {
       "packageName": "playwright-core",
-      "version": "1.66.0",
+      "version": "1.66.1",
       "license": "Apache-2.0",
       "riskLevel": "allowed",
       "directRuntime": false,
@@ -20276,7 +20276,7 @@
     },
     {
       "packageName": "schema-utils",
-      "version": "4.8.5",
+      "version": "4.8.7",
       "license": "MIT",
       "riskLevel": "allowed",
       "directRuntime": false,
@@ -21242,7 +21242,7 @@
     },
     {
       "packageName": "tapable",
-      "version": "2.3.4",
+      "version": "2.3.6",
       "license": "MIT",
       "riskLevel": "allowed",
       "directRuntime": false,
@@ -21252,7 +21252,7 @@
     },
     {
       "packageName": "tar",
-      "version": "8.1.9",
+      "version": "8.1.10",
       "license": "BlueOak-1.0.0",
       "riskLevel": "allowed",
       "directRuntime": true,
@@ -22195,7 +22195,7 @@
     },
     {
       "packageName": "webpack",
-      "version": "5.113.0",
+      "version": "5.114.1",
       "license": "MIT",
       "riskLevel": "allowed",
       "directRuntime": false,
@@ -22295,7 +22295,7 @@
     },
     {
       "packageName": "webpack-sources",
-      "version": "3.7.1",
+      "version": "3.8.0",
       "license": "MIT",
       "riskLevel": "allowed",
       "directRuntime": false,

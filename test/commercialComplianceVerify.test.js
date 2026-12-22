@@ -154,6 +154,26 @@ describe('bundled renderer dependency closure', () => {
     expect(byName.shared).not.toHaveProperty('bundledRenderer');
   });
 
+  test('the inventory tracks transitive versions and delivery flags at each lockfile path', () => {
+    const { dependencies } = jest.requireActual('../docs/commercial-use-inventory.json');
+    const rows = new Map(dependencies.map((row) => [`node_modules/${row.packageName}`, row]));
+    const bundled = resolveBundledRendererClosure(packageLock);
+    const entries = Object.entries(packageLock.packages).filter(([path]) =>
+      path.startsWith('node_modules/')
+    );
+    expect(dependencies).toHaveLength(entries.length);
+    for (const [path, pkg] of entries) {
+      const row = rows.get(path);
+      expect(row).toMatchObject({
+        packageName: path.slice('node_modules/'.length),
+        version: pkg.version || 'UNKNOWN',
+        lockfileDev: pkg.dev === true,
+        lockfileOptional: pkg.optional === true
+      });
+      expect(Boolean(row.bundledRenderer)).toBe(bundled.has(path));
+    }
+  });
+
   test('the checked-in inventory tracks exact versions and delivery of direct packages', () => {
     const { dependencies } = jest.requireActual('../docs/commercial-use-inventory.json');
     const rows = new Map(dependencies.map((row) => [row.packageName, row]));
