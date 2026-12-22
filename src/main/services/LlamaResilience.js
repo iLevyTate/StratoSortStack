@@ -73,7 +73,10 @@ const ABORT_ERROR_PATTERNS = [
 const NON_TRANSIENT_ERROR_CODES = new Set([
   'LLAMA_001', // LLAMA_MODEL_LOAD_FAILED
   'LLAMA_002', // LLAMA_MODEL_NOT_FOUND
-  'MODEL_MEMORY_BUDGET_EXCEEDED' // ModelMemoryManager refused the load
+  'MODEL_MEMORY_BUDGET_EXCEEDED', // ModelMemoryManager refused the load
+  // VisionService turns every image away at once after a runtime survived
+  // SIGKILL; an open breaker would only hide its message.
+  'VISION_RUNTIME_WEDGED'
 ]);
 
 function getErrorMessages(/** @type {any} */ error) {

@@ -1396,6 +1396,108 @@ describe('VisionService', () => {
     });
   });
 
+  // Seen live: the graphics driver faulted mid-request, the request hung to
+  // the analysis timeout, and llama-server could not be killed. Every later
+  // image hung to the same timeout on the dead runtime.
+  describe('a runtime that survives SIGKILL', () => {
+    const validConfig = { modelPath: '/m.gguf' };
+    const WEDGED_CODE = 'vision.runtime-wedged';
+    const tracker = require('../src/main/services/DegradedStateTracker').getInstance();
+
+    /** A child that ignores every kill when `diesOnSigkill` is false. */
+    function createChild({ diesOnSigkill }) {
+      const child = new EventEmitter();
+      child.stdout = new EventEmitter();
+      child.stderr = new EventEmitter();
+      child.pid = 31337;
+      child.exitCode = null;
+      child.signalCode = null;
+      child.kill = jest.fn((signal) => {
+        if (signal === 'SIGKILL' && diesOnSigkill) {
+          child.signalCode = 'SIGKILL';
+          child.emit('exit', null, 'SIGKILL');
+        }
+      });
+      return child;
+    }
+
+    async function shutDownWith(child) {
+      service._process = child;
+      service._port = 8080;
+      service._isReady = true;
+      jest.useFakeTimers();
+      try {
+        const done = service.shutdown();
+        // 5 s for the polite kill, 2 s to confirm the SIGKILL landed.
+        await jest.advanceTimersByTimeAsync(7500);
+        await done;
+      } finally {
+        jest.useRealTimers();
+      }
+    }
+
+    afterEach(() => {
+      tracker._reset();
+    });
+
+    test('marks the runtime wedged and raises the degraded state', async () => {
+      await shutDownWith(createChild({ diesOnSigkill: false }));
+
+      expect(service.isRuntimeWedged()).toBe(true);
+      expect(tracker.isRaised(WEDGED_CODE)).toBe(true);
+      const flag = tracker.list().find((f) => f.code === WEDGED_CODE);
+      expect(flag).toMatchObject({ subsystem: 'vision', severity: 'error' });
+      expect(flag.message).toMatch(/restart StratoSort/);
+      expect(flag.detail).toMatchObject({ pid: 31337 });
+    });
+
+    test('later images fail at once with a clear error and spawn nothing', async () => {
+      const { spawn } = require('child_process');
+      await shutDownWith(createChild({ diesOnSigkill: false }));
+      service._ensureServer = jest.fn();
+
+      const promise = service.analyzeImage({ config: validConfig, imageBase64: 'iVBORw0KGgo' });
+      await expect(promise).rejects.toMatchObject({ code: 'VISION_RUNTIME_WEDGED' });
+      await expect(promise).rejects.toThrow(
+        /vision runtime is stuck in the graphics driver.*restart StratoSort.*reboot/i
+      );
+
+      expect(service._ensureServer).not.toHaveBeenCalled();
+      expect(spawn).not.toHaveBeenCalled();
+      // A wedge is not a startup failure: no cooldown that would later expire
+      // into a spawn on the same dead GPU.
+      expect(service._startupFailureAt).toBe(0);
+    });
+
+    test('an image already waiting for the runtime does not spawn another', async () => {
+      // It passed analyzeImage's checks before the wedge, then waited its
+      // turn behind the request whose timeout found the runtime stuck.
+      service._startServer = jest.fn();
+      service._markRuntimeWedged(31337);
+
+      await expect(service._ensureServer(validConfig)).rejects.toMatchObject({
+        code: 'VISION_RUNTIME_WEDGED'
+      });
+      expect(service._startServer).not.toHaveBeenCalled();
+
+      await expect(
+        service._analyzeImageWithRuntime({ config: validConfig, imageBase64: 'iVBORw0KGgo' })
+      ).rejects.toMatchObject({ code: 'VISION_RUNTIME_WEDGED' });
+      expect(service._startupFailureStreak).toBe(0);
+    });
+
+    test('a runtime that SIGKILL does stop is restarted for the next image', async () => {
+      await shutDownWith(createChild({ diesOnSigkill: true }));
+
+      expect(service.isRuntimeWedged()).toBe(false);
+      expect(tracker.isRaised(WEDGED_CODE)).toBe(false);
+
+      service._ensureServer = jest.fn().mockRejectedValue(new Error('spawn failed'));
+      await expect(service.analyzeImage({ config: validConfig })).rejects.toThrow('spawn failed');
+      expect(service._ensureServer).toHaveBeenCalledTimes(1);
+    });
+  });
+
   describe('_configMatches', () => {
     test('returns false when no active config', () => {
       service._activeConfig = null;

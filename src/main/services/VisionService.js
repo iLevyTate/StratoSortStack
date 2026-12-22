@@ -48,6 +48,13 @@ let _detectedGpuInfo = null;
 let _gpuInfoPromise = null;
 
 const VISION_DEGRADED_CODE = 'vision.unavailable';
+// Its own code, so a successful response elsewhere never clears it and a
+// banner the user dismissed for a startup failure shows again.
+const VISION_WEDGED_DEGRADED_CODE = 'vision.runtime-wedged';
+const VISION_WEDGED_MESSAGE =
+  'The vision runtime is stuck in the graphics driver and could not be stopped. ' +
+  'Image files fall back to OCR-only analysis until you restart StratoSort ' +
+  '(a reboot may be needed).';
 
 // After a runtime startup failure, fail image requests fast for this long
 // instead of re-attempting a 10-30s spawn (or waiting out the 300s analysis
@@ -1052,6 +1059,11 @@ class VisionService {
     this._startupFailureAt = 0;
     // Count of consecutive startup failures; scales the cooldown above.
     this._startupFailureStreak = 0;
+    // Set when a runtime survived SIGKILL (stuck in the graphics driver) and
+    // kept its GPU memory. Sticky for the session: a new runtime on that GPU
+    // would only hang too, so every image is turned away at once instead.
+    /** @type {{ pid: number | undefined, at: number } | null} */
+    this._wedgedRuntime = null;
     this._shutdownPromise = null;
     this._serverLock = Promise.resolve();
     this._idleShutdownTimer = null;
@@ -1336,6 +1348,50 @@ class VisionService {
    */
   isAlive() {
     return Boolean(this._process || this._shutdownPromise);
+  }
+
+  /**
+   * Whether a runtime outlived SIGKILL this session (see _markRuntimeWedged).
+   * @returns {boolean}
+   */
+  isRuntimeWedged() {
+    return this._wedgedRuntime !== null;
+  }
+
+  /**
+   * Throw the wedged-runtime error when a runtime outlived SIGKILL, so a
+   * caller can turn an image away before it frees memory for the runtime.
+   * The message contains "vision runtime", which imageAnalysis.js routes to
+   * its OCR fallback.
+   * @throws {Error & { code: 'VISION_RUNTIME_WEDGED' }}
+   */
+  assertRuntimeUsable() {
+    if (!this._wedgedRuntime) return;
+    const err = /** @type {Error & { code?: string }} */ (new Error(VISION_WEDGED_MESSAGE));
+    err.code = 'VISION_RUNTIME_WEDGED';
+    throw err;
+  }
+
+  /**
+   * Record that the runtime process could not be killed. Seen when the GPU
+   * driver faulted mid-request: llama-server stayed alive inside the driver
+   * holding its VRAM, and each later image hung to the analysis timeout.
+   * @param {number | undefined} pid
+   */
+  _markRuntimeWedged(pid) {
+    if (this._wedgedRuntime) return;
+    this._wedgedRuntime = { pid, at: Date.now() };
+    try {
+      require('./DegradedStateTracker').getInstance().raise({
+        code: VISION_WEDGED_DEGRADED_CODE,
+        subsystem: 'vision',
+        severity: 'error',
+        message: VISION_WEDGED_MESSAGE,
+        detail: { pid }
+      });
+    } catch {
+      /* tracker is best-effort; never throw from a shutdown path */
+    }
   }
 
   _clearIdleShutdownTimer() {
@@ -2183,6 +2239,10 @@ class VisionService {
         await this._shutdownPromise;
       }
 
+      // A request that waited behind the shutdown which found the runtime
+      // stuck: never spawn beside the orphan on the same GPU.
+      this.assertRuntimeUsable();
+
       if (this._process && this._port && this._configMatches(config)) {
         return;
       }
@@ -2228,6 +2288,8 @@ class VisionService {
 
     // Cancelled while it waited its turn: do not start a runtime for it.
     if (signal?.aborted) throw createVisionAbortError();
+
+    this.assertRuntimeUsable();
 
     // Fail fast while a recent startup failure is inside its cooldown so a
     // queued batch degrades to OCR-only in milliseconds (the message contains
@@ -2309,6 +2371,9 @@ class VisionService {
       // Refused for memory another model holds for now (_reserveRuntimeMemory):
       // the runtime is not broken, and the caller retries once there is room.
       if (/** @type {any} */ (err)?.code === 'MODEL_MEMORY_BUDGET_EXCEEDED') throw err;
+      // Not a startup failure either: a cooldown would expire into a spawn
+      // on the GPU the orphan still holds.
+      if (/** @type {any} */ (err)?.code === 'VISION_RUNTIME_WEDGED') throw err;
       // _ensureServer wraps spawn / HTTP-probe / GPU-detection failures.
       // Surface these as a subsystem-down signal so users see "vision
       // analysis is offline" instead of every per-image call returning a
@@ -2525,13 +2590,15 @@ class VisionService {
             // Verify the SIGKILL actually landed before declaring shutdown
             // done. _process was already cleared for concurrent callers, so
             // a survivor here is an orphan holding the port/VRAM — surface
-            // it loudly instead of silently resolving.
+            // it loudly instead of silently resolving, and stop sending
+            // images to a GPU it still holds.
             const verify = setTimeout(() => {
               if (proc.exitCode === null && proc.signalCode === null) {
                 logger.error(
                   '[VisionService] Vision runtime survived SIGKILL; orphan process may hold GPU/port resources',
                   { pid: proc.pid }
                 );
+                this._markRuntimeWedged(proc.pid);
               }
               resolve();
             }, 2000);

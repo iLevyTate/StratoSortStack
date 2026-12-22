@@ -374,6 +374,33 @@ describe('LlamaService – inference methods', () => {
       }
     });
 
+    test('a wedged vision runtime fails the image before any memory is freed for it', async () => {
+      const service = createTestService();
+      service._coordinator = { withModel: jest.fn((_, fn) => fn()) };
+      service._releaseMemoryForVisionRuntime = jest.fn().mockResolvedValue(undefined);
+      const { withLlamaResilience } = require('../src/main/services/LlamaResilience');
+      withLlamaResilience.mockImplementation(async (fn) => fn({}));
+      jest.spyOn(fs, 'access').mockResolvedValue(undefined);
+      const wedged = Object.assign(new Error('Vision runtime is stuck in the graphics driver'), {
+        code: 'VISION_RUNTIME_WEDGED'
+      });
+      mockVisionService.assertRuntimeUsable = jest.fn(() => {
+        throw wedged;
+      });
+
+      try {
+        await expect(
+          service.analyzeImage({ imagePath: '/test.jpg', prompt: 'describe' })
+        ).rejects.toBe(wedged);
+        // Unloading the text model for an image that cannot run only made the
+        // OCR fallback load it again.
+        expect(service._releaseMemoryForVisionRuntime).not.toHaveBeenCalled();
+        expect(mockVisionService.analyzeImage).not.toHaveBeenCalled();
+      } finally {
+        delete mockVisionService.assertRuntimeUsable;
+      }
+    });
+
     describe('in vision batch mode', () => {
       // A text load inside the batch can evict the runtime and leave the text
       // model resident. Respawning vision on top of it raced into held VRAM.
