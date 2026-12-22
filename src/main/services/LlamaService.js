@@ -187,6 +187,10 @@ const LOW_VRAM_VISION_UBATCH_SIZE = 256;
 const LOW_VRAM_VISION_RETRY_BATCH_SIZE = 512;
 const LOW_VRAM_VISION_RETRY_UBATCH_SIZE = 128;
 const LOW_VRAM_VISION_RETRY_MAX_TOKENS = 256;
+// When no context fits beside the layers a load placed on the GPU, halve that
+// layer count this many times (e.g. 19 -> 9 -> 4) before falling back to CPU.
+// A partial offload is still several times faster than CPU-only.
+const MAX_GPU_LAYER_STEP_DOWNS = 2;
 
 // Default model configuration (from aiModelConfig)
 const DEFAULT_CONFIG = {
@@ -2783,13 +2787,20 @@ class LlamaService extends EventEmitter {
       //   2. Auto (gpuLayers: undefined) — let node-llama-cpp conservatively
       //      pick layers that fit in available VRAM.
       //   3. CPU only (gpuLayers: 0) — no GPU offloading.
-      // gpuLayersOverride takes precedence (set by CPU fallback retries).
+      // Before tier 3, a text load whose context does not fit steps down to
+      // half its offloaded layers (up to MAX_GPU_LAYER_STEP_DOWNS times).
+      // gpuLayersOverride takes precedence (set by step-down and CPU retries).
       let gpuLayers;
       if (typeof options.gpuLayersOverride === 'number') {
         gpuLayers = options.gpuLayersOverride;
         logger.info(`[LlamaService] GPU layers overridden for ${type}`, {
           override: gpuLayers,
-          reason: gpuLayers === 0 ? 'CPU fallback' : 'explicit'
+          reason:
+            gpuLayers === 0
+              ? 'CPU fallback'
+              : options._gpuLayerStepDown
+                ? 'GPU layer step-down'
+                : 'explicit'
         });
       } else if (options._gpuAutoFallback) {
         // Tier 2: intermediate fallback — let node-llama-cpp auto-detect
@@ -2819,8 +2830,14 @@ class LlamaService extends EventEmitter {
         model = await this._llama.loadModel(modelOptions);
       } catch (err) {
         if (shouldFallbackToCPU(err)) {
-          // Tier 2: max failed → try auto-detection
-          if (!options._gpuAutoFallback && !options._cpuFallbackTried && gpuLayers > 0) {
+          // Tier 2: max failed → try auto-detection. Not for a step-down
+          // retry: its gpuLayersOverride would win over auto and repeat it.
+          if (
+            !options._gpuAutoFallback &&
+            !options._cpuFallbackTried &&
+            !options._gpuLayerStepDown &&
+            gpuLayers > 0
+          ) {
             logger.warn('[LlamaService] Max GPU offload failed, falling back to auto-detection', {
               error: err?.message || String(err)
             });
@@ -2982,6 +2999,7 @@ class LlamaService extends EventEmitter {
           if (
             !options._gpuAutoFallback &&
             !options._cpuFallbackTried &&
+            !options._gpuLayerStepDown &&
             typeof gpuLayers === 'number' &&
             gpuLayers > 0
           ) {
@@ -2992,6 +3010,37 @@ class LlamaService extends EventEmitter {
               /* ignore */
             }
             return this._loadModel(type, { ...options, _gpuAutoFallback: true });
+          }
+          // Before CPU, halve the layers this load actually placed on the GPU
+          // (model.gpuLayers, not the request: auto requests none) so the
+          // freed VRAM can hold the context. Vision is excluded: its runtime
+          // is a separate llama-server process with its own sizing.
+          const placedLayers = typeof model.gpuLayers === 'number' ? model.gpuLayers : 0;
+          const stepDowns = options._gpuLayerStepDown || 0;
+          const nextLayers = Math.floor(placedLayers / 2);
+          if (
+            type !== 'vision' &&
+            !options._cpuFallbackTried &&
+            stepDowns < MAX_GPU_LAYER_STEP_DOWNS &&
+            nextLayers > 0
+          ) {
+            logger.warn('[LlamaService] Context candidates exhausted, stepping down GPU layers', {
+              type,
+              fromLayers: placedLayers,
+              toLayers: nextLayers,
+              step: stepDowns + 1,
+              maxSteps: MAX_GPU_LAYER_STEP_DOWNS
+            });
+            try {
+              await model.dispose?.();
+            } catch {
+              /* ignore */
+            }
+            return this._loadModel(type, {
+              ...options,
+              gpuLayersOverride: nextLayers,
+              _gpuLayerStepDown: stepDowns + 1
+            });
           }
           if (!options._cpuFallbackTried && gpuLayers !== 0) {
             logger.warn('[LlamaService] Context candidates exhausted on GPU, retrying on CPU');
