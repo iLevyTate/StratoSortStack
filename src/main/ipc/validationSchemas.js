@@ -782,6 +782,33 @@ if (!z) {
       .optional()
   ]);
 
+  /**
+   * Description request: the folder name, optionally followed by what to
+   * write against — the folder on disk, the description typed so far (the AI
+   * adds to it) and the user's other Smart Folders.
+   */
+  const smartFolderGenerateDescriptionSchema = z.union([
+    z.string().min(1),
+    z.tuple([
+      z.string().min(1),
+      z
+        .object({
+          folderPath: z.string().max(4096).optional(),
+          description: z.string().max(4000).optional(),
+          otherFolders: z
+            .array(
+              z.object({
+                name: z.string().max(255),
+                description: z.string().max(2000).optional()
+              })
+            )
+            .max(500)
+            .optional()
+        })
+        .strict()
+    ])
+  ]);
+
   // ===== File Operation Schemas =====
 
   /**
@@ -1613,6 +1640,7 @@ if (!z) {
     smartFolder: smartFolderSchema,
     smartFoldersArray: smartFoldersArraySchema,
     smartFolderEdit: smartFolderEditSchema,
+    smartFolderGenerateDescription: smartFolderGenerateDescriptionSchema,
     smartFolderMatch: smartFolderMatchSchema,
 
     // File Operations
