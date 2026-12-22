@@ -11,7 +11,10 @@ const { getInstance: getParallelEmbeddingService } = require('./ParallelEmbeddin
 const { get: getConfig } = require('../../shared/config/index');
 const { enrichFolderTextForEmbedding } = require('../analysis/semanticExtensionMap');
 const { validateEmbeddingDimensions, meanPoolVectors } = require('../../shared/vectorMath');
-const { isUncategorizedFolder } = require('../../shared/uncategorizedFolder');
+const {
+  isUncategorizedFolder,
+  UNCATEGORIZED_FOLDER_NAME
+} = require('../../shared/uncategorizedFolder');
 const { capEmbeddingInput } = require('../utils/embeddingInput');
 const { chunkText } = require('../utils/textChunking');
 const { AI_DEFAULTS } = require('../../shared/constants');
@@ -2075,9 +2078,12 @@ class FolderMatchingService {
    * as a "Create folder for '<theme>'?" prompt instead of silently routing
    * meaningful themes (e.g. "marketing", "Labcorp") into Uncategorized.
    *
+   * The folder is never null: a missing, generic ("image") or unmatched label
+   * resolves to the Uncategorized folder, under the name it has in this profile.
+   *
    * @param {string} category - The raw category string from LLM
    * @param {any[]} smartFolders - List of available smart folders
-   * @returns {{folder: string|null, suggestedNewFolder: string|null, source: 'matched'|'fallback'|'no-folders'}}
+   * @returns {{folder: string, suggestedNewFolder: string|null, source: 'matched'|'fallback'|'no-folders'}}
    */
   static matchCategoryToFolderWithSuggestion(category, smartFolders) {
     const folders = Array.isArray(smartFolders) ? smartFolders : [];
@@ -2086,12 +2092,15 @@ class FolderMatchingService {
 
     if (folders.length === 0) {
       // No smart folders configured at all; nothing actionable as a suggestion.
-      return { folder: 'Uncategorized', suggestedNewFolder: null, source: 'no-folders' };
+      return { folder: UNCATEGORIZED_FOLDER_NAME, suggestedNewFolder: null, source: 'no-folders' };
     }
 
-    const matched = FolderMatchingService.matchCategoryToFolder(category, folders);
     const uncategorizedName =
-      folders.find((f) => isUncategorizedFolder(f))?.name || 'Uncategorized';
+      folders.find((f) => isUncategorizedFolder(f))?.name || UNCATEGORIZED_FOLDER_NAME;
+    // matchCategoryToFolder answers null when nothing matches and the profile
+    // has no catch-all folder, and callers then kept the raw label.
+    const matched =
+      FolderMatchingService.matchCategoryToFolder(category, folders) || uncategorizedName;
 
     // The "fallback" branch is detected by the matched name equaling the
     // Uncategorized folder while the raw category was something meaningfully
@@ -2102,7 +2111,6 @@ class FolderMatchingService {
     );
     const isLiteralUncategorized = raw.toLowerCase() === uncategorizedName.toLowerCase();
     const fellThroughToUncategorized =
-      matched &&
       matched.toLowerCase() === uncategorizedName.toLowerCase() &&
       !isGenericBucket &&
       !isLiteralUncategorized &&

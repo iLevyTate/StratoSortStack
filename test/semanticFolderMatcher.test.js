@@ -14,6 +14,8 @@ jest.mock('fs', () => ({
 }));
 
 jest.mock('../src/shared/performanceConstants', () => ({
+  // The rest (CONCURRENCY etc.) is read when FolderMatchingService loads.
+  ...jest.requireActual('../src/shared/performanceConstants'),
   THRESHOLDS: {
     FOLDER_MATCH_CONFIDENCE: 0.75,
     FOLDER_MATCH_UNMATCHED_CATEGORY_FLOOR: 0.8
@@ -757,6 +759,59 @@ describe('semanticFolderMatcher', () => {
     expect(analysis.category).toBe('Financial');
     expect(analysis.categorySource).toBe('embedding_override');
     expect(analysis.suggestedNewFolder).toBeUndefined();
+  });
+
+  describe('the category handed to the vector index when no override fires', () => {
+    const smartFolders = [
+      { name: 'Invoices', path: 'C:\\Sorted\\Invoices' },
+      { name: 'Uncategorized', path: 'C:\\Sorted\\Uncategorized' }
+    ];
+    /** @param {Record<string, any>} analysis */
+    const runImage = async (analysis) => {
+      container.tryResolve.mockReturnValueOnce({ initialize: jest.fn() }).mockReturnValueOnce({
+        embeddingCache: { initialized: true },
+        initialize: jest.fn(),
+        batchUpsertFolders: jest.fn().mockResolvedValue({ count: 1 }),
+        embedText: jest.fn().mockResolvedValue({ vector: [1, 2, 3], model: 'm' }),
+        // Two folders tied around 0.53.
+        matchVectorToFolders: jest
+          .fn()
+          .mockResolvedValue([{ name: 'Invoices', path: 'C:\\Sorted\\Invoices', score: 0.53 }])
+      });
+      findContainingSmartFolder.mockReturnValue(null);
+      await applySemanticFolderMatching({
+        analysis,
+        filePath: 'C:\\in\\logo.jpeg',
+        fileName: 'logo.jpeg',
+        fileExtension: '.jpeg',
+        type: 'image',
+        smartFolders
+      });
+      return analysis;
+    };
+
+    test('is the Uncategorized folder for a generic label', async () => {
+      const analysis = await runImage({ category: 'image', confidence: 70 });
+      expect(analysis.categorySource).not.toBe('embedding_override');
+      expect(analysis._embeddingForPersistence.meta.category).toBe('Uncategorized');
+      expect(analysis.suggestedNewFolder).toBeUndefined();
+    });
+
+    test('is the Uncategorized folder for a missing label', async () => {
+      const analysis = await runImage({ category: null, confidence: 70 });
+      expect(analysis._embeddingForPersistence.meta.category).toBe('Uncategorized');
+    });
+
+    test('is the Uncategorized folder for a meaningful label, which stays a suggestion', async () => {
+      const analysis = await runImage({ category: 'marketing', confidence: 70 });
+      expect(analysis._embeddingForPersistence.meta.category).toBe('Uncategorized');
+      expect(analysis.suggestedNewFolder).toBe('marketing');
+    });
+
+    test('is the matched folder for a label that names one', async () => {
+      const analysis = await runImage({ category: 'invoices', confidence: 70 });
+      expect(analysis._embeddingForPersistence.meta.category).toBe('Invoices');
+    });
   });
 
   test('does not surface a new-folder suggestion when LLM category is the literal Uncategorized', async () => {

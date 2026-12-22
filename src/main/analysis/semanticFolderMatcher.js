@@ -33,6 +33,7 @@ const embeddingQueueManager = require('./embeddingQueue/queueManager');
 const { resolveEmbeddingModelOptions } = require('./embeddingModelOptions');
 const { withTimeout } = require('../../shared/promiseUtils');
 const { shouldEmbed } = require('../services/embedding/embeddingGate');
+const FolderMatchingService = require('../services/FolderMatchingService');
 const {
   stripCategorySubjectSuffix,
   isTitleLikeCategory,
@@ -740,8 +741,16 @@ async function applySemanticFolderMatching(params) {
       analysis.category.trim().length > 0
         ? analysis.category
         : null;
+    // An image still carries the model's raw label here (the image route maps
+    // it to a folder afterwards), so map it the same way: a generic "image" or
+    // a label no folder matches is indexed under Uncategorized, not as itself.
     const embeddingCategory =
-      overrideCategory || resolvedSmartFolder?.name || analysis.category || 'Uncategorized';
+      overrideCategory ||
+      resolvedSmartFolder?.name ||
+      FolderMatchingService.matchCategoryToFolderWithSuggestion(
+        typeof analysis.category === 'string' ? analysis.category : '',
+        smartFolders
+      ).folder;
 
     // Build metadata based on type - comprehensive for chat/search/graph
     const rawType = typeof analysis.type === 'string' ? analysis.type.trim() : '';

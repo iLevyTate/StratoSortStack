@@ -48,6 +48,7 @@ const { analysisQueue } = require('./embeddingQueue/stageQueues');
 const embeddingQueueManager = require('./embeddingQueue/queueManager');
 const { createLogger } = require('../../shared/logger');
 const { findContainingSmartFolder } = require('../../shared/folderUtils');
+const { UNCATEGORIZED_FOLDER_NAME } = require('../../shared/uncategorizedFolder');
 const { selectPromptFolders } = require('../../shared/promptFolders');
 const { createSharpLoader } = require('../../shared/getSharp');
 const { getSemanticFileId } = require('../../shared/fileIdUtils');
@@ -2421,18 +2422,13 @@ async function runImageAnalysis(filePath, smartFolders, options) {
       }
       // Rich variant captures the raw LLM category as a new-folder suggestion
       // when it fell through to Uncategorized. UI can offer "Create folder for
-      // 'Marketing'?" rather than silently dropping the theme.
-      const categoryMatch =
-        typeof analysis.category === 'string' && analysis.category.trim().length > 0
-          ? FolderMatchingService.matchCategoryToFolderWithSuggestion(
-              analysis.category,
-              smartFolders
-            )
-          : /** @type {{ folder: any, suggestedNewFolder: any, source: string }} */ ({
-              folder: analysis.category,
-              suggestedNewFolder: null,
-              source: 'no-folders'
-            });
+      // 'Marketing'?" rather than silently dropping the theme. An answer with
+      // no category goes through it too: skipping it left the generic
+      // fallback "image" as the category, and that is not a folder.
+      const categoryMatch = FolderMatchingService.matchCategoryToFolderWithSuggestion(
+        typeof analysis.category === 'string' ? analysis.category : '',
+        smartFolders
+      );
       if (categoryMatch.suggestedNewFolder) {
         logger.info('[ImageAnalysis] Surfaced new-folder suggestion', {
           fileName,
@@ -2440,11 +2436,10 @@ async function runImageAnalysis(filePath, smartFolders, options) {
           suggestedNewFolder: categoryMatch.suggestedNewFolder
         });
       }
-      const normalizedCategory = categoryMatch.folder;
       const normalized = normalizeAnalysisResult(
         {
           ...dropPromptEchoes(analysis, smartFolders),
-          category: normalizedCategory || analysis.category,
+          category: categoryMatch.folder,
           suggestedNewFolder:
             categoryMatch.suggestedNewFolder || analysis.suggestedNewFolder || undefined,
           content_type: normalizeImageContentType(analysis.content_type),
@@ -2452,7 +2447,7 @@ async function runImageAnalysis(filePath, smartFolders, options) {
           llmSuggestedName: finalSuggestedName || safeSuggestedName(fileName, fileExtension),
           extractedText: extractedTextForStorage
         },
-        { category: 'image', keywords: [] }
+        { category: UNCATEGORIZED_FOLDER_NAME, keywords: [] }
       );
       // Shape only, never substance: purpose, project, entity, keywords and
       // the suggested name paraphrase the picture, and PRIVACY.md promises
