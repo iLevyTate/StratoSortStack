@@ -2107,7 +2107,9 @@ class OramaVectorService extends EventEmitter {
    * @private
    * @param {string} name - collection name, for logs
    * @param {string} bakPath
-   * @returns {Promise<{ loaded: any, parsedIn: 'worker' | 'main' } | null>} null when missing or unparseable
+   * @returns {Promise<{ loaded: any, parsedIn: 'worker' | 'main' } | { outOfMemoryError: any } | null>}
+   *   null when missing or unparseable; `outOfMemoryError` when there was no
+   *   memory to read it, so it is not damaged and must not be saved over
    */
   async _readPersistenceBak(name, bakPath) {
     const { result, parsedIn } = await this._loadPersistedFile({
@@ -2117,6 +2119,7 @@ class OramaVectorService extends EventEmitter {
     });
     if (result.status === 'ok') return { loaded: result, parsedIn };
     if (result.status === 'read-error') {
+      if (isOutOfMemoryError(result.error)) return { outOfMemoryError: result.error };
       if (result.error?.code !== 'ENOENT') {
         logger.debug(`[OramaVectorService] .bak fallback failed for ${name}`, {
           error: result.error?.message
@@ -2333,6 +2336,16 @@ class OramaVectorService extends EventEmitter {
         const bakPath = `${PERSIST_COMPRESSION_ENABLED ? compressedPath : persistPath}.bak`;
         const fromBak =
           dataSource === bakPath ? null : await this._readPersistenceBak(name, bakPath);
+        if (fromBak && 'outOfMemoryError' in fromBak) {
+          // The primary is quarantined, but the .bak is only unread, not
+          // damaged. Start empty and save nothing this session: a save would
+          // write the empty collection as the primary and, on the next .bak
+          // rotation, copy it over the last good backup. The next launch with
+          // memory to spare restores from the .bak.
+          this._saveBlocked.set(name, 'out-of-memory');
+          this._raiseReadOutOfMemory(name, fromBak.outOfMemoryError);
+          return await create({ schema, components: { tokenizer: ORAMA_TOKENIZER_CONFIG } });
+        }
         if (fromBak) {
           loaded = fromBak.loaded;
           parsedIn = fromBak.parsedIn;

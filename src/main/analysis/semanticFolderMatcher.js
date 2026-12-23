@@ -38,7 +38,8 @@ const {
   stripCategorySubjectSuffix,
   isTitleLikeCategory,
   findSmartFolderForLabel,
-  isDefaultCategoryName
+  isDefaultCategoryName,
+  isGenericCategoryLabel
 } = require('../../shared/categoryFolderMatching');
 
 const logger = createLogger('SemanticFolderMatcher');
@@ -556,18 +557,9 @@ async function applySemanticFolderMatching(params) {
         const routingMode = await loadSmartFolderRoutingMode();
 
         const rawCategory = typeof analysis.category === 'string' ? analysis.category.trim() : '';
-        const normalizedCategory = rawCategory.toLowerCase();
-        const categoryIsGeneric = [
-          'image',
-          'images',
-          'document',
-          'documents',
-          'file',
-          'files',
-          'unknown',
-          'default',
-          'uncategorized'
-        ].includes(normalizedCategory);
+        // A catch-all word ("General") that names one of the user's folders
+        // is that folder, not a generic answer.
+        const categoryIsGeneric = isGenericCategoryLabel(rawCategory, smartFolders);
         const mappedFolder = findSmartFolderForLabel(rawCategory, smartFolders);
         const categoryMatchesFolder = Boolean(
           mappedFolder && !isDefaultCategoryName(mappedFolder.name)
@@ -754,7 +746,7 @@ async function applySemanticFolderMatching(params) {
 
     // Build metadata based on type - comprehensive for chat/search/graph
     const rawType = typeof analysis.type === 'string' ? analysis.type.trim() : '';
-    const isGenericType = ['image', 'document', 'file', 'unknown'].includes(rawType.toLowerCase());
+    const isGenericType = isGenericCategoryLabel(rawType);
     const documentType = analysis.documentType || (!isGenericType && rawType ? rawType : '');
     const baseMeta = {
       path: filePath,

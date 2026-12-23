@@ -22,7 +22,8 @@ const { namesAreEquivalent } = require('../../shared/smartFolderNameValidation')
 const {
   stripCategorySubjectSuffix,
   isTitleLikeCategory,
-  findBestSemanticFolder
+  findBestSemanticFolder,
+  isGenericCategoryLabel
 } = require('../../shared/categoryFolderMatching');
 
 const {
@@ -1892,14 +1893,8 @@ class FolderMatchingService {
 
     // Generic buckets: only reached when the broad file-type word did NOT match
     // a real folder above. Prefer Uncategorized over fuzzily forcing a vague
-    // "document"/"image" answer into an unrelated specific folder.
-    if (
-      normalizedRaw === 'document' ||
-      normalizedRaw === 'documents' ||
-      normalizedRaw === 'image' ||
-      normalizedRaw === 'images' ||
-      normalizedRaw === 'default'
-    ) {
+    // "document"/"image"/"files" answer into an unrelated specific folder.
+    if (isGenericCategoryLabel(normalizedRaw)) {
       return uncategorized?.name || null;
     }
 
@@ -2104,11 +2099,11 @@ class FolderMatchingService {
 
     // The "fallback" branch is detected by the matched name equaling the
     // Uncategorized folder while the raw category was something meaningfully
-    // different. Generic buckets ("document"/"image"/"default") and the
-    // literal "Uncategorized" don't qualify as new-folder candidates.
-    const isGenericBucket = ['document', 'documents', 'image', 'images', 'default', ''].includes(
-      raw.toLowerCase()
-    );
+    // different. Generic labels ("document", "files", "unknown"; see
+    // isGenericCategoryLabel) and the catch-all's own name don't qualify as
+    // new-folder candidates. A label naming an existing folder matched it
+    // above, so it never reaches here as a suggestion.
+    const isGenericBucket = isGenericCategoryLabel(raw);
     const isLiteralUncategorized = raw.toLowerCase() === uncategorizedName.toLowerCase();
     const fellThroughToUncategorized =
       matched.toLowerCase() === uncategorizedName.toLowerCase() &&

@@ -16,8 +16,9 @@ const fsp = require('fs').promises;
 const mockTracker = { raise: jest.fn(), clear: jest.fn() };
 const TOO_LARGE_MARKER = 'stratosort-too-large-to-read';
 // While set, every LZ4 read fails the way Node does when the machine has no
-// memory left for the decoded buffer.
-const mockReadState = { outOfMemory: false };
+// memory left for the decoded buffer. `outOfMemoryFor`, when set, limits that
+// to reads of a file holding exactly those bytes.
+const mockReadState = { outOfMemory: false, outOfMemoryFor: null };
 
 jest.mock('electron', () => ({ app: { getPath: jest.fn() } }));
 jest.mock('../src/shared/logger', () => {
@@ -45,7 +46,10 @@ jest.mock('../src/shared/lz4Codec', () => {
     // A file holding the marker stands in for one that decompresses past
     // the longest string V8 can build: its toString throws like Node does.
     uncompress: jest.fn(async (input) => {
-      if (mockReadState.outOfMemory) {
+      if (
+        mockReadState.outOfMemory ||
+        (mockReadState.outOfMemoryFor && Buffer.from(input).equals(mockReadState.outOfMemoryFor))
+      ) {
         const error = new Error('Failed to allocate memory');
         // @ts-ignore
         error.code = 'ERR_MEMORY_ALLOCATION_FAILED';
@@ -89,6 +93,7 @@ describe('OramaVectorService save safety', () => {
     app.getPath.mockReturnValue(TEMP_DIR);
     jest.clearAllMocks();
     mockReadState.outOfMemory = false;
+    mockReadState.outOfMemoryFor = null;
     service = new OramaVectorService();
     await service.initialize();
   });
@@ -745,6 +750,78 @@ describe('OramaVectorService save safety', () => {
         expect.objectContaining({ code: 'orama.read-out-of-memory:fileChunks' })
       );
     });
+  });
+
+  describe('a corrupt primary whose .bak then runs out of memory while it is read', () => {
+    /**
+     * Save fileChunks (and so its .bak), then restart with the primary
+     * replaced by `corruptBytes` while reading the .bak fails for lack of
+     * memory.
+     * @param {Buffer} corruptBytes
+     */
+    async function restartWithCorruptPrimary(corruptBytes) {
+      await service.batchUpsertFileChunks([
+        { id: 'chunk:a:0', vector: vector(), meta: { fileId: 'file:a', chunkIndex: 0 } }
+      ]);
+      await service.persistAll();
+      service._bakRotatedAt.clear();
+      await service.persistAll();
+      const dir = service._dataPath;
+      const primary = path.join(dir, 'fileChunks.json.lz4');
+      const bak = await fsp.readFile(`${primary}.bak`);
+      await restart(async () => {
+        await fsp.writeFile(primary, corruptBytes);
+        mockReadState.outOfMemoryFor = bak;
+      });
+      return { dir, primary, bak };
+    }
+
+    const corruptions = [
+      ['does not decode', async () => Buffer.from('definitely not an lz4 frame')],
+      ['decodes but does not parse', async () => compress(Buffer.from('{"docs":{"docs":', 'utf8'))]
+    ];
+
+    test.each(corruptions)(
+      'a primary that %s is quarantined, and the .bak is left as it is through later saves',
+      async (_label, makeCorrupt) => {
+        const { dir, primary, bak } = await restartWithCorruptPrimary(await makeCorrupt());
+
+        const names = await fsp.readdir(dir);
+        expect(names.some((name) => name.startsWith('fileChunks.json.lz4.corrupt.'))).toBe(true);
+        expect(service._isSaveBlocked('fileChunks')).toBe(true);
+        expect(service._saveBlocked.get('fileChunks')).toBe('out-of-memory');
+        expect(mockTracker.raise).toHaveBeenCalledWith(
+          expect.objectContaining({ code: 'orama.read-out-of-memory:fileChunks' })
+        );
+
+        await service.batchUpsertFileChunks([
+          { id: 'chunk:b:0', vector: vector(), meta: { fileId: 'file:b', chunkIndex: 0 } }
+        ]);
+        await service.persistAll();
+        service._bakRotatedAt.clear();
+        await service.persistAll();
+
+        expect(await fsp.readFile(`${primary}.bak`)).toEqual(bak);
+      }
+    );
+
+    test.each(corruptions)(
+      'a primary that %s: the next launch with memory to spare restores from the .bak',
+      async (_label, makeCorrupt) => {
+        await restartWithCorruptPrimary(await makeCorrupt());
+        await service.batchUpsertFileChunks([
+          { id: 'chunk:b:0', vector: vector(), meta: { fileId: 'file:b', chunkIndex: 0 } }
+        ]);
+
+        await restart(async () => {
+          mockReadState.outOfMemoryFor = null;
+        });
+
+        const ids = Object.values(service._databases.fileChunks.data.docs.docs).map((d) => d.id);
+        expect(ids).toEqual(['chunk:a:0']);
+        expect(service._isSaveBlocked('fileChunks')).toBe(false);
+      }
+    );
   });
 
   test('a write during a save leaves one save scheduled after it, not two', async () => {
