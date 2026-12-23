@@ -1,12 +1,12 @@
 {
-  "generatedAt": "2026-12-22T08:34:30.158Z",
+  "generatedAt": "2026-12-23T07:57:54.451Z",
   "projectLicense": {
     "riskLevel": "allowed",
     "reason": "Project license is PolyForm Noncommercial 1.0.0 for personal/noncommercial use. Commercial rights are sold separately; third-party dependency obligations remain governed by their own licenses.",
     "detectedLicense": "PolyForm Noncommercial 1.0.0 (commercial license sold separately)"
   },
   "dependencySummary": {
-    "allowed": 2228,
+    "allowed": 2226,
     "review_required": 31,
     "high_risk": 0,
     "unknown": 0
@@ -10341,17 +10341,6 @@
       "lockfileOptional": false
     },
     {
-      "packageName": "@types/use-sync-external-store",
-      "version": "0.0.6",
-      "license": "MIT",
-      "riskLevel": "allowed",
-      "directRuntime": false,
-      "directDev": false,
-      "lockfileDev": true,
-      "lockfileOptional": false,
-      "bundledRenderer": true
-    },
-    {
       "packageName": "@types/webpack-bundle-analyzer",
       "version": "4.7.0",
       "license": "MIT",
@@ -14829,7 +14818,7 @@
     },
     {
       "packageName": "globster",
-      "version": "1.0.1",
+      "version": "1.0.2",
       "license": "ISC",
       "riskLevel": "allowed",
       "directRuntime": false,
@@ -17277,7 +17266,7 @@
     },
     {
       "packageName": "knip",
-      "version": "6.56.2",
+      "version": "6.57.0",
       "license": "ISC",
       "riskLevel": "allowed",
       "directRuntime": false,
@@ -19752,7 +19741,7 @@
     },
     {
       "packageName": "react-redux",
-      "version": "9.3.1",
+      "version": "9.3.2",
       "license": "MIT",
       "riskLevel": "allowed",
       "directRuntime": false,
@@ -22041,17 +22030,6 @@
       "directDev": false,
       "lockfileDev": true,
       "lockfileOptional": false
-    },
-    {
-      "packageName": "use-sync-external-store",
-      "version": "1.6.0",
-      "license": "MIT",
-      "riskLevel": "allowed",
-      "directRuntime": false,
-      "directDev": false,
-      "lockfileDev": true,
-      "lockfileOptional": false,
-      "bundledRenderer": true
     },
     {
       "packageName": "utf8-byte-length",
