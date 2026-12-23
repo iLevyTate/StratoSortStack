@@ -560,18 +560,18 @@ describe('Smart Folders IPC', () => {
     });
 
     test('rejects canonically-equivalent name and surfaces existingFolder for the renderer', async () => {
-      // Pre-existing "Logos" folder. Canonical-equivalence rejects
-      // "Logos and Graphic Design" (token-subset of "Logos") so we don't
+      // Pre-existing "Brand" folder. Canonical-equivalence rejects
+      // "Brand and Visual Design" (token-subset of "Brand") so we don't
       // create a duplicate the embedding matcher will flip-flop between.
       // The IPC contract returns errorCode + existingFolder so the
-      // renderer can prompt "Use existing 'Logos'?" instead of a generic
+      // renderer can prompt "Use existing 'Brand'?" instead of a generic
       // "Failed to add" — without this contract the v3 UX silently
       // surfaces a confusing error for names v2.0.9 accepted.
       const folderState = [
         {
-          id: 'logos-1',
-          name: 'Logos',
-          path: 'C:\\Users\\Test\\Documents\\Logos',
+          id: 'brand-1',
+          name: 'Brand',
+          path: 'C:\\Users\\Test\\Documents\\Brand',
           description: 'Logo assets'
         }
       ];
@@ -581,15 +581,15 @@ describe('Smart Folders IPC', () => {
       const result = await handler(
         {},
         {
-          name: 'Logos and Graphic Design',
-          path: 'C:\\Users\\Test\\Documents\\Logos and Graphic Design'
+          name: 'Brand and Visual Design',
+          path: 'C:\\Users\\Test\\Documents\\Brand and Visual Design'
         }
       );
 
       expect(result.success).toBe(false);
       expect(result.errorCode).toBe('FOLDER_NAME_EQUIVALENT');
       expect(result.existingFolder).toBeDefined();
-      expect(result.existingFolder.name).toBe('Logos');
+      expect(result.existingFolder.name).toBe('Brand');
       // The folder was NOT added.
       expect(mockFoldersService.setCustomFolders).not.toHaveBeenCalled();
     });

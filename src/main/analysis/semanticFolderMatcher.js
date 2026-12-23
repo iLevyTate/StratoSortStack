@@ -695,8 +695,8 @@ async function applySemanticFolderMatching(params) {
     // Sanity-check the LLM's self-reported confidence against the
     // embedding-side discrimination signal. A small quantized model claiming
     // 95% on a route the embedding model can barely tell apart from the
-    // runner-up is a false-precision UX trap (see Issue 2: resume → AVA at
-    // 95% because both contained "Liberty University"). Caps only — never
+    // runner-up is a false-precision UX trap (see Issue 2: resume → Coursework at
+    // 95% because both contained "Northfield College"). Caps only — never
     // boosts — and preserves the original for downstream learning signals.
     const topCandidate = Array.isArray(liveCandidates) ? liveCandidates[0] : null;
     const runnerUpCandidate = Array.isArray(liveCandidates) ? liveCandidates[1] : null;

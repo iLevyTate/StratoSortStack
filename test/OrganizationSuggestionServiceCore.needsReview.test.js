@@ -37,38 +37,38 @@ jest.setTimeout(30000);
 const SEO_DATA = {
   id: 'seo-data',
   name: 'SEO data',
-  path: '/Users/alex/Library/SEO data',
+  path: '/Users/example/Library/SEO data',
   description: 'Keyword rankings and search traffic exports.'
 };
 const SEO_AUDITS = {
   id: 'seo-audits',
   name: 'SEO audits',
-  path: '/Users/alex/Library/SEO audits',
+  path: '/Users/example/Library/SEO audits',
   description: 'PDF SEO audit reports with site scores, backlinks and recommendations.'
 };
 const INVOICES = {
   id: 'invoices',
   name: 'Invoices',
-  path: '/Users/alex/Library/Invoices',
+  path: '/Users/example/Library/Invoices',
   description: 'Invoices and receipts from vendors.'
 };
 const RECEIPTS = {
   id: 'receipts',
   name: 'Receipts',
-  path: '/Users/alex/Library/Receipts',
+  path: '/Users/example/Library/Receipts',
   description: 'Store and card receipts.'
 };
 const PRINTS = {
   id: 'prints',
   name: '3D Prints',
-  path: '/Users/alex/Library/3D Prints',
+  path: '/Users/example/Library/3D Prints',
   description: 'Models to print.',
   keywords: ['stl']
 };
 const UNCATEGORIZED = {
   id: 'uncategorized',
   name: 'Uncategorized',
-  path: '/Users/alex/Library/Uncategorized',
+  path: '/Users/example/Library/Uncategorized',
   isDefault: true
 };
 
@@ -88,7 +88,7 @@ function localAiReport(overrides = {}) {
   return {
     name: 'state-of-local-ai.md',
     extension: 'md',
-    path: '/Users/alex/Downloads/state-of-local-ai.md',
+    path: '/Users/example/Downloads/state-of-local-ai.md',
     analysis: {
       // The analysis model is told to answer with a folder name, so it named one.
       category: 'SEO data',
@@ -226,7 +226,7 @@ describe('an empty file or a failed extraction', () => {
     const file = {
       name: 'invoice-scan.pdf',
       extension: 'pdf',
-      path: '/Users/alex/Downloads/invoice-scan.pdf',
+      path: '/Users/example/Downloads/invoice-scan.pdf',
       analysis: {
         category: 'Invoices',
         isFallback: true,
@@ -248,7 +248,7 @@ describe('an empty file or a failed extraction', () => {
     const file = {
       name: 'empty.txt',
       extension: 'txt',
-      path: '/Users/alex/Downloads/empty.txt',
+      path: '/Users/example/Downloads/empty.txt',
       analysis: { isFallback: true, extractionMethod: 'empty', confidence: 0 }
     };
     const result = await suggest(service, file);
@@ -291,7 +291,7 @@ describe('confident matches route as before', () => {
     const file = {
       name: 'march-invoice.pdf',
       extension: 'pdf',
-      path: '/Users/alex/Downloads/march-invoice.pdf',
+      path: '/Users/example/Downloads/march-invoice.pdf',
       analysis: { category: 'Invoices', date: '2026-03-02', confidence: 90 }
     };
     const result = await suggest(service, file);
@@ -325,7 +325,7 @@ describe('confident matches route as before', () => {
     const file = {
       name: 'march-invoice.pdf',
       extension: 'pdf',
-      path: '/Users/alex/Downloads/march-invoice.pdf',
+      path: '/Users/example/Downloads/march-invoice.pdf',
       analysis: { category: 'Invoices', confidence: 90 }
     };
     const result = await suggest(service, file, FOLDERS, 'llm');
@@ -340,7 +340,7 @@ describe('confident matches route as before', () => {
     const file = {
       name: 'bracket.stl',
       extension: 'stl',
-      path: '/Users/alex/Downloads/bracket.stl',
+      path: '/Users/example/Downloads/bracket.stl',
       analysis: { category: 'Uncategorized', confidence: 90 }
     };
     const result = await suggest(service, file);
@@ -371,7 +371,7 @@ describe('getBatchSuggestions', () => {
     expect(noDefault.groups).toEqual([]);
     expect(noDefault.unassigned).toHaveLength(1);
     expect(noDefault.unassigned[0]).toMatchObject({
-      path: '/Users/alex/Downloads/state-of-local-ai.md',
+      path: '/Users/example/Downloads/state-of-local-ai.md',
       suggestion: null,
       needsReview: true,
       explanation: 'No Smart Folder matched this file well. The closest was "SEO audits".'

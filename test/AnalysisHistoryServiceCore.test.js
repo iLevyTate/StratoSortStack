@@ -956,9 +956,9 @@ describe('AnalysisHistoryServiceCore', () => {
   });
 
   // Regression: a resume was analyzed and the LLM put it in the wrong category
-  // ("AVA", an unrelated schoolwork folder). The user corrected the destination
+  // ("Coursework", an unrelated schoolwork folder). The user corrected the destination
   // to "RESUMES" during organize. Before the fix, `updateEntryPaths` migrated
-  // the path but left `analysis.category` at "AVA" — so SearchService.enrichResults
+  // the path but left `analysis.category` at "Coursework" — so SearchService.enrichResults
   // kept showing the wrong category long after the file was physically moved.
   describe('updateEntryPaths — category sync', () => {
     const seedEntry = (overrides = {}) => {
@@ -967,7 +967,7 @@ describe('AnalysisHistoryServiceCore', () => {
         originalPath: '/inbox/resume.docx',
         fileName: 'resume.docx',
         organization: { actual: '/inbox/resume.docx' },
-        analysis: { category: 'AVA', confidence: 95 },
+        analysis: { category: 'Coursework', confidence: 95 },
         ...overrides
       };
       service.analysisHistory.entries[entry.id] = entry;
@@ -984,8 +984,8 @@ describe('AnalysisHistoryServiceCore', () => {
       const result = await service.updateEntryPaths([
         {
           oldPath: '/inbox/resume.docx',
-          newPath: '/RESUMES/master-sergeant.docx',
-          newName: 'master-sergeant.docx',
+          newPath: '/RESUMES/updated-resume.docx',
+          newName: 'updated-resume.docx',
           newCategory: 'RESUMES',
           newSmartFolder: 'RESUMES',
           newSmartFolderPath: '/RESUMES'
@@ -994,16 +994,16 @@ describe('AnalysisHistoryServiceCore', () => {
 
       expect(result.updated).toBe(1);
       expect(result.notFound).toBe(0);
-      expect(entry.organization.actual).toBe('/RESUMES/master-sergeant.docx');
+      expect(entry.organization.actual).toBe('/RESUMES/updated-resume.docx');
       expect(entry.analysis.category).toBe('RESUMES');
-      expect(entry.analysis.correctedFrom).toBe('AVA');
+      expect(entry.analysis.correctedFrom).toBe('Coursework');
       expect(entry.analysis.smartFolder).toBe('RESUMES');
       expect(entry.analysis.smartFolderPath).toBe('/RESUMES');
       expect(result.divergences).toEqual([
         {
           entryId: 'entry-1',
-          filePath: '/RESUMES/master-sergeant.docx',
-          oldCategory: 'AVA',
+          filePath: '/RESUMES/updated-resume.docx',
+          oldCategory: 'Coursework',
           newCategory: 'RESUMES'
         }
       ]);
@@ -1037,7 +1037,7 @@ describe('AnalysisHistoryServiceCore', () => {
       expect(result.updated).toBe(1);
       expect(result.divergences).toEqual([]);
       // Pre-existing analysis stays untouched when no category is supplied
-      expect(entry.analysis.category).toBe('AVA');
+      expect(entry.analysis.category).toBe('Coursework');
       expect(entry.analysis.correctedFrom).toBeUndefined();
       expect(entry.organization.actual).toBe('/elsewhere/resume.docx');
     });

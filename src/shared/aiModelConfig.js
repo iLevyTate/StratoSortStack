@@ -178,7 +178,8 @@ function recommendInstallProfile(facts = {}) {
   }
   // Apple Silicon shares one pool of memory between the processor and the
   // graphics; the GPU figure is the part Metal may use, not extra memory.
-  // "24 GB of RAM and Apple M4 Pro (18 GB)" read as 24 + 18 GB to a tester.
+  // Listing RAM and GPU memory separately read as two pools to a tester on an
+  // Apple Silicon Mac.
   if (typeof facts?.gpuName === 'string' && /^Apple\b/.test(facts.gpuName.trim())) {
     return {
       profile: 'quality',

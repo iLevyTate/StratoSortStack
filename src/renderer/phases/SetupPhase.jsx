@@ -264,7 +264,7 @@ function SetupPhase() {
       if (!result?.success) {
         // The IPC handler returns a structured response when the proposed
         // name is canonically equivalent to an existing smart folder
-        // (e.g. "Logos and Graphic Design" when "Logos" is already there).
+        // (e.g. "Brand and Visual Design" when "Brand" is already there).
         // Surface the existing folder's name explicitly so the user can
         // decide to use it instead of seeing a generic "Failed to add".
         if (result?.errorCode === 'FOLDER_NAME_EQUIVALENT' && result?.existingFolder?.name) {

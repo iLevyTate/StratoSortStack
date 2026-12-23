@@ -42,8 +42,8 @@ describe('categoryFolderMatching', () => {
     });
 
     test('still prefers longer legitimate expansions', () => {
-      expect(scoreFolderNameForDedup('Logos and Graphic Design')).toBeGreaterThan(
-        scoreFolderNameForDedup('Logos')
+      expect(scoreFolderNameForDedup('Brand and Visual Design')).toBeGreaterThan(
+        scoreFolderNameForDedup('Brand')
       );
     });
   });
@@ -52,7 +52,7 @@ describe('categoryFolderMatching', () => {
     const folders = [
       { name: 'Nature', path: 'C:/Docs/Nature' },
       { name: 'Finances', path: 'C:/Docs/Finances' },
-      { name: 'Logos', path: 'C:/Docs/Logos' }
+      { name: 'Brand', path: 'C:/Docs/Brand' }
     ];
 
     test('matches category-subject artifact to configured smart folder', () => {

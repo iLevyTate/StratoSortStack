@@ -770,8 +770,8 @@ function getDefaultSmartFolders(/** @type {any} */ baseDir) {
 }
 
 /**
- * Surface canonical-equivalent smart-folder pairs (e.g. "Logos" +
- * "Logos and Graphic Design") at startup as a single warn-level line per
+ * Surface canonical-equivalent smart-folder pairs (e.g. "Brand" +
+ * "Brand and Visual Design") at startup as a single warn-level line per
  * group. The dedup guard in `handleSmartFoldersAdd` prevents NEW
  * duplicates from being added (returns FOLDER_NAME_EQUIVALENT), but any
  * pair that already existed in `custom-folders.json` before that guard

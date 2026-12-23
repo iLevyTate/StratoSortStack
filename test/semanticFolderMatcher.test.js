@@ -635,7 +635,7 @@ describe('semanticFolderMatcher', () => {
     };
     container.tryResolve.mockReturnValueOnce(vectorDb).mockReturnValueOnce(matcher);
 
-    const analysis = { category: 'Logos and Graphic Design', confidence: 50 };
+    const analysis = { category: 'Brand and Visual Design', confidence: 50 };
     await applySemanticFolderMatching({
       analysis,
       filePath: 'C:\\bunny-carpet.jpg',
@@ -643,12 +643,12 @@ describe('semanticFolderMatcher', () => {
       fileExtension: '.jpg',
       type: 'image',
       smartFolders: [
-        { name: 'Logos and Graphic Design', path: 'C:\\Sorted\\Logos and Graphic Design' },
+        { name: 'Brand and Visual Design', path: 'C:\\Sorted\\Brand and Visual Design' },
         { name: 'Uncategorized', path: 'C:\\Sorted\\Uncategorized' }
       ]
     });
 
-    expect(analysis.category).toBe('Logos and Graphic Design');
+    expect(analysis.category).toBe('Brand and Visual Design');
     expect(analysis.categorySource).not.toBe('embedding_override');
     expect(analysis.suggestedFolder).toBeUndefined();
     // Full candidate list (including phantom) preserved for debug surface

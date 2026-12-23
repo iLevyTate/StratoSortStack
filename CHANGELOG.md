@@ -605,7 +605,7 @@ do on your behalf.
   analysis runs, Reanalyze asks you to wait until it finishes.
 - **On a Mac, analysis no longer pauses before each file** because the app misread how much memory
   was free, and the model setup describes Apple Silicon memory as one pool shared by the processor
-  and graphics, instead of "24 GB of RAM and Apple M4 Pro (18 GB)".
+  and graphics, instead of listing the same memory twice, once as RAM and once as GPU memory.
 - **Model downloads recover by themselves.** A download that cannot pick up where it stopped starts
   over instead of failing every time with "HTTP 416", and resuming a nearly finished download no
   longer asks for room for the whole file.
@@ -621,8 +621,7 @@ do on your behalf.
   and opens Discover for the next files, instead of going back to the Welcome screen.
 - **A zip file is sorted by what it holds.** Every archive was labeled "archive" and so ended up in
   Uncategorized. When most of its files are of one type and that type matches one of your Smart
-  Folders, the archive goes there: a zip of .stl parts goes to your 3D-print folder, if you have
-  one.
+  Folders, the archive goes there: a zip of .stl parts goes to your prints folder, if you have one.
 - **A guess from the file name alone says it is a guess.** When a file's content could not be read
   and it was sorted by its name, the result reported 65-75% confidence, more than a real content
   analysis. It now reports 50%.
@@ -1558,7 +1557,7 @@ analysis-pipeline stability sweep.
 ### Added
 
 - **Smart Folders:** Canonical-equivalent duplicate detector now runs at startup and surfaces
-  pre-existing duplicates (e.g. `Logos` vs `Logos and Graphic Design`) with a one-click resolution
+  pre-existing duplicates (e.g. `Brand` vs `Brand and Visual Design`) with a one-click resolution
   flow (#264). Companion `FOLDER_NAME_EQUIVALENT` IPC error code mirrored client-side in
   `AddSmartFolderModal` (#261).
 - **Smart Folders:** `analysis.suggestedNewFolder` surfaced in `ReadyFileItem` with an inline hint
