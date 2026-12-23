@@ -2346,7 +2346,7 @@ class OramaVectorService extends EventEmitter {
           this._raiseReadOutOfMemory(name, fromBak.outOfMemoryError);
           return await create({ schema, components: { tokenizer: ORAMA_TOKENIZER_CONFIG } });
         }
-        if (fromBak) {
+        if (fromBak && 'loaded' in fromBak) {
           loaded = fromBak.loaded;
           parsedIn = fromBak.parsedIn;
           usedCompressed = PERSIST_COMPRESSION_ENABLED;
