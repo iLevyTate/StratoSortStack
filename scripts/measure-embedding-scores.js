@@ -116,45 +116,45 @@ const DOCS = [
   {
     label: 'resume.pdf',
     expected: 'Resumes & CVs',
-    text: 'Alex Example PhD AI. Resume and curriculum vitae detailing work experience, education, skills in machine learning and artificial intelligence, and professional accomplishments.'
+    text: 'Jordan Lee, software engineer. Resume and curriculum vitae detailing work experience, education, skills in software development, and professional accomplishments.'
   },
   {
-    label: 'NDA_Final.pdf',
+    label: 'nda.pdf',
     expected: 'Legal',
     text: 'Mutual Non-Disclosure Agreement between two parties governing confidential information, obligations of confidentiality, term, and remedies for breach.'
   },
   {
-    label: 'Advisor_Agreement.pdf',
+    label: 'advisor_agreement.pdf',
     expected: 'Legal',
     text: 'Advisor Agreement setting out the terms under which an advisor provides services, equity compensation, vesting schedule, and intellectual property assignment.'
   },
   {
-    label: 'INTERVIEW_GUIDE.md',
+    label: 'interview_guide.md',
     expected: 'Interview Prep',
     text: 'Interview reference guide with common questions, talking points, system design topics, and preparation notes for a software engineering interview.'
   },
   {
-    label: 'TradeAlgo Trading Engine.md',
+    label: 'trading_engine_notes.md',
     expected: 'Engineering',
-    text: 'Trading Engine v11 interview reference guide describing the architecture of an algorithmic trading system, order routing, execution, and risk modules.'
+    text: 'Design notes describing the architecture of an algorithmic trading system, order routing, execution, and risk modules.'
   },
   {
-    label: 'labcorp_test_req.pdf',
+    label: 'lab_results.pdf',
     expected: 'Medical',
     text: 'Laboratory test requisition form from a medical provider ordering blood work and diagnostic panels for a patient.'
   },
   {
-    label: 'SocialSecurityCard.pdf',
+    label: 'id_card_scan.pdf',
     expected: 'Identity Documents',
-    text: 'Scanned image of a United States Social Security card showing a name and social security number.'
+    text: 'Scanned image of an identity card showing a name and an ID number.'
   },
   {
-    label: 'LeadsFromDripify.csv',
+    label: 'sales_leads.csv',
     expected: 'Marketing Leads',
-    text: 'Spreadsheet export of sales leads and prospects with names, titles, companies, and LinkedIn profile URLs from an outreach campaign.'
+    text: 'Spreadsheet export of sales leads and prospects with names, titles, companies, and profile URLs from an outreach campaign.'
   },
   {
-    label: 'extract_codebase_optimization.py',
+    label: 'optimize_code.py',
     expected: 'Engineering',
     text: 'Python script that walks a source tree, extracts code, and applies optimization heuristics. Imports os, ast, and pathlib; defines functions for parsing modules.'
   }

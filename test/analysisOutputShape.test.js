@@ -47,7 +47,7 @@ describe('isTitleLikeCategory', () => {
     ['How I organized my entire garage in one weekend', true],
     ['A very long category name that keeps going past forty chars', true],
     ['Financial', false],
-    ['3D print', false],
+    ['Prints', false],
     ['Local Al File Organizer', false],
     ['', false]
   ])('%s -> %s', (label, expected) => {

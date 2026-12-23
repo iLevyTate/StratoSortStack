@@ -183,34 +183,34 @@ describe('Logger', () => {
 
     test('reduces userDataPath / logFilePath / homeDir to basename on Windows, hiding username', () => {
       const sanitized = sanitizeLogData({
-        userDataPath: 'C:\\Users\\alice\\AppData\\Roaming\\StratoSort Stack',
-        logFilePath: 'C:\\Users\\alice\\AppData\\Roaming\\StratoSort Stack\\logs\\session.log',
-        homeDir: 'C:\\Users\\alice'
+        userDataPath: 'C:\\Users\\example\\AppData\\Roaming\\StratoSort Stack',
+        logFilePath: 'C:\\Users\\example\\AppData\\Roaming\\StratoSort Stack\\logs\\session.log',
+        homeDir: 'C:\\Users\\example'
       });
       expect(sanitized.userDataPath).toBe('[REDACTED_PATH]/StratoSort Stack');
       expect(sanitized.logFilePath).toBe('[REDACTED_PATH]/session.log');
       // A home folder's basename is the username, so none is kept.
       expect(sanitized.homeDir).toBe('[REDACTED_PATH]');
       // Username must not survive anywhere in the sanitized output even
-      // though every raw string contained "alice".
-      expect(JSON.stringify(sanitized)).not.toMatch(/alice/);
+      // though every raw string contained "example".
+      expect(JSON.stringify(sanitized)).not.toMatch(/example/);
     });
 
     test('reduces userDataPath to basename on macOS and Linux, hiding username', () => {
       const sanitized = sanitizeLogData({
-        userDataPath: '/Users/alice/Library/Application Support/StratoSort Stack',
-        logsDir: '/home/alice/.config/StratoSort Stack/logs',
+        userDataPath: '/Users/example/Library/Application Support/StratoSort Stack',
+        logsDir: '/home/example/.config/StratoSort Stack/logs',
         tempDir: '/var/folders/abc/T'
       });
       expect(sanitized.userDataPath).toBe('[REDACTED_PATH]/StratoSort Stack');
       expect(sanitized.logsDir).toBe('[REDACTED_PATH]/logs');
       expect(sanitized.tempDir).toBe('[REDACTED_PATH]/T');
-      expect(JSON.stringify(sanitized)).not.toMatch(/alice/);
+      expect(JSON.stringify(sanitized)).not.toMatch(/example/);
     });
 
     test('path-like key redaction is case-insensitive and handles trailing separators', () => {
       const sanitized = sanitizeLogData({
-        UserDataPath: 'C:\\Users\\alice\\AppData\\Roaming\\StratoSort Stack\\',
+        UserDataPath: 'C:\\Users\\example\\AppData\\Roaming\\StratoSort Stack\\',
         LOGFILEPATH: '/var/log/stratosort/app.log/'
       });
       expect(sanitized.UserDataPath).toBe('[REDACTED_PATH]/StratoSort Stack');
@@ -222,7 +222,7 @@ describe('Logger', () => {
       // analyzed — we still want the generic string redaction (which keeps
       // the basename) without forcing the path-key-specific branch.
       const sanitized = sanitizeLogData({
-        filePath: 'C:\\Users\\alice\\Documents\\report.pdf'
+        filePath: 'C:\\Users\\example\\Documents\\report.pdf'
       });
       expect(sanitized.filePath).toBe('[REDACTED_PATH]\\report.pdf');
     });
@@ -254,7 +254,7 @@ describe('Logger', () => {
     });
 
     test('control-char stripping is a no-op on clean strings (fast path)', () => {
-      const clean = 'regular log message with path C:\\Users\\alice\\file.txt';
+      const clean = 'regular log message with path C:\\Users\\example\\file.txt';
       const sanitized = sanitizeLogData(clean);
       // Control-char stripping should leave the redacted path intact and
       // must not double-escape backslashes or alter basename output.

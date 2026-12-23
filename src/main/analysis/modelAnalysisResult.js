@@ -144,7 +144,7 @@ function buildAnalysisFromModelJson(parsedJson, context) {
   // Include summary, entity, type for rich semantic folder matching
   const rawLlmCategory = typeof parsedJson.category === 'string' ? parsedJson.category : 'document';
   // Use the rich variant so we can surface a "create new folder?" hint when
-  // the LLM's category was meaningful (e.g. "marketing", "Labcorp") but
+  // the LLM's category was meaningful (e.g. "marketing", "Acme") but
   // didn't match any existing smart folder. Without this, the theme is
   // silently lost when the category normalizes to "Uncategorized".
   const categoryMatch = FolderMatchingService.matchCategoryToFolderWithSuggestion(

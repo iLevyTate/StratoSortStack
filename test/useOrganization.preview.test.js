@@ -35,7 +35,7 @@ jest.mock('../src/renderer/components/UndoRedoSystem', () => ({
 const { previewBatchOrganize } = require('../src/renderer/components/UndoRedoSystem');
 const { useOrganization } = require('../src/renderer/phases/organize/useOrganization');
 
-const FINANCE = { id: 'fin', name: 'Finance', path: '/Users/alex/Sorted/Finance' };
+const FINANCE = { id: 'fin', name: 'Finance', path: '/Users/example/Sorted/Finance' };
 
 const file = (path, category, suggestedName) => {
   const name = path.split(/[\\/]/).pop();
@@ -48,7 +48,7 @@ const hookOptions = (unprocessedFiles) => ({
   getFileWithEdits: (f) => f,
   findSmartFolderForCategory: (label) =>
     String(label).toLowerCase() === FINANCE.name.toLowerCase() ? FINANCE : null,
-  defaultLocation: '/Users/alex/Documents',
+  defaultLocation: '/Users/example/Documents',
   smartFolders: [FINANCE],
   analysisResults: [],
   markFilesAsProcessed: jest.fn(),
@@ -84,9 +84,9 @@ describe('useOrganization: handlePreviewOrganize', () => {
   });
 
   test('sends the operations a Move would send and returns the plan', async () => {
-    const invoice = file('/Users/alex/Downloads/scan.pdf', 'Finance', 'Invoice March.pdf');
+    const invoice = file('/Users/example/Downloads/scan.pdf', 'Finance', 'Invoice March.pdf');
     const moved = [
-      { source: invoice.path, destination: '/Users/alex/Sorted/Finance/Invoice March.pdf' }
+      { source: invoice.path, destination: '/Users/example/Sorted/Finance/Invoice March.pdf' }
     ];
     previewBatchOrganize.mockResolvedValue(dryRunPlan(moved));
 
@@ -97,7 +97,7 @@ describe('useOrganization: handlePreviewOrganize', () => {
       expect.objectContaining({
         type: 'move',
         source: invoice.path,
-        destination: '/Users/alex/Sorted/Finance/Invoice March.pdf'
+        destination: '/Users/example/Sorted/Finance/Invoice March.pdf'
       })
     ]);
     expect(plan.wouldMove).toEqual(moved);
@@ -105,10 +105,10 @@ describe('useOrganization: handlePreviewOrganize', () => {
   });
 
   test('numbers apart files this batch would give one name, and marks them', async () => {
-    const first = file('/Users/alex/Downloads/scan 1.pdf', 'Finance', 'Invoice.pdf');
-    const second = file('/Users/alex/Downloads/scan 2.pdf', 'Finance', 'Invoice.pdf');
-    const third = file('/Users/alex/Downloads/scan 3.pdf', 'Finance', 'Invoice.pdf');
-    const other = file('/Users/alex/Downloads/budget.xlsx', 'Finance');
+    const first = file('/Users/example/Downloads/scan 1.pdf', 'Finance', 'Invoice.pdf');
+    const second = file('/Users/example/Downloads/scan 2.pdf', 'Finance', 'Invoice.pdf');
+    const third = file('/Users/example/Downloads/scan 3.pdf', 'Finance', 'Invoice.pdf');
+    const other = file('/Users/example/Downloads/budget.xlsx', 'Finance');
     // Main echoes what it was sent: the numbered names are free on disk.
     previewBatchOrganize.mockImplementation(async (ops) =>
       dryRunPlan(ops.map((op) => ({ source: op.source, destination: op.destination })))
@@ -121,10 +121,10 @@ describe('useOrganization: handlePreviewOrganize', () => {
 
     // The shape main gives a taken name (formatNumberedCollisionCandidate).
     expect(previewBatchOrganize.mock.calls[0][0].map((op) => op.destination)).toEqual([
-      '/Users/alex/Sorted/Finance/Invoice.pdf',
-      '/Users/alex/Sorted/Finance/Invoice_1.pdf',
-      '/Users/alex/Sorted/Finance/Invoice_2.pdf',
-      '/Users/alex/Sorted/Finance/budget.xlsx'
+      '/Users/example/Sorted/Finance/Invoice.pdf',
+      '/Users/example/Sorted/Finance/Invoice_1.pdf',
+      '/Users/example/Sorted/Finance/Invoice_2.pdf',
+      '/Users/example/Sorted/Finance/budget.xlsx'
     ]);
     expect(plan.wouldMove.map((item) => Boolean(item.collision))).toEqual([
       false,
@@ -137,25 +137,25 @@ describe('useOrganization: handlePreviewOrganize', () => {
   });
 
   test('a number never lands on the name another file of the batch is headed for', async () => {
-    const first = file('/Users/alex/Downloads/a.pdf', 'Finance', 'Invoice.pdf');
-    const second = file('/Users/alex/Downloads/b.pdf', 'Finance', 'Invoice.pdf');
-    const named = file('/Users/alex/Downloads/c.pdf', 'Finance', 'Invoice_1.pdf');
+    const first = file('/Users/example/Downloads/a.pdf', 'Finance', 'Invoice.pdf');
+    const second = file('/Users/example/Downloads/b.pdf', 'Finance', 'Invoice.pdf');
+    const named = file('/Users/example/Downloads/c.pdf', 'Finance', 'Invoice_1.pdf');
     previewBatchOrganize.mockResolvedValue(dryRunPlan([]));
 
     const { result } = renderHook(() => useOrganization(hookOptions([first, second, named])));
     const plan = await result.current.handlePreviewOrganize();
 
     expect(previewBatchOrganize.mock.calls[0][0].map((op) => op.destination)).toEqual([
-      '/Users/alex/Sorted/Finance/Invoice.pdf',
-      '/Users/alex/Sorted/Finance/Invoice_2.pdf',
-      '/Users/alex/Sorted/Finance/Invoice_1.pdf'
+      '/Users/example/Sorted/Finance/Invoice.pdf',
+      '/Users/example/Sorted/Finance/Invoice_2.pdf',
+      '/Users/example/Sorted/Finance/Invoice_1.pdf'
     ]);
     expect(plan.sameDestination).toEqual([]);
   });
 
   test('a file already filed under the name keeps it; the newcomer is numbered', async () => {
-    const incoming = file('/Users/alex/Downloads/scan.pdf', 'Finance', 'Invoice.pdf');
-    const filed = file('/Users/alex/Sorted/Finance/Invoice.pdf', 'Finance', 'Invoice.pdf');
+    const incoming = file('/Users/example/Downloads/scan.pdf', 'Finance', 'Invoice.pdf');
+    const filed = file('/Users/example/Sorted/Finance/Invoice.pdf', 'Finance', 'Invoice.pdf');
     previewBatchOrganize.mockResolvedValue(dryRunPlan([]));
 
     const { result } = renderHook(() => useOrganization(hookOptions([incoming, filed])));
@@ -164,17 +164,17 @@ describe('useOrganization: handlePreviewOrganize', () => {
     expect(previewBatchOrganize.mock.calls[0][0]).toEqual([
       expect.objectContaining({
         source: incoming.path,
-        destination: '/Users/alex/Sorted/Finance/Invoice_1.pdf'
+        destination: '/Users/example/Sorted/Finance/Invoice_1.pdf'
       }),
       expect.objectContaining({
         source: filed.path,
-        destination: '/Users/alex/Sorted/Finance/Invoice.pdf'
+        destination: '/Users/example/Sorted/Finance/Invoice.pdf'
       })
     ]);
   });
 
   test('names that differ only in case or accent encoding are numbered apart on Windows', async () => {
-    const win = (...parts) => ['C:', 'Users', 'alex', ...parts].join('\\');
+    const win = (...parts) => ['C:', 'Users', 'example', ...parts].join('\\');
     const folder = { id: 'fin', name: 'Finance', path: win('Sorted', 'Finance') };
     // Decomposed accents (as macOS returns them) and composed upper case.
     const first = file(win('Downloads', '1.pdf'), 'Finance', 'Résumé.pdf');
@@ -199,8 +199,8 @@ describe('useOrganization: handlePreviewOrganize', () => {
   });
 
   test('previews only the files it is given', async () => {
-    const picked = file('/Users/alex/Downloads/a.pdf', 'Finance');
-    const left = file('/Users/alex/Downloads/b.pdf', 'Finance');
+    const picked = file('/Users/example/Downloads/a.pdf', 'Finance');
+    const left = file('/Users/example/Downloads/b.pdf', 'Finance');
     previewBatchOrganize.mockResolvedValue(dryRunPlan([]));
 
     const { result } = renderHook(() => useOrganization(hookOptions([picked, left])));
@@ -217,7 +217,7 @@ describe('useOrganization: handlePreviewOrganize', () => {
     });
 
     const { result } = renderHook(() =>
-      useOrganization(hookOptions([file('/Users/alex/Downloads/a.pdf', 'Finance')]))
+      useOrganization(hookOptions([file('/Users/example/Downloads/a.pdf', 'Finance')]))
     );
 
     await expect(result.current.handlePreviewOrganize()).rejects.toThrow(
@@ -229,7 +229,7 @@ describe('useOrganization: handlePreviewOrganize', () => {
     previewBatchOrganize.mockRejectedValue(new Error('File operations API not available'));
 
     const { result } = renderHook(() =>
-      useOrganization(hookOptions([file('/Users/alex/Downloads/a.pdf', 'Finance')]))
+      useOrganization(hookOptions([file('/Users/example/Downloads/a.pdf', 'Finance')]))
     );
 
     await expect(result.current.handlePreviewOrganize()).rejects.toThrow(

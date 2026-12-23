@@ -1872,7 +1872,7 @@ class FolderMatchingService {
       if (canonMatch) return canonMatch.name;
     }
 
-    // Token-subset equivalence: "Web Development" → "Web", "Trading Engine" → "Trading".
+    // Token-subset equivalence: "Web Development" → "Web", "Markets Analysis" → "Markets".
     // Prefer the longest folder name when multiple folders match.
     let bestEquivalent = null;
     for (const f of folders) {
@@ -2071,7 +2071,7 @@ class FolderMatchingService {
    * and — when the match fell through to Uncategorized — the raw LLM category
    * as a candidate new-folder suggestion. The downstream UI can surface this
    * as a "Create folder for '<theme>'?" prompt instead of silently routing
-   * meaningful themes (e.g. "marketing", "Labcorp") into Uncategorized.
+   * meaningful themes (e.g. "marketing", "Acme") into Uncategorized.
    *
    * The folder is never null: a missing, generic ("image") or unmatched label
    * resolves to the Uncategorized folder, under the name it has in this profile.

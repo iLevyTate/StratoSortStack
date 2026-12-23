@@ -45,9 +45,9 @@ const {
   useOrganization
 } = require('../src/renderer/phases/organize/useOrganization');
 
-const INPUT_PATH = '/Users/alex/Strato Input';
+const INPUT_PATH = '/Users/example/Strato Input';
 const input = (extra = {}) => ({ id: 'in', name: 'Strato Input', path: INPUT_PATH, ...extra });
-const BING = { id: 'bing', name: 'Bing data', path: '/Users/alex/Sorted/Bing data' };
+const BING = { id: 'bing', name: 'Bing data', path: '/Users/example/Sorted/Bing data' };
 
 const file = (path, category) => {
   const name = path.split(/[\\/]/).pop();
@@ -67,7 +67,7 @@ function options({ smartFolders, unprocessedFiles = [staying, leaving], ...overr
       (label) =>
         folders.find((folder) => folder.name.toLowerCase() === String(label).toLowerCase()) || null
     ),
-    defaultLocation: '/Users/alex/Documents',
+    defaultLocation: '/Users/example/Documents',
     smartFolders: folders,
     analysisResults: [],
     markFilesAsProcessed: jest.fn(),
@@ -128,16 +128,16 @@ describe('the choice kept on a smart folder', () => {
     const folder = {
       id: 'in',
       name: 'Strato Input',
-      path: 'c:/users/alex/strato input/',
+      path: 'c:/users/example/strato input/',
       inPlaceFiles: 'skip'
     };
-    const filed = file('C:\\Users\\Alex\\Strato Input\\a.csv', 'Strato Input');
+    const filed = file('C:\\Users\\Example\\Strato Input\\a.csv', 'Strato Input');
     const { unprocessedFiles: _u, ...inputs } = options({ smartFolders: [folder] });
 
     const [move] = findInPlaceMoves({
       ...inputs,
       files: [filed],
-      defaultLocation: 'C:\\Users\\Alex\\Documents'
+      defaultLocation: 'C:\\Users\\Example\\Documents'
     });
     expect(move).toEqual(expect.objectContaining({ folderId: 'in', choice: 'skip' }));
   });
@@ -146,10 +146,10 @@ describe('the choice kept on a smart folder', () => {
     const folder = {
       id: 'cafe',
       name: 'Café',
-      path: '/Users/alex/Cafe\u0301',
+      path: '/Users/example/Cafe\u0301',
       inPlaceFiles: 'leave'
     };
-    const filed = file('/Users/alex/Caf\u00e9/menu.pdf', 'Café');
+    const filed = file('/Users/example/Caf\u00e9/menu.pdf', 'Café');
     const { unprocessedFiles: _u, ...inputs } = options({ smartFolders: [folder] });
 
     const [move] = findInPlaceMoves({ ...inputs, files: [filed] });

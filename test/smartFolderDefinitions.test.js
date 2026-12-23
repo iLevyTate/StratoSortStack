@@ -10,13 +10,13 @@ const INVOICES = {
   id: 'f1',
   name: 'Invoices',
   description: 'Bills and invoices from suppliers',
-  path: '/Users/alex/Library/Invoices'
+  path: '/Users/example/Library/Invoices'
 };
 const PHOTOS = {
   id: 'f2',
   name: 'Photos',
   description: 'Pictures from the phone and camera',
-  path: '/Users/alex/Library/Photos'
+  path: '/Users/example/Library/Photos'
 };
 
 describe('getFolderDefinitionsHash', () => {
@@ -40,7 +40,7 @@ describe('getFolderDefinitionsHash', () => {
           ...INVOICES,
           name: ' Invoices ',
           description: 'Bills and invoices from suppliers  ',
-          path: '\\Users\\alex\\Library\\Invoices\\'
+          path: '\\Users\\example\\Library\\Invoices\\'
         }
       ])
     ).toBe(hash);
@@ -56,9 +56,9 @@ describe('getFolderDefinitionsHash', () => {
     const variants = [
       [{ ...INVOICES, name: 'Bills' }, PHOTOS],
       [{ ...INVOICES, description: 'Supplier invoices, not receipts' }, PHOTOS],
-      [{ ...INVOICES, path: '/Users/alex/Finance/Invoices' }, PHOTOS],
+      [{ ...INVOICES, path: '/Users/example/Finance/Invoices' }, PHOTOS],
       [INVOICES],
-      [INVOICES, PHOTOS, { name: 'Taxes', description: 'Tax forms', path: '/Users/alex/Taxes' }]
+      [INVOICES, PHOTOS, { name: 'Taxes', description: 'Tax forms', path: '/Users/example/Taxes' }]
     ];
     const hashes = variants.map((folders) => getFolderDefinitionsHash(folders));
     for (const other of hashes) expect(other).not.toBe(hash);

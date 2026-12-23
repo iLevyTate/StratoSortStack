@@ -76,7 +76,7 @@ const ERROR_CODES = {
   FOLDER_NAME_EXISTS: 'FOLDER_NAME_EXISTS',
   FOLDER_ALREADY_EXISTS: 'FOLDER_ALREADY_EXISTS',
   // Returned when the proposed name is canonically equivalent to an existing
-  // folder (token-subset match, e.g. "Logos and Graphic Design" when "Logos"
+  // folder (token-subset match, e.g. "Brand and Visual Design" when "Brand"
   // already exists). The UI should offer "use existing" rather than silently
   // creating duplicates that confuse the embedding-based matcher.
   FOLDER_NAME_EQUIVALENT: 'FOLDER_NAME_EQUIVALENT',

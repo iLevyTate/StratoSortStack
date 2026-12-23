@@ -68,7 +68,7 @@ describe('FolderMatchingService', () => {
     // symptom; this prune cleans the polluted DB so it can't even surface.
     mockVectorDbService.getAllFolders = jest.fn().mockResolvedValue([
       { id: 'folder:current1', metadata: { folderName: 'Financial' } },
-      { id: 'folder:current2', metadata: { folderName: 'Logos' } },
+      { id: 'folder:current2', metadata: { folderName: 'Brand' } },
       { id: 'folder:phantom1', metadata: { folderName: 'Images' } },
       { id: 'folder:phantom2', metadata: { folderName: 'Documents' } }
     ]);
@@ -242,13 +242,13 @@ describe('FolderMatchingService.matchCategoryToFolder — name matching pipeline
   test('matches via folder keywords when description alone is thin', () => {
     const folders = [
       {
-        name: '3D print',
+        name: 'Prints',
         description: 'maker files',
         keywords: ['stl', 'gcode', '3mf', 'cad']
       },
       { name: 'Uncategorized' }
     ];
-    expect(FolderMatchingService.matchCategoryToFolder('STL CAD Models', folders)).toBe('3D print');
+    expect(FolderMatchingService.matchCategoryToFolder('STL CAD Models', folders)).toBe('Prints');
   });
 });
 
@@ -360,9 +360,11 @@ describe('FolderMatchingService.matchCategoryToFolder — token-subset equivalen
     expect(FolderMatchingService.matchCategoryToFolder('Web Development', folders)).toBe('Web');
   });
 
-  test('maps Trading Engine to an existing Trading folder', () => {
-    const folders = [{ name: 'Trading' }, { name: 'Uncategorized' }];
-    expect(FolderMatchingService.matchCategoryToFolder('Trading Engine', folders)).toBe('Trading');
+  test('maps Markets Analysis to an existing Markets folder', () => {
+    const folders = [{ name: 'Markets' }, { name: 'Uncategorized' }];
+    expect(FolderMatchingService.matchCategoryToFolder('Markets Analysis', folders)).toBe(
+      'Markets'
+    );
   });
 
   test('prefers the longest equivalent folder name when multiple match', () => {

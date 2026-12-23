@@ -245,8 +245,8 @@ const THRESHOLDS = {
   // LLM self-reported confidence calibration caps.
   //
   // Small quantized text models will happily report 95% confidence on a
-  // routing decision driven by surface-token overlap (e.g. "Liberty
-  // University" matching both a resume and an unrelated AVA folder
+  // routing decision driven by surface-token overlap (e.g. "Northfield
+  // College" matching both a resume and an unrelated Coursework folder
   // description). The score reflects model self-assessment, not the model's
   // actual discriminative power for this corpus.
   //

@@ -215,18 +215,18 @@ describe('Analysis Utils', () => {
 
 // Small models sometimes answer with the prompt instead of the file: a schema
 // instruction or a smart folder's description, copied word for word. The
-// examples below are values found in a real analysis history.
+// examples below are fictional, shaped like values seen in analysis history.
 describe('dropPromptEchoes', () => {
   const { dropPromptEchoes } = require('../src/main/analysis/utils');
   const folders = [
     {
-      name: 'Logos',
-      description: 'Art, graphic design, images not related to other categories, logos.'
+      name: 'Brand',
+      description: 'Art, visual design, images not related to other categories, brand marks.'
     },
     {
       name: 'Research',
       description:
-        'Anything to do with topics like SCAN, SCANUE, STAC, SCANAQ code related to neuromorphic or agent systems and code related to that topic.'
+        'Anything to do with topics like ORBIT, ORBITX, LUMA, ORBITQ code related to robotic or control systems and code related to that topic.'
     }
   ];
 
@@ -234,12 +234,12 @@ describe('dropPromptEchoes', () => {
     [
       'a folder description',
       'purpose',
-      'Art, graphic design, images not related to other categories, logos'
+      'Art, visual design, images not related to other categories, brand marks'
     ],
     [
       'a paraphrased description',
       'summary',
-      'Research on SCANUE, a code related to neuromorphic or agent systems.'
+      'Research on ORBITX, a code related to robotic or control systems.'
     ],
     [
       'the summary instruction',
@@ -253,7 +253,7 @@ describe('dropPromptEchoes', () => {
       "A short, concise topic-based filename (max 3 words) using underscores (e.g., 'budget_report', 'sunset_beach'). Do NOT include the extension."
     ]
   ])('clears %s and caps the confidence', (_label, field, value) => {
-    const result = dropPromptEchoes({ category: 'Logos', confidence: 90, [field]: value }, folders);
+    const result = dropPromptEchoes({ category: 'Brand', confidence: 90, [field]: value }, folders);
     expect(result[field]).toBeNull();
     expect(result.confidence).toBe(50);
     expect(result.promptEchoFields).toEqual([field]);
@@ -262,8 +262,8 @@ describe('dropPromptEchoes', () => {
   test.each([
     'A colorful image of a sunset beach landscape.',
     'A logo for a company or organization.',
-    'A study on neuromorphic agent systems.',
-    'The study examines the detection of simulator authenticity using a tabula rasa recurrent network.'
+    'A study on robotic control systems.',
+    'The study examines the detection of obstacles using a small recurrent network on a warehouse robot.'
   ])('keeps a real answer that only shares words: %s', (summary) => {
     const input = { category: 'Research', confidence: 90, summary };
     expect(dropPromptEchoes(input, folders)).toBe(input);

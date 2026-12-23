@@ -406,8 +406,8 @@ describe('getIntelligentCategory — whole-word folder matching', () => {
   });
 
   test('a multi-word folder name matches as a phrase', () => {
-    const prints = { name: '3D print', description: '' };
-    expect(getIntelligentCategory('my_3d_print_parts.txt', '.txt', [prints])).toBe('3D print');
+    const games = { name: 'Board games', description: '' };
+    expect(getIntelligentCategory('my_board_games_list.txt', '.txt', [games])).toBe('Board games');
   });
 });
 

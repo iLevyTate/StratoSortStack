@@ -258,8 +258,8 @@ describe('TrashService on a Windows network drive', () => {
     expect(await judge('\\\\server\\share\\a.txt')).toBe(true);
     expect(await judge('//server/share/a.txt')).toBe(true);
     expect(await judge('\\\\?\\UNC\\server\\share\\a.txt')).toBe(true);
-    expect(await judge('C:\\Users\\alex\\a.txt')).toBe(false);
-    expect(await judge('\\\\?\\C:\\Users\\alex\\a.txt')).toBe(false);
+    expect(await judge('C:\\Users\\example\\a.txt')).toBe(false);
+    expect(await judge('\\\\?\\C:\\Users\\example\\a.txt')).toBe(false);
     expect(await judge('\\\\.\\PhysicalDrive0')).toBe(false);
   });
 

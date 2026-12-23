@@ -105,7 +105,7 @@ describe('CloudContentSection — video keyframes and cloud consent', () => {
 
 describe('cloudAnalysisProviderOf — which cloud provider could receive frames', () => {
   const folders = [
-    { id: 'live-1', name: '3D print' },
+    { id: 'live-1', name: 'Prints' },
     { id: 1769548408348, name: 'Finance' }
   ];
 

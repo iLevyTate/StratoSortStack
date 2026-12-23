@@ -33,19 +33,19 @@ const ALWAYS_NAMES_A_FOLDER = 'Llama-3.2-3B-Instruct-Q4_K_M.gguf';
 const INVOICES = {
   id: 'invoices',
   name: 'Invoices',
-  path: '/Users/alex/Library/Invoices',
+  path: '/Users/example/Library/Invoices',
   description: 'Invoices from vendors.'
 };
 const RECEIPTS = {
   id: 'receipts',
   name: 'Receipts',
-  path: '/Users/alex/Library/Receipts',
+  path: '/Users/example/Library/Receipts',
   description: 'Store and card receipts.'
 };
 const UNCATEGORIZED = {
   id: 'uncategorized',
   name: 'Uncategorized',
-  path: '/Users/alex/Library/Uncategorized',
+  path: '/Users/example/Library/Uncategorized',
   isDefault: true
 };
 const FOLDERS = [INVOICES, RECEIPTS, UNCATEGORIZED];
@@ -67,7 +67,7 @@ const textHit = (folder, score) => ({
 const statement = (model) => ({
   name: 'acme-2026-10.txt',
   extension: 'txt',
-  path: '/Users/alex/Downloads/acme-2026-10.txt',
+  path: '/Users/example/Downloads/acme-2026-10.txt',
   analysis: { category: 'Invoices', keywords: ['acme', 'net 30'], confidence: 80, model }
 });
 
@@ -144,7 +144,7 @@ test('needs review when the text is closest to another folder', async () => {
 });
 
 test('a text match to a folder that is no longer a Smart Folder is ignored', async () => {
-  const gone = { id: 'gone', name: 'Old invoices', path: '/Users/alex/Library/Old invoices' };
+  const gone = { id: 'gone', name: 'Old invoices', path: '/Users/example/Library/Old invoices' };
   const { service } = makeService([textHit(gone, 0.7), textHit(INVOICES, 0.62)]);
 
   const result = await suggest(service, statement(ABSTAINS));

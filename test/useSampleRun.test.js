@@ -22,20 +22,20 @@ const INVOICES = {
   id: 'f-inv',
   name: 'Invoices',
   description: 'Bills and invoices from suppliers, not receipts',
-  path: '/Users/alex/Library/Invoices'
+  path: '/Users/example/Library/Invoices'
 };
 const PHOTOS = {
   id: 'f-photo',
   name: 'Photos',
   description: 'Pictures taken with the phone or camera',
-  path: '/Users/alex/Library/Photos'
+  path: '/Users/example/Library/Photos'
 };
 const FOLDERS = [INVOICES, PHOTOS];
 
 const makeFiles = (count) =>
   Array.from({ length: count }, (_, i) => {
     const ext = i % 2 === 0 ? 'pdf' : 'jpg';
-    return { path: `/Users/alex/Inbox/file-${i}.${ext}`, name: `file-${i}.${ext}` };
+    return { path: `/Users/example/Inbox/file-${i}.${ext}`, name: `file-${i}.${ext}` };
   });
 
 function makeStore() {
@@ -154,7 +154,7 @@ describe('useSampleRun', () => {
         {
           files: [
             {
-              path: '/Users/alex/Inbox/file-0.pdf',
+              path: '/Users/example/Inbox/file-0.pdf',
               suggestion: {
                 folder: 'Invoices',
                 path: INVOICES.path,
@@ -186,7 +186,7 @@ describe('useSampleRun', () => {
     expect(session.stage).toBe('review');
     expect(session.rows).toHaveLength(SAMPLE_SIZE);
     expect(session.rows[0]).toEqual({
-      path: '/Users/alex/Inbox/file-0.pdf',
+      path: '/Users/example/Inbox/file-0.pdf',
       name: 'file-0.pdf',
       analyzed: true,
       folder: 'Invoices',
@@ -296,7 +296,7 @@ describe('useSampleRun', () => {
     await act(async () => {
       await hook.result.current.analyzeFiles(makeFiles(25));
     });
-    const extra = [{ path: '/Users/alex/Inbox/late.pdf', name: 'late.pdf' }];
+    const extra = [{ path: '/Users/example/Inbox/late.pdf', name: 'late.pdf' }];
     await act(async () => {
       await hook.result.current.analyzeFiles(extra);
     });

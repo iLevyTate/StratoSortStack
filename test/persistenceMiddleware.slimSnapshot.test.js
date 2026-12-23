@@ -30,7 +30,7 @@ function realisticResult(i) {
   const name = `https___www.example-shop.com_-Performance-on-Search-2026-10-${i}.xlsx`;
   return {
     name,
-    path: `/Users/alex/Downloads/GSC exports/${name}`,
+    path: `/Users/example/Downloads/GSC exports/${name}`,
     extension: '.xlsx',
     size: 48213 + i,
     isDirectory: false,
@@ -80,8 +80,8 @@ function selectedFile(i) {
 
 function organizedEntry(i) {
   return {
-    originalPath: `/Users/alex/Downloads/GSC exports/file-${i}.xlsx`,
-    path: `/Users/alex/Documents/SEO Reports/search-console-performance-2026-10-${i}.xlsx`,
+    originalPath: `/Users/example/Downloads/GSC exports/file-${i}.xlsx`,
+    path: `/Users/example/Documents/SEO Reports/search-console-performance-2026-10-${i}.xlsx`,
     originalName: `file-${i}.xlsx`,
     newName: `search-console-performance-2026-10-${i}.xlsx`,
     smartFolder: 'SEO Reports',
@@ -103,7 +103,9 @@ function stateWith({ files = 0, organized = 0 } = {}) {
       selectedFiles: Array.from({ length: files }, (_, i) => selectedFile(i)),
       organizedFiles: Array.from({ length: organized }, (_, i) => organizedEntry(i)),
       organizedPathIndex: [],
-      smartFolders: [{ id: '1', name: 'SEO Reports', path: '/Users/alex/Documents/SEO Reports' }],
+      smartFolders: [
+        { id: '1', name: 'SEO Reports', path: '/Users/example/Documents/SEO Reports' }
+      ],
       namingConvention: null,
       lastOrganizeRun: null,
       fileStates: {}

@@ -54,7 +54,7 @@ function ReadyFileItem({
   const hasCategoryOption =
     categoryIsFallback || selectableFolders.some((folder) => folder.name === category);
   // Surface analysis.suggestedNewFolder when the LLM identified a meaningful
-  // theme that did NOT match any existing smart folder (e.g. "Labcorp"). The
+  // theme that did NOT match any existing smart folder (e.g. "Acme"). The
   // analysis pipeline now sets this field whenever a folder match falls below
   // the unmatched-category floor (see semanticFolderMatcher.js + commit
   // 2951264f). Without this UI the field sat unused, so users only saw the
