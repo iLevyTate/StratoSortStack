@@ -212,7 +212,9 @@
     "test-exclude": {
       "minimatch": "^11.0.3"
     },
-    "css-what": "8.1.0"
+    "css-select": "7.0.0",
+    "css-what": "8.1.0",
+    "domutils": "4.1.2"
   },
   "jest": {
     "projects": [
