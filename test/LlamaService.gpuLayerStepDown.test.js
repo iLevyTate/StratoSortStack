@@ -122,6 +122,9 @@ const AUTO_LAYERS = 19;
  *   maxContextLayers: the largest GPU layer count at which a context still fits.
  */
 function createTestService({ maxContextLayers, autoLayers = AUTO_LAYERS }) {
+  // Mutable so a test can change what fits between loads (VRAM taken or
+  // freed by another app).
+  const limits = { maxContextLayers };
   const service = new LlamaService();
   service._initialized = true;
   service._modelsPath = '/mock/models';
@@ -140,7 +143,7 @@ function createTestService({ maxContextLayers, autoLayers = AUTO_LAYERS }) {
       const model = {
         gpuLayers: realized,
         createContext: jest.fn(async ({ contextSize }) => {
-          if (realized > maxContextLayers) {
+          if (realized > limits.maxContextLayers) {
             throw new Error(`A context size of ${contextSize} is too large for the available VRAM`);
           }
           return { contextSize, dispose: jest.fn() };
@@ -151,7 +154,18 @@ function createTestService({ maxContextLayers, autoLayers = AUTO_LAYERS }) {
       return model;
     })
   };
-  return { service, models };
+  return { service, models, limits };
+}
+
+/**
+ * Simulate the app unloading the text model (e.g. to make room for the vision
+ * runtime) and forget the load calls seen so far.
+ * @param {any} service
+ */
+function unloadText(service) {
+  service._models.text = null;
+  service._contexts.text = null;
+  service._llama.loadModel.mockClear();
 }
 
 /** @param {any} service */
@@ -243,5 +257,196 @@ describe('LlamaService._loadModel — GPU layer step-down before CPU fallback', 
 
     expect(requestedLayers(service)).toEqual(['auto']);
     expect(service._models.text.gpuLayers).toBe(19);
+  });
+});
+
+describe('LlamaService._loadModel — remembers the layer count a step-down settled on', () => {
+  beforeEach(() => {
+    jest.clearAllMocks();
+    mockFsPromises.access.mockResolvedValue(undefined);
+    mockFsPromises.stat.mockResolvedValue({ size: 4.4 * 1024 * 1024 * 1024 });
+  });
+
+  test('a reload after a step-down to 9 requests 9 directly, with no auto attempt', async () => {
+    const { service } = createTestService({ maxContextLayers: 9 });
+    await service._loadModel('text');
+    expect(requestedLayers(service)).toEqual(['auto', 9]);
+
+    unloadText(service);
+    const context = await service._loadModel('text');
+
+    expect(requestedLayers(service)).toEqual([9]);
+    expect(context).toEqual(expect.objectContaining({ contextSize: 4096 }));
+    expect(service._models.text.gpuLayers).toBe(9);
+    expect([...service._cpuFallbackTypes]).toEqual([]);
+  });
+
+  test('remembers the second step-down too (19 -> 9 -> 4, then 4 directly)', async () => {
+    const { service } = createTestService({ maxContextLayers: 4 });
+    await service._loadModel('text');
+    expect(requestedLayers(service)).toEqual(['auto', 9, 4]);
+
+    unloadText(service);
+    await service._loadModel('text');
+
+    expect(requestedLayers(service)).toEqual([4]);
+  });
+
+  test('remembers a CPU fallback and keeps reporting it as one', async () => {
+    const { service } = createTestService({ maxContextLayers: 0 });
+    await service._loadModel('text');
+    expect(requestedLayers(service)).toEqual(['auto', 9, 4, 0]);
+
+    unloadText(service);
+    service._cpuFallbackTypes.clear();
+    await service._loadModel('text');
+
+    expect(requestedLayers(service)).toEqual([0]);
+    expect([...service._cpuFallbackTypes]).toEqual(['text']);
+    expect(service.getHealthStatus().usingCPUFallback).toBe(true);
+  });
+
+  test('a load that fit on the first try leaves nothing to remember', async () => {
+    const { service } = createTestService({ maxContextLayers: 99 });
+    await service._loadModel('text');
+
+    unloadText(service);
+    await service._loadModel('text');
+
+    expect(requestedLayers(service)).toEqual(['auto']);
+  });
+
+  test('a different model file starts from auto', async () => {
+    const { service } = createTestService({ maxContextLayers: 9 });
+    await service._loadModel('text');
+
+    unloadText(service);
+    service._selectedModels.text = 'other-text.gguf';
+    await service._loadModel('text');
+
+    expect(requestedLayers(service)).toEqual(['auto', 9]);
+  });
+
+  test('the same file name with a different size (replaced file) starts from auto', async () => {
+    const { service } = createTestService({ maxContextLayers: 9 });
+    await service._loadModel('text');
+
+    unloadText(service);
+    mockFsPromises.stat.mockResolvedValue({ size: 4.1 * 1024 * 1024 * 1024 });
+    await service._loadModel('text');
+
+    expect(requestedLayers(service)).toEqual(['auto', 9]);
+  });
+
+  test('a change in detected GPU VRAM starts from auto', async () => {
+    const { service } = createTestService({ maxContextLayers: 9 });
+    await service._loadModel('text');
+
+    unloadText(service);
+    // Still tight for a 4.4 GB model, so the strategy still answers auto.
+    service._detectedGpu = { vramMB: 6000 };
+    await service._loadModel('text');
+
+    expect(requestedLayers(service)).toEqual(['auto', 9]);
+  });
+
+  test('a change in the configured context size starts from auto', async () => {
+    const { service } = createTestService({ maxContextLayers: 9 });
+    await service._loadModel('text');
+
+    unloadText(service);
+    service._config.contextSize = 2048;
+    service._preferredContextSize.text = null;
+    await service._loadModel('text');
+
+    expect(requestedLayers(service)).toEqual(['auto', 9]);
+  });
+
+  test('a context that no longer fits at the remembered count goes back through auto and step-down', async () => {
+    const { service, models, limits } = createTestService({ maxContextLayers: 9 });
+    await service._loadModel('text');
+
+    unloadText(service);
+    limits.maxContextLayers = 4;
+    const before = models.length;
+    await service._loadModel('text');
+
+    expect(requestedLayers(service)).toEqual([9, 'auto', 9, 4]);
+    // The failed remembered load was released before the retry.
+    expect(models[before].dispose).toHaveBeenCalled();
+    expect(mockLog.warn).toHaveBeenCalledWith(
+      expect.stringContaining('remembered GPU layer count'),
+      expect.objectContaining({ type: 'text', layers: 9 })
+    );
+
+    // The new outcome replaces the old one.
+    unloadText(service);
+    await service._loadModel('text');
+    expect(requestedLayers(service)).toEqual([4]);
+  });
+
+  test('a model load that fails at the remembered count goes back through the normal path', async () => {
+    const { service, limits } = createTestService({ maxContextLayers: 9 });
+    await service._loadModel('text');
+
+    unloadText(service);
+    limits.maxContextLayers = 4;
+    const realLoad = service._llama.loadModel.getMockImplementation();
+    let failNine = true;
+    service._llama.loadModel.mockImplementation(async (/** @type {any} */ opts) => {
+      if (failNine && opts.gpuLayers === 9) {
+        failNine = false;
+        throw new Error('Not enough VRAM to load the model');
+      }
+      return realLoad(opts);
+    });
+    await service._loadModel('text');
+
+    expect(requestedLayers(service)).toEqual([9, 'auto', 9, 4]);
+  });
+
+  test('an explicit GPU layer setting overrides the memory and clears it', async () => {
+    const { service, limits } = createTestService({ maxContextLayers: 9 });
+    await service._loadModel('text');
+
+    unloadText(service);
+    limits.maxContextLayers = 99;
+    service._config.gpuLayers = 12;
+    await service._loadModel('text');
+    expect(requestedLayers(service)).toEqual([12]);
+
+    // Back to auto: the old memory must not come back.
+    unloadText(service);
+    limits.maxContextLayers = 9;
+    service._config.gpuLayers = 'auto';
+    await service._loadModel('text');
+    expect(requestedLayers(service)).toEqual(['auto', 9]);
+  });
+
+  test('changing the GPU layer setting through updateConfig clears the memory', async () => {
+    const { service } = createTestService({ maxContextLayers: 9 });
+    service._configLoaded = true;
+    await service._loadModel('text');
+
+    // -1 is "auto" in settings: still not an explicit count.
+    await service.updateConfig({ gpuLayers: -1 }, { skipSave: true });
+    unloadText(service);
+    await service._loadModel('text');
+
+    expect(requestedLayers(service)).toEqual(['auto', 9]);
+  });
+
+  test('an explicit override from a caller neither uses nor replaces the memory', async () => {
+    const { service } = createTestService({ maxContextLayers: 9 });
+    await service._loadModel('text');
+
+    unloadText(service);
+    // The GPU-crash recovery path reloads on CPU on purpose.
+    await service._loadModel('text', { gpuLayersOverride: 0 });
+    expect(requestedLayers(service)).toEqual([0]);
+
+    unloadText(service);
+    await service._loadModel('text');
+    expect(requestedLayers(service)).toEqual([9]);
   });
 });

@@ -292,6 +292,12 @@ class LlamaService extends EventEmitter {
     this._engineCpuFallback = false;
     /** @type {Set<string>} */
     this._cpuFallbackTypes = new Set();
+    // Per model type, the GPU layer count (0 = CPU) a step-down or CPU
+    // fallback last settled on, tagged with the model file and hardware it was
+    // measured for. The next auto load of the same model starts there instead
+    // of repeating the failing attempts. Session-only; see _loadModel.
+    /** @type {Record<string, { signature: string, layers: number } | null>} */
+    this._gpuLayerMemory = { text: null };
     this._modelChangeCallbacks = new Set();
     this._visionProjectorStatus = {
       required: false,
@@ -827,6 +833,8 @@ class LlamaService extends EventEmitter {
       (typeof resolvedContextSize === 'number' && resolvedContextSize !== this._config.contextSize);
     if (typeof resolvedGpuLayers === 'number' && resolvedGpuLayers !== this._config.gpuLayers) {
       this._config.gpuLayers = resolvedGpuLayers;
+      // A remembered step-down count was measured under the old setting.
+      this._gpuLayerMemory = { text: null };
       // gpuLayers 0 moves every model into system RAM; the budget follows.
       this._modelMemoryManager?.setGpuInfo?.(this._memoryBudgetGpuInfo());
     }
@@ -2642,6 +2650,26 @@ class LlamaService extends EventEmitter {
   }
 
   /**
+   * What a remembered GPU layer count depends on: the model file (path and
+   * size, so a replaced file of the same name does not match), the GPU and
+   * backend it was measured on, and the configured context size it had to fit.
+   * @param {string} modelPath
+   * @param {number | null} modelFileSize
+   * @returns {string}
+   * @private
+   */
+  _gpuLayerMemorySignature(modelPath, modelFileSize) {
+    return JSON.stringify([
+      modelPath,
+      modelFileSize,
+      this._gpuBackend ?? null,
+      this._detectedGpu?.name ?? null,
+      this._detectedGpu?.vramMB ?? null,
+      this._config?.contextSize ?? null
+    ]);
+  }
+
+  /**
    * ACTUAL model loading logic called by ModelMemoryManager
    * @param {string} type
    * @param {any} [options]
@@ -2669,6 +2697,8 @@ class LlamaService extends EventEmitter {
     // auto-fallback degraded flag — only direct-path loads (not heal-via-
     // fallback) signify recovery from a missing-model state.
     let modelFileAccessible;
+    /** @type {number | null} */
+    let modelFileSize = null;
     try {
       await fs.access(modelPath);
       modelFileAccessible = true;
@@ -2680,6 +2710,7 @@ class LlamaService extends EventEmitter {
       try {
         const stats = await fs.stat(modelPath);
         if (stats?.size > 0) {
+          modelFileSize = stats.size;
           this._modelMemoryManager?.updateModelSizeEstimate?.(type, stats.size);
         }
       } catch {
@@ -2780,6 +2811,32 @@ class LlamaService extends EventEmitter {
     const startTime = Date.now();
     logger.info(`[LlamaService] Loading ${type} model: ${modelName}`);
 
+    // Step-down memory (text only). Only an auto load a caller started reads
+    // or writes it — not an explicit gpuLayers setting, a caller's override
+    // (CPU recovery, CPU-by-design) or the tier-2 auto retry. The verdict is
+    // carried through this ladder's own retries in `_layerMemoryEligible`.
+    const configLayers = this._config.gpuLayers;
+    const explicitConfigLayers = typeof configLayers === 'number' && configLayers >= 0;
+    if (explicitConfigLayers && this._gpuLayerMemory?.[type]) {
+      // An explicit count supersedes the memory, also after a switch back to auto.
+      this._gpuLayerMemory[type] = null;
+    }
+    const memoryEligible =
+      typeof options._layerMemoryEligible === 'boolean'
+        ? options._layerMemoryEligible
+        : type === 'text' &&
+          !explicitConfigLayers &&
+          typeof options.gpuLayersOverride !== 'number' &&
+          !options._gpuAutoFallback &&
+          options.cpuByDesign !== true;
+    options = { ...options, _layerMemoryEligible: memoryEligible };
+    const memorySignature = memoryEligible
+      ? this._gpuLayerMemorySignature(modelPath, modelFileSize)
+      : null;
+    // True when this load requested a remembered count; any failure then
+    // forgets it and restarts on the normal auto -> step-down path.
+    let fromMemory = false;
+
     try {
       // Resolve gpuLayers with a three-tier fallback strategy:
       //   1. Max offload (gpuLayers: 999) — request all layers on GPU.
@@ -2807,11 +2864,23 @@ class LlamaService extends EventEmitter {
         gpuLayers = undefined;
         logger.info(`[LlamaService] GPU layers auto-detection for ${type} (fallback from max)`);
       } else {
-        const configLayers = this._config.gpuLayers;
-        if (typeof configLayers === 'number' && configLayers >= 0) {
+        const remembered = memoryEligible ? this._gpuLayerMemory?.[type] : null;
+        if (explicitConfigLayers) {
           // Explicit numeric configuration from user (e.g., 20)
           gpuLayers = configLayers;
+        } else if (remembered && remembered.signature === memorySignature) {
+          // An earlier load of this model on this hardware had to step down
+          // (or fall back to CPU) to fit a context; start where it settled.
+          gpuLayers = remembered.layers;
+          fromMemory = true;
+          logger.info(`[LlamaService] Using remembered GPU layer count for ${type}`, {
+            layers: gpuLayers
+          });
         } else {
+          if (remembered) {
+            // Measured for another model file, GPU or context size.
+            this._gpuLayerMemory[type] = null;
+          }
           // 'auto', -1, null, undefined: use VRAM-aware strategy.
           // Compares actual model file size against available VRAM to decide
           // between max offloading (999) and auto-detection (undefined).
@@ -2829,6 +2898,17 @@ class LlamaService extends EventEmitter {
         }
         model = await this._llama.loadModel(modelOptions);
       } catch (err) {
+        if (fromMemory) {
+          this._gpuLayerMemory[type] = null;
+          if (shouldFallbackToCPU(err)) {
+            logger.warn('[LlamaService] Load failed at the remembered GPU layer count, retrying', {
+              type,
+              layers: gpuLayers,
+              error: err?.message || String(err)
+            });
+            return this._loadModel(type, options);
+          }
+        }
         if (shouldFallbackToCPU(err)) {
           // Tier 2: max failed → try auto-detection. Not for a step-down
           // retry: its gpuLayersOverride would win over auto and repeat it.
@@ -2994,6 +3074,22 @@ class LlamaService extends EventEmitter {
         }
 
         if (!context && shouldFallbackToCPU(lastError)) {
+          // A remembered count that no longer fits (another app took VRAM):
+          // forget it and start over from auto, whose own ladder records
+          // whatever it settles on now.
+          if (fromMemory) {
+            logger.warn('[LlamaService] No context fits at the remembered GPU layer count', {
+              type,
+              layers: gpuLayers
+            });
+            this._gpuLayerMemory[type] = null;
+            try {
+              await model.dispose?.();
+            } catch {
+              /* ignore */
+            }
+            return this._loadModel(type, options);
+          }
           // Exhausted all context candidates on the current backend profile.
           // Only now escalate to auto GPU / CPU fallback.
           if (
@@ -3130,6 +3226,24 @@ class LlamaService extends EventEmitter {
         this._cpuFallbackTypes.add(type);
       }
 
+      // Remember where a step-down or CPU fallback settled so the next load of
+      // this model (the app unloads text to make room for vision) does not
+      // repeat the failing attempts. A first-try fit leaves nothing to keep.
+      if (memoryEligible) {
+        if (options._gpuLayerStepDown || options._cpuFallbackTried) {
+          const settledLayers =
+            realizedGpuLayers ?? (typeof gpuLayers === 'number' ? gpuLayers : null);
+          if (typeof settledLayers === 'number' && memorySignature) {
+            this._gpuLayerMemory[type] = { signature: memorySignature, layers: settledLayers };
+            logger.info(`[LlamaService] Remembering GPU layer count for ${type}`, {
+              layers: settledLayers
+            });
+          }
+        } else if (!fromMemory) {
+          this._gpuLayerMemory[type] = null;
+        }
+      }
+
       // Clear any auto-fallback degraded flag for this model type. Without
       // this, when the user reinstalled a previously-missing model and the
       // resolver successfully loaded it (modelFileAccessible=true above),
@@ -3148,6 +3262,7 @@ class LlamaService extends EventEmitter {
       this._metrics.recordModelLoad(type, Date.now() - startTime);
       return context;
     } catch (error) {
+      if (fromMemory) this._gpuLayerMemory[type] = null;
       logger.error(`[LlamaService] Failed to load ${type} model:`, error);
       if (isOutOfMemoryError(error)) {
         throw attachErrorCode(error, ERROR_CODES.LLAMA_OOM);
