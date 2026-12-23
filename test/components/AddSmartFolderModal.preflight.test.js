@@ -9,14 +9,14 @@
  * The IPC handler (src/main/ipc/smartFolders.js) rejects names that are
  * canonically equivalent to an existing folder with FOLDER_NAME_EQUIVALENT.
  * The renderer mirror of that guard exists so the user gets immediate
- * feedback ("Smart folder \"Logos\" already covers this concept") instead
+ * feedback ("Smart folder \"Brand\" already covers this concept") instead
  * of a generic "Failed to add" after the round trip — confirmed v3 UX
  * regression vs v2.0.9 which never let the duplicate be persisted in the
  * first place.
  *
  * Behavioral contract guarded here:
- *   1. "Logos and Graphic Design" while "Logos" exists -> warning naming
- *      "Logos" specifically; onAdd is NEVER called.
+ *   1. "Brand and Visual Design" while "Brand" exists -> warning naming
+ *      "Brand" specifically; onAdd is NEVER called.
  *   2. A genuinely distinct name ("Tax Filings 2024") -> no equivalence
  *      warning; onAdd IS called with the new folder shape.
  *   3. The exact-name-match path still fires its OWN warning (no
@@ -94,32 +94,32 @@ describe('AddSmartFolderModal — token-subset preflight', () => {
     mockGetDocumentsPath.mockResolvedValue('C:\\Users\\Test\\Documents');
   });
 
-  test('blocks "Logos and Graphic Design" when "Logos" already exists; warns by name; never calls onAdd', async () => {
+  test('blocks "Brand and Visual Design" when "Brand" already exists; warns by name; never calls onAdd', async () => {
     const { showNotification, onAdd } = renderModal({
       existingFolders: [
         {
-          id: 'logos-1',
-          name: 'Logos',
-          path: 'C:\\Users\\Test\\Documents\\Logos',
+          id: 'brand-1',
+          name: 'Brand',
+          path: 'C:\\Users\\Test\\Documents\\Brand',
           description: 'Logo assets'
         }
       ]
     });
 
     const nameInput = screen.getByLabelText(/Folder Name/i);
-    fireEvent.change(nameInput, { target: { value: 'Logos and Graphic Design' } });
+    fireEvent.change(nameInput, { target: { value: 'Brand and Visual Design' } });
 
     fireEvent.click(screen.getByRole('button', { name: /Add Folder/i }));
 
     await waitFor(() => expect(showNotification).toHaveBeenCalled());
 
-    // The warning MUST name "Logos" specifically so the user can decide to
+    // The warning MUST name "Brand" specifically so the user can decide to
     // use the existing folder instead. A generic "duplicate" message would
     // re-introduce the v3 UX regression.
     const equivalentCalls = showNotification.mock.calls.filter(
       ([msg, severity]) =>
         typeof msg === 'string' &&
-        msg.toLowerCase().includes('logos') &&
+        msg.toLowerCase().includes('brand') &&
         msg.toLowerCase().includes('already covers') &&
         severity === 'warning'
     );
@@ -133,9 +133,9 @@ describe('AddSmartFolderModal — token-subset preflight', () => {
     const { showNotification, onAdd } = renderModal({
       existingFolders: [
         {
-          id: 'logos-1',
-          name: 'Logos',
-          path: 'C:\\Users\\Test\\Documents\\Logos'
+          id: 'brand-1',
+          name: 'Brand',
+          path: 'C:\\Users\\Test\\Documents\\Brand'
         }
       ]
     });
@@ -168,15 +168,15 @@ describe('AddSmartFolderModal — token-subset preflight', () => {
     const { showNotification, onAdd } = renderModal({
       existingFolders: [
         {
-          id: 'logos-1',
-          name: 'Logos',
-          path: 'C:\\Users\\Test\\Documents\\Logos'
+          id: 'brand-1',
+          name: 'Brand',
+          path: 'C:\\Users\\Test\\Documents\\Brand'
         }
       ]
     });
 
     fireEvent.change(screen.getByLabelText(/Folder Name/i), {
-      target: { value: 'Logos' }
+      target: { value: 'Brand' }
     });
 
     fireEvent.click(screen.getByRole('button', { name: /Add Folder/i }));

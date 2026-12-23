@@ -61,7 +61,7 @@ import {
 } from '../../src/renderer/phases/discover/AnalysisRunProvider';
 
 const files = Array.from({ length: 25 }, (_, i) => ({
-  path: `/Users/alex/Inbox/scan-${i}.pdf`,
+  path: `/Users/example/Inbox/scan-${i}.pdf`,
   name: `scan-${i}.pdf`
 }));
 
@@ -81,7 +81,7 @@ function setup() {
         id: 'f-inv',
         name: 'Invoices',
         description: 'Bills and invoices from suppliers',
-        path: '/Users/alex/Library/Invoices'
+        path: '/Users/example/Library/Invoices'
       }
     ])
   );

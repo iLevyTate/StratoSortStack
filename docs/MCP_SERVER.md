@@ -290,7 +290,7 @@ current path or the path it was analyzed at; `file_path` in the output is where 
   "type": "legal_document",
   "date": "2026-06-30",
   "keywords": ["contract", "MSA", "renewal"],
-  "key_entities": ["Acme Corp", "StratoSort", "Levy Tate"],
+  "key_entities": ["Acme Corp", "StratoSort", "Jordan Lee"],
   "suggested_name": "acme-msa-extension-2026-06.pdf",
   "confidence": 87,
   "analyzed_at": "2026-04-25T14:01:00Z",

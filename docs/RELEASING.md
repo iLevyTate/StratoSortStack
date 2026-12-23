@@ -590,7 +590,11 @@ Credential sources:
   **Secret**): a Microsoft Entra app registration (service principal) granted the **Trusted Signing
   Certificate Profile Signer** role on the signing account. The tenant/client IDs are plain
   identifiers; only the client secret authenticates. Paste with no trailing newline — the detect
-  step in `release.yml` trims the variables, but a clean paste avoids surprises.
+  step in `release.yml` trims the variables, but a clean paste avoids surprises. GitHub does not
+  mask Variables, so the detect steps in `release.yml` and `packaged-smoke.yml` mask both IDs before
+  later steps list them; that step's own env header still shows a Variable's value. To keep the IDs
+  out of the logs entirely, store them as repository **Secrets** with the same names — a Secret wins
+  over the Variable, and GitHub masks Secrets everywhere.
 
 For the end-to-end Windows runbook that produces the five macOS secrets from a Windows 11 host
 without any Mac hardware (OpenSSL CSR + cert request + `.p12` assembly + GitHub Secrets paste), see

@@ -120,7 +120,7 @@ describe('GPUMonitor', () => {
         stdout: JSON.stringify([
           { Name: 'Intel UHD', AdapterRAM: 2147483648 },
           // AdapterRAM is unreliable/truncated on some systems; vendor should still win.
-          { Name: 'NVIDIA GeForce RTX 4050', AdapterRAM: 0 }
+          { Name: 'NVIDIA Example GPU', AdapterRAM: 0 }
         ]),
         stderr: ''
       });
@@ -177,18 +177,18 @@ describe('GPUMonitor', () => {
       const monitor = macMonitor('arm64');
       mockExecFileAsync
         .mockResolvedValueOnce({
-          stdout: JSON.stringify({ SPDisplaysDataType: [{ sppci_model: 'Apple M4 Pro' }] }),
+          stdout: JSON.stringify({ SPDisplaysDataType: [{ sppci_model: 'Apple M2' }] }),
           stderr: ''
         })
-        .mockResolvedValueOnce({ stdout: 'hw.memsize: 25769803776\n', stderr: '' });
+        .mockResolvedValueOnce({ stdout: 'hw.memsize: 34359738368\n', stderr: '' });
 
       const result = await monitor.detectGPU();
 
       expect(result).toEqual({
         type: 'metal',
-        name: 'Apple M4 Pro',
-        vramBytes: 19327352832,
-        vramMB: 18432,
+        name: 'Apple M2',
+        vramBytes: 25769803776,
+        vramMB: 24576,
         isAppleSilicon: true
       });
     });

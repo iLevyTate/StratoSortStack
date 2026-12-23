@@ -288,6 +288,29 @@ function isStringTooLongError(error) {
   return error instanceof RangeError && /invalid string length/i.test(String(error.message));
 }
 
+/**
+ * Whether an error is the machine running out of memory for a read: Node's
+ * ERR_MEMORY_ALLOCATION_FAILED ("Failed to allocate memory") from a buffer
+ * too large for what is free, a RangeError "Array buffer allocation failed",
+ * ENOMEM, or a worker killed for its heap. The file is not damaged; it reads
+ * fine once there is memory to spare.
+ * @param {any} error
+ * @returns {boolean}
+ */
+function isOutOfMemoryError(error) {
+  if (!error) return false;
+  if (
+    error.code === 'ERR_MEMORY_ALLOCATION_FAILED' ||
+    error.code === 'ENOMEM' ||
+    error.code === 'ERR_WORKER_OUT_OF_MEMORY'
+  ) {
+    return true;
+  }
+  return /failed to allocate memory|allocation failed|out of memory|\bENOMEM\b/i.test(
+    String(error.message)
+  );
+}
+
 // How much JSON text is built between yields to the event loop while a
 // collection is serialized (see entriesToJsonBuffer): about 30 ms of work.
 const SERIALIZE_SLICE_CHARS = 4 * 1024 * 1024;
@@ -583,15 +606,17 @@ class OramaVectorService extends EventEmitter {
     /**
      * Collections whose saved file could not be read this session, and why:
      * 'too-large-to-read' (it decompresses past the longest string V8 can
-     * build) or 'lz4-unavailable' (the LZ4 binding did not load, so its
-     * .json.lz4 could not be decoded). Neither their blob nor their sidecar
+     * build), 'out-of-memory' (the machine ran out of memory reading it) or
+     * 'lz4-unavailable' (the LZ4 binding did not load, so its .json.lz4
+     * could not be decoded). Neither their blob nor their sidecar
      * is saved, and no .bak is rotated over them, while they are listed:
      * whatever this session holds for them would overwrite the unread data
      * on disk. This is a flag, not the identity of the collection object, so
      * an automatic repair that rebuilds the collection keeps it. Only a
-     * deliberate reset lifts 'too-large-to-read' (_liftSaveBlock);
-     * 'lz4-unavailable' lasts until a restart that loads the binding.
-     * @type {Map<string, 'too-large-to-read' | 'lz4-unavailable'>}
+     * deliberate reset lifts 'too-large-to-read' and 'out-of-memory'
+     * (_liftSaveBlock); 'lz4-unavailable' lasts until a restart that loads
+     * the binding.
+     * @type {Map<string, 'too-large-to-read' | 'out-of-memory' | 'lz4-unavailable'>}
      */
     this._saveBlocked = new Map();
     /** @type {Set<string>} collections already warned about nearing the limit */
@@ -2082,7 +2107,9 @@ class OramaVectorService extends EventEmitter {
    * @private
    * @param {string} name - collection name, for logs
    * @param {string} bakPath
-   * @returns {Promise<{ loaded: any, parsedIn: 'worker' | 'main' } | null>} null when missing or unparseable
+   * @returns {Promise<{ loaded: any, parsedIn: 'worker' | 'main' } | { outOfMemoryError: any } | null>}
+   *   null when missing or unparseable; `outOfMemoryError` when there was no
+   *   memory to read it, so it is not damaged and must not be saved over
    */
   async _readPersistenceBak(name, bakPath) {
     const { result, parsedIn } = await this._loadPersistedFile({
@@ -2092,6 +2119,7 @@ class OramaVectorService extends EventEmitter {
     });
     if (result.status === 'ok') return { loaded: result, parsedIn };
     if (result.status === 'read-error') {
+      if (isOutOfMemoryError(result.error)) return { outOfMemoryError: result.error };
       if (result.error?.code !== 'ENOENT') {
         logger.debug(`[OramaVectorService] .bak fallback failed for ${name}`, {
           error: result.error?.message
@@ -2147,6 +2175,13 @@ class OramaVectorService extends EventEmitter {
       // write that older copy over the unread file, and the next .bak
       // rotation would drop the last copy of it.
       let activeTooLarge = false;
+      // A source that ran out of memory while it was read: the error, or
+      // null. Like too large, it is not damaged, so it is not quarantined,
+      // and no fallback is read in its place: a save of whatever that gave
+      // would replace the unread file, its sidecar and, on the next .bak
+      // rotation, its backup.
+      /** @type {any} */
+      let outOfMemoryError = null;
       /**
        * @param {string} filePath
        * @param {boolean} decompress
@@ -2180,6 +2215,8 @@ class OramaVectorService extends EventEmitter {
         if (isStringTooLongError(error)) {
           tooLargeToRead = true;
           if (PERSIST_COMPRESSION_ENABLED) activeTooLarge = true;
+        } else if (isOutOfMemoryError(error)) {
+          outOfMemoryError = error;
         } else if (error?.code !== 'ENOENT' && error?.code !== 'LZ4_BINDING_UNAVAILABLE') {
           // LZ4 file exists but is corrupt — back it up so it can be inspected,
           // then fall through to the uncompressed JSON fallback.
@@ -2198,7 +2235,7 @@ class OramaVectorService extends EventEmitter {
           }
         }
       }
-      if (!loaded && !activeTooLarge) {
+      if (!loaded && !activeTooLarge && !outOfMemoryError) {
         try {
           const fromJson = await loadSource(persistPath, false);
           dataSource = persistPath;
@@ -2207,6 +2244,8 @@ class OramaVectorService extends EventEmitter {
           if (isStringTooLongError(jsonError)) {
             tooLargeToRead = true;
             if (!PERSIST_COMPRESSION_ENABLED) activeTooLarge = true;
+          } else if (isOutOfMemoryError(jsonError)) {
+            outOfMemoryError = jsonError;
           } else if (jsonError?.code !== 'ENOENT') {
             logger.warn('[OramaVectorService] Uncompressed primary read failed', {
               name,
@@ -2218,7 +2257,7 @@ class OramaVectorService extends EventEmitter {
       // .bak fallback: try the rolling backup of whichever primary path the
       // current install would use. Only consulted when both primaries above
       // failed — otherwise we'd risk reading stale data over the live primary.
-      if (!loaded && !activeTooLarge) {
+      if (!loaded && !activeTooLarge && !outOfMemoryError) {
         const activePath = PERSIST_COMPRESSION_ENABLED ? compressedPath : persistPath;
         const bakPath = `${activePath}.bak`;
         try {
@@ -2232,6 +2271,8 @@ class OramaVectorService extends EventEmitter {
         } catch (bakError) {
           if (isStringTooLongError(bakError)) {
             tooLargeToRead = true;
+          } else if (isOutOfMemoryError(bakError)) {
+            outOfMemoryError = bakError;
           } else if (bakError?.code !== 'ENOENT') {
             logger.debug(`[OramaVectorService] .bak fallback failed for ${name}`, {
               error: bakError.message
@@ -2249,6 +2290,12 @@ class OramaVectorService extends EventEmitter {
           // collection written over the unread file would lose it for good.
           this._saveBlocked.set(name, 'too-large-to-read');
           this._raiseCollectionTooLarge(name, 'read');
+          return await create({ schema, components: { tokenizer: ORAMA_TOKENIZER_CONFIG } });
+        }
+        if (outOfMemoryError) {
+          // The same for a file there was no memory to read this session.
+          this._saveBlocked.set(name, 'out-of-memory');
+          this._raiseReadOutOfMemory(name, outOfMemoryError);
           return await create({ schema, components: { tokenizer: ORAMA_TOKENIZER_CONFIG } });
         }
         return await create({ schema, components: { tokenizer: ORAMA_TOKENIZER_CONFIG } });
@@ -2289,7 +2336,17 @@ class OramaVectorService extends EventEmitter {
         const bakPath = `${PERSIST_COMPRESSION_ENABLED ? compressedPath : persistPath}.bak`;
         const fromBak =
           dataSource === bakPath ? null : await this._readPersistenceBak(name, bakPath);
-        if (fromBak) {
+        if (fromBak && 'outOfMemoryError' in fromBak) {
+          // The primary is quarantined, but the .bak is only unread, not
+          // damaged. Start empty and save nothing this session: a save would
+          // write the empty collection as the primary and, on the next .bak
+          // rotation, copy it over the last good backup. The next launch with
+          // memory to spare restores from the .bak.
+          this._saveBlocked.set(name, 'out-of-memory');
+          this._raiseReadOutOfMemory(name, fromBak.outOfMemoryError);
+          return await create({ schema, components: { tokenizer: ORAMA_TOKENIZER_CONFIG } });
+        }
+        if (fromBak && 'loaded' in fromBak) {
           loaded = fromBak.loaded;
           parsedIn = fromBak.parsedIn;
           usedCompressed = PERSIST_COMPRESSION_ENABLED;
@@ -2854,6 +2911,31 @@ class OramaVectorService extends EventEmitter {
   }
 
   /**
+   * A collection's saved file could not be read for lack of memory. It is
+   * left in place, not quarantined as corrupt, and nothing is saved over it
+   * this session (see _saveBlocked); the next launch with memory to spare
+   * reads it normally.
+   * @private
+   * @param {string} name
+   * @param {any} error
+   */
+  _raiseReadOutOfMemory(name, error) {
+    logger.warn(
+      `[OramaVectorService] Ran out of memory reading ${name}; its saved file was left in place and is not saved over this session`,
+      { collection: name, error: error?.message, code: error?.code }
+    );
+    const tracker = getDegradedStateTrackerSafe();
+    if (!tracker) return;
+    tracker.raise({
+      code: `orama.read-out-of-memory:${name}`,
+      subsystem: 'vector-db',
+      severity: 'error',
+      message: `The search index "${name}" could not be loaded because the computer ran out of memory. It was left on disk unchanged, and search results will be incomplete until StratoSort is restarted with more memory free.`,
+      detail: { collection: name, error: error?.message || null, code: error?.code || null }
+    });
+  }
+
+  /**
    * Whether a collection that was too large to save is skipped this round,
    * blob and sidecar, rather than serialized again. It is tried again once
    * it has fewer documents than when it failed, and once
@@ -2899,8 +2981,9 @@ class OramaVectorService extends EventEmitter {
   }
 
   /**
-   * A deliberate reset of a collection whose file was too large to read: the
-   * user chose to replace it, so saving resumes. Only the reset* methods
+   * A deliberate reset of a collection whose file was too large to read, or
+   * that ran out of memory reading it: the user chose to replace it, so
+   * saving resumes. Only the reset* methods
    * call this, never a repair. A collection blocked because the LZ4 binding
    * did not load stays blocked: a plain .json written now would be ignored
    * next to the .lz4 once the binding loads, so the reset could not reach
@@ -2909,7 +2992,13 @@ class OramaVectorService extends EventEmitter {
    * @param {string} name
    */
   _liftSaveBlock(name) {
-    if (this._saveBlocked.get(name) !== 'too-large-to-read') return;
+    const reason = this._saveBlocked.get(name);
+    if (reason === 'out-of-memory') {
+      this._saveBlocked.delete(name);
+      getDegradedStateTrackerSafe()?.clear?.(`orama.read-out-of-memory:${name}`);
+      return;
+    }
+    if (reason !== 'too-large-to-read') return;
     this._saveBlocked.delete(name);
     this._clearCollectionTooLarge(name);
   }

@@ -138,7 +138,7 @@ function suggestNewSmartFolder(file, existingFolders, _getFileTypeCategory) {
 
   // Canonical-name dedup runs BEFORE the exact-name disambiguation branch.
   // Without this ordering, when the LLM produces a variant name like
-  // "Logos and Graphic Design" while "Logos" already exists, the recommender
+  // "Brand and Visual Design" while "Brand" already exists, the recommender
   // sees no exact match and happily proposes the duplicate. By checking
   // canonical equivalence first (and only when there's no exact-name collision
   // that would otherwise trigger the legitimate sub-categorization path), we

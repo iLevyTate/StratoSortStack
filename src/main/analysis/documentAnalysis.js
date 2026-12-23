@@ -921,7 +921,7 @@ async function analyzeDocumentStages(filePath, smartFolders = [], options = {}, 
       // own folders: the dominant entry type, then a folder vote that sets
       // preview images and readmes aside, and only then the archive's name.
       // The name goes last: a shoe-model zip called "..._Complete_Project"
-      // went to Work on the word "Project" while its .step files said 3D print.
+      // went to Work on the word "Project" while its .step files pointed to prints.
       // Except for office documents and text (GENERAL_DOCUMENT_EXTENSIONS),
       // whose type names no subject: there the name goes first.
       const dominantExt = archiveInfo.dominantExtension

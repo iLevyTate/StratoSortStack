@@ -1,6 +1,6 @@
 /**
  * On a GPU too small for both models (Qwen2.5-7B, about 5.8 GB, on a 6 GB
- * RTX 4050 with a 5 GB budget), every file used to evict the text model to
+ * laptop GPU with a 5 GB budget), every file used to evict the text model to
  * load the embedding model and then reload the text model: about 4-5 s of
  * churn per file in a live run. The embedding model now loads on the CPU
  * beside the resident text model.

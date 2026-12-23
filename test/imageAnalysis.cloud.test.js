@@ -155,7 +155,7 @@ jest.mock('../src/main/analysis/analysisLimits', () => ({
 }));
 
 const FOLDERS = [
-  { name: 'Logos', description: 'Logos, brand marks and graphic design work.' },
+  { name: 'Brand', description: 'Brand marks, logo files and visual design work.' },
   { name: 'Personal', description: 'Family photos and vacation pictures.' }
 ];
 
@@ -196,7 +196,7 @@ describe('still images sent to the cloud Analysis provider', () => {
       getConfig: jest.fn().mockResolvedValue({ visionModel: 'test-vision-model' }),
       testConnection: jest.fn().mockResolvedValue({ success: true }),
       listModels: jest.fn().mockResolvedValue([{ name: 'test-vision-model' }]),
-      analyzeImage: jest.fn().mockResolvedValue({ response: modelJson({ category: 'Logos' }) }),
+      analyzeImage: jest.fn().mockResolvedValue({ response: modelJson({ category: 'Brand' }) }),
       supportsVisionInput: jest.fn().mockResolvedValue(true),
       _shouldUseConservativeVisionProfile: jest.fn(() => false)
     };
@@ -241,7 +241,7 @@ describe('still images sent to the cloud Analysis provider', () => {
       expect(replacement.analyze).not.toHaveBeenCalled();
       expect(resolveCloudImageProvider).toHaveBeenLastCalledWith('photos');
       expect(llama.analyzeImage).toHaveBeenCalledTimes(1);
-      expect(result.category).toBe('Logos');
+      expect(result.category).toBe('Brand');
     }
   );
 
@@ -251,7 +251,7 @@ describe('still images sent to the cloud Analysis provider', () => {
     const result = await analyzeImageFile('/photos/1000007371.jpg', FOLDERS);
 
     expect(llama.analyzeImage).toHaveBeenCalledTimes(1);
-    expect(result.category).toBe('Logos');
+    expect(result.category).toBe('Brand');
   });
 
   test('a provider error falls back to the local vision model', async () => {
@@ -260,7 +260,7 @@ describe('still images sent to the cloud Analysis provider', () => {
     const result = await analyzeImageFile('/photos/1000007371.jpg', FOLDERS);
 
     expect(llama.analyzeImage).toHaveBeenCalledTimes(1);
-    expect(result.category).toBe('Logos');
+    expect(result.category).toBe('Brand');
   });
 
   test('a local answer is not cached under the cloud model', async () => {
@@ -305,7 +305,7 @@ describe('still images sent to the cloud Analysis provider', () => {
 
     expect(provider.analyze).not.toHaveBeenCalled();
     expect(llama.analyzeImage).toHaveBeenCalledTimes(1);
-    expect(result.category).toBe('Logos');
+    expect(result.category).toBe('Brand');
   });
 
   test('bytes the provider cannot take (not PNG, JPEG, GIF or WebP) stay local', async () => {

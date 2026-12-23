@@ -384,7 +384,7 @@ async function getRecommendedConcurrency(options = {}) {
     } else if (vram >= 8000) {
       embeddingConcurrency = 3;
     } else if (vram >= 4000) {
-      // 4-8GB GPUs (e.g. RTX 4050 6GB): the embedding model is ~140MB, so two
+      // 4-8GB GPUs (e.g. a 6 GB laptop GPU): the embedding model is ~140MB, so two
       // parallel embedding requests fit comfortably even when text/vision
       // analysis must stay sequential. This keeps embedding throughput from
       // collapsing to 1 on the most common consumer laptop GPUs.

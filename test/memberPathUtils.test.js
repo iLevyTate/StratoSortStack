@@ -89,7 +89,7 @@ describe('safeDirname', () => {
   });
 
   it('returns the directory of a backslash path (preserving separators)', () => {
-    expect(safeDirname('C:\\Users\\alice\\f.txt')).toBe('C:\\Users\\alice');
+    expect(safeDirname('C:\\Users\\example\\f.txt')).toBe('C:\\Users\\example');
   });
 
   it('returns empty string when there is no parent directory', () => {

@@ -140,7 +140,7 @@ function validateSmartFolderName(rawName) {
  * agree on what "the same name in different surface form" means.
  *
  * @param {string} value
- * @returns {string} canonical form ("logos and graphic design")
+ * @returns {string} canonical form ("brand and visual design")
  */
 function canonicalizeFolderName(value) {
   return String(value || '')
@@ -151,13 +151,13 @@ function canonicalizeFolderName(value) {
 
 /**
  * Decide whether two folder names refer to the same concept. Used to block
- * the recommender from proposing "Logos and Graphic Design" when "Logos"
+ * the recommender from proposing "Brand and Visual Design" when "Brand"
  * already exists — that case crashed into the analysis pipeline as a
  * silent duplicate and confused the embedding-based matcher.
  *
  * Rule: every token of the shorter canonical name must also appear in the
  * longer one. So:
- *   "Logos" ⊂ "Logos and Graphic Design" → equivalent
+ *   "Brand" ⊂ "Brand and Visual Design" → equivalent
  *   "Marketing" ⊂ "Marketing Materials"  → equivalent
  *   "Personal" ⊂ "Personal Projects"     → equivalent
  *   "Work" vs "Workshop"                 → NOT equivalent (different tokens)
@@ -194,7 +194,7 @@ function namesAreEquivalent(a, b) {
  *
  * Used at startup to surface duplicates that slipped in before PR #252's
  * dedup-by-canonical-name guard was added to `handleSmartFoldersAdd`. The
- * user's `"Logos"` + `"Logos and Graphic Design"` pair is the canonical
+ * pair `"Brand"` + `"Brand and Visual Design"` is the typical
  * example: both folders end up in `availableFolders`, and the
  * embedding-based matcher then flip-flops between them, producing the
  * "category keeps switching" symptom in the logs.

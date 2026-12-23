@@ -325,7 +325,7 @@ describe('describeRouting and routingScore', () => {
 
 describe('stale results: picked under Smart Folder definitions that changed', () => {
   const NOW = 'sf-current';
-  const file = (analysis) => ({ path: '/Users/alex/in/doc.pdf', name: 'doc.pdf', analysis });
+  const file = (analysis) => ({ path: '/Users/example/in/doc.pdf', name: 'doc.pdf', analysis });
 
   test('a label match from old definitions is stale', () => {
     const stale = file({ category: 'Taxes', smartFolderHash: 'sf-old' });

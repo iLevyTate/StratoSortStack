@@ -25,12 +25,12 @@ const {
 
 const POSIX = {
   platform: 'linux',
-  home: '/home/kim',
+  home: '/home/example',
   env: {},
   app: {
     isPackaged: true,
     getPath: (name) =>
-      name === 'userData' ? '/home/kim/.config/StratoSort' : '/home/kim/Downloads'
+      name === 'userData' ? '/home/example/.config/StratoSort' : '/home/example/Downloads'
   }
 };
 
@@ -66,32 +66,35 @@ describe('destinationPolicy', () => {
       expect(
         getAutostartLocations({
           platform: 'win32',
-          env: { APPDATA: 'C:\\Users\\kim\\AppData\\Roaming', ProgramData: 'C:\\ProgramData' },
-          home: 'C:\\Users\\kim'
+          env: { APPDATA: 'C:\\Users\\example\\AppData\\Roaming', ProgramData: 'C:\\ProgramData' },
+          home: 'C:\\Users\\example'
         })
       ).toEqual(
         expect.arrayContaining([
-          'C:\\Users\\kim\\AppData\\Roaming\\Microsoft\\Windows\\Start Menu\\Programs\\Startup',
+          'C:\\Users\\example\\AppData\\Roaming\\Microsoft\\Windows\\Start Menu\\Programs\\Startup',
           'C:\\ProgramData\\Microsoft\\Windows\\Start Menu\\Programs\\Startup'
         ])
       );
-      expect(getAutostartLocations({ platform: 'darwin', home: '/Users/kim' })).toEqual(
-        expect.arrayContaining(['/Users/kim/Library/LaunchAgents', '/Library/LaunchDaemons'])
+      expect(getAutostartLocations({ platform: 'darwin', home: '/Users/example' })).toEqual(
+        expect.arrayContaining(['/Users/example/Library/LaunchAgents', '/Library/LaunchDaemons'])
       );
-      expect(getAutostartLocations({ platform: 'linux', home: '/home/kim' })).toEqual(
-        expect.arrayContaining(['/home/kim/.config/autostart', '/etc/xdg/autostart'])
+      expect(getAutostartLocations({ platform: 'linux', home: '/home/example' })).toEqual(
+        expect.arrayContaining(['/home/example/.config/autostart', '/etc/xdg/autostart'])
       );
     });
 
     test('a Windows Startup destination is refused without any dialog', async () => {
       const dialog = approvingDialog();
       const decision = await authorizeDestination(
-        'C:\\Users\\kim\\AppData\\Roaming\\Microsoft\\Windows\\Start Menu\\Programs\\Startup\\run.bat',
+        'C:\\Users\\example\\AppData\\Roaming\\Microsoft\\Windows\\Start Menu\\Programs\\Startup\\run.bat',
         {
           platform: 'win32',
-          env: { APPDATA: 'C:\\Users\\kim\\AppData\\Roaming' },
-          home: 'C:\\Users\\kim',
-          app: { isPackaged: true, getPath: () => 'C:\\Users\\kim\\AppData\\Roaming\\StratoSort' },
+          env: { APPDATA: 'C:\\Users\\example\\AppData\\Roaming' },
+          home: 'C:\\Users\\example',
+          app: {
+            isPackaged: true,
+            getPath: () => 'C:\\Users\\example\\AppData\\Roaming\\StratoSort'
+          },
           dialog
         }
       );
@@ -101,34 +104,37 @@ describe('destinationPolicy', () => {
     });
 
     test('a LaunchAgents destination is refused even when picked in a dialog this session', async () => {
-      rememberUserChosenLocation('/Users/kim/Library/LaunchAgents', 'darwin');
-      const decision = await authorizeDestination('/Users/kim/Library/LaunchAgents/com.x.plist', {
-        platform: 'darwin',
-        home: '/Users/kim',
-        app: {
-          isPackaged: true,
-          getPath: () => '/Users/kim/Library/Application Support/StratoSort'
-        },
-        dialog: approvingDialog()
-      });
+      rememberUserChosenLocation('/Users/example/Library/LaunchAgents', 'darwin');
+      const decision = await authorizeDestination(
+        '/Users/example/Library/LaunchAgents/com.x.plist',
+        {
+          platform: 'darwin',
+          home: '/Users/example',
+          app: {
+            isPackaged: true,
+            getPath: () => '/Users/example/Library/Application Support/StratoSort'
+          },
+          dialog: approvingDialog()
+        }
+      );
       expect(decision.allowed).toBe(false);
       expect(decision.reason).toBe('autostart');
     });
 
     test('isAutostartLocation matches by path segment, not by prefix', () => {
-      const deps = { platform: 'linux', home: '/home/kim' };
-      expect(isAutostartLocation('/home/kim/.config/autostart/x.desktop', deps)).toBe(true);
-      expect(isAutostartLocation('/home/kim/.config/autostart-notes', deps)).toBe(false);
+      const deps = { platform: 'linux', home: '/home/example' };
+      expect(isAutostartLocation('/home/example/.config/autostart/x.desktop', deps)).toBe(true);
+      expect(isAutostartLocation('/home/example/.config/autostart-notes', deps)).toBe(false);
     });
   });
 
   describe('places that need no prompt', () => {
     test('inside a Smart Folder', async () => {
       const dialog = approvingDialog();
-      const decision = await authorizeDestination('/home/kim/Docs/Taxes/2025/w2.pdf', {
+      const decision = await authorizeDestination('/home/example/Docs/Taxes/2025/w2.pdf', {
         ...POSIX,
         dialog,
-        getServiceIntegration: withSmartFolders([{ path: '/home/kim/Docs/Taxes' }])
+        getServiceIntegration: withSmartFolders([{ path: '/home/example/Docs/Taxes' }])
       });
       expect(decision).toEqual({ allowed: true, reason: 'smart-folder' });
       expect(dialog.showMessageBox).not.toHaveBeenCalled();
@@ -136,10 +142,10 @@ describe('destinationPolicy', () => {
 
     test('a sibling folder that shares a prefix with a Smart Folder is not inside it', async () => {
       const dialog = decliningDialog();
-      const decision = await authorizeDestination('/home/kim/Docs/Taxes-old/w2.pdf', {
+      const decision = await authorizeDestination('/home/example/Docs/Taxes-old/w2.pdf', {
         ...POSIX,
         dialog,
-        getServiceIntegration: withSmartFolders([{ path: '/home/kim/Docs/Taxes' }])
+        getServiceIntegration: withSmartFolders([{ path: '/home/example/Docs/Taxes' }])
       });
       expect(decision.allowed).toBe(false);
       expect(dialog.showMessageBox).toHaveBeenCalledTimes(1);
@@ -148,7 +154,7 @@ describe('destinationPolicy', () => {
     test('Downloads', async () => {
       const dialog = approvingDialog();
       expect(
-        (await authorizeDestination('/home/kim/Downloads/sorted/a.pdf', { ...POSIX, dialog }))
+        (await authorizeDestination('/home/example/Downloads/sorted/a.pdf', { ...POSIX, dialog }))
           .reason
       ).toBe('downloads');
       expect(dialog.showMessageBox).not.toHaveBeenCalled();
@@ -156,10 +162,10 @@ describe('destinationPolicy', () => {
 
     test('a rename in place (same folder as the source)', async () => {
       const dialog = approvingDialog();
-      const decision = await authorizeDestination('/home/kim/Desktop/renamed.pdf', {
+      const decision = await authorizeDestination('/home/example/Desktop/renamed.pdf', {
         ...POSIX,
         dialog,
-        sourcePath: '/home/kim/Desktop/original.pdf'
+        sourcePath: '/home/example/Desktop/original.pdf'
       });
       expect(decision).toEqual({ allowed: true, reason: 'same-folder' });
       expect(dialog.showMessageBox).not.toHaveBeenCalled();
@@ -204,21 +210,21 @@ describe('destinationPolicy', () => {
   describe('the main-process prompt', () => {
     test('an approved folder is remembered for the session', async () => {
       const dialog = approvingDialog();
-      const first = await authorizeDestination('/home/kim/Desktop/out/a.pdf', {
+      const first = await authorizeDestination('/home/example/Desktop/out/a.pdf', {
         ...POSIX,
         dialog,
-        sourcePath: '/home/kim/Pictures/a.pdf',
+        sourcePath: '/home/example/Pictures/a.pdf',
         intent: { count: 1, name: 'a.pdf' }
       });
       expect(first).toEqual({ allowed: true, reason: 'confirmed' });
       expect(dialog.showMessageBox).toHaveBeenCalledTimes(1);
       // No main window in this test, so the options are the only argument.
       const options = dialog.showMessageBox.mock.calls[0].at(-1);
-      expect(options.message).toBe('Put "a.pdf" in /home/kim/Desktop/out?');
+      expect(options.message).toBe('Put "a.pdf" in /home/example/Desktop/out?');
       expect(options.buttons).toEqual(['Allow for this session', 'Cancel']);
       expect(options.cancelId).toBe(1);
 
-      const second = await authorizeDestination('/home/kim/Desktop/out/b.pdf', {
+      const second = await authorizeDestination('/home/example/Desktop/out/b.pdf', {
         ...POSIX,
         dialog
       });
@@ -229,7 +235,7 @@ describe('destinationPolicy', () => {
     test('the dialog is parented to the main window when there is one', async () => {
       const dialog = approvingDialog();
       const win = { isDestroyed: () => false };
-      await authorizeDestination('/home/kim/Desktop/out/a.pdf', {
+      await authorizeDestination('/home/example/Desktop/out/a.pdf', {
         ...POSIX,
         dialog,
         getMainWindow: () => win
@@ -239,11 +245,14 @@ describe('destinationPolicy', () => {
 
     test('a declined folder is refused and asked again next time', async () => {
       const dialog = decliningDialog();
-      const first = await authorizeDestination('/home/kim/Desktop/out/a.pdf', { ...POSIX, dialog });
+      const first = await authorizeDestination('/home/example/Desktop/out/a.pdf', {
+        ...POSIX,
+        dialog
+      });
       expect(first.allowed).toBe(false);
       expect(first.errorCode).toBe(DESTINATION_ERROR_CODES.NOT_ALLOWED);
       expect(first.error).toMatch(/not approved/);
-      const second = await authorizeDestination('/home/kim/Desktop/out/b.pdf', {
+      const second = await authorizeDestination('/home/example/Desktop/out/b.pdf', {
         ...POSIX,
         dialog
       });
@@ -261,7 +270,7 @@ describe('destinationPolicy', () => {
           return { response: 0 };
         })
       };
-      const decision = await authorizeDestination('/home/kim/Desktop/out/a.pdf', {
+      const decision = await authorizeDestination('/home/example/Desktop/out/a.pdf', {
         ...POSIX,
         dialog,
         abortSignal: controller.signal
@@ -277,7 +286,7 @@ describe('destinationPolicy', () => {
       expect(dialog.showMessageBox.mock.calls[0].at(-1).signal).toBe(controller.signal);
 
       const again = approvingDialog();
-      const second = await authorizeDestination('/home/kim/Desktop/out/b.pdf', {
+      const second = await authorizeDestination('/home/example/Desktop/out/b.pdf', {
         ...POSIX,
         dialog: again
       });
@@ -289,7 +298,7 @@ describe('destinationPolicy', () => {
       const controller = new AbortController();
       controller.abort();
       const dialog = approvingDialog();
-      const decision = await authorizeDestination('/home/kim/Desktop/out/a.pdf', {
+      const decision = await authorizeDestination('/home/example/Desktop/out/a.pdf', {
         ...POSIX,
         dialog,
         abortSignal: controller.signal
@@ -300,7 +309,7 @@ describe('destinationPolicy', () => {
     });
 
     test('with no dialog available the destination is refused, never silently allowed', async () => {
-      const decision = await authorizeDestination('/home/kim/Desktop/out/a.pdf', {
+      const decision = await authorizeDestination('/home/example/Desktop/out/a.pdf', {
         ...POSIX,
         dialog: {}
       });
@@ -309,7 +318,7 @@ describe('destinationPolicy', () => {
     });
 
     test('a dialog that throws refuses the destination', async () => {
-      const decision = await authorizeDestination('/home/kim/Desktop/out/a.pdf', {
+      const decision = await authorizeDestination('/home/example/Desktop/out/a.pdf', {
         ...POSIX,
         dialog: {
           showMessageBox: jest.fn(async () => {
@@ -325,9 +334,9 @@ describe('destinationPolicy', () => {
       const dialog = approvingDialog();
       const deps = { ...POSIX, dialog };
       const [a, b, c] = await Promise.all([
-        authorizeDestination('/home/kim/Desktop/out/a.pdf', deps),
-        authorizeDestination('/home/kim/Desktop/out/b.pdf', deps),
-        authorizeDestination('/home/kim/Desktop/out/c.pdf', deps)
+        authorizeDestination('/home/example/Desktop/out/a.pdf', deps),
+        authorizeDestination('/home/example/Desktop/out/b.pdf', deps),
+        authorizeDestination('/home/example/Desktop/out/c.pdf', deps)
       ]);
       expect([a.allowed, b.allowed, c.allowed]).toEqual([true, true, true]);
       expect(dialog.showMessageBox).toHaveBeenCalledTimes(1);
@@ -337,7 +346,7 @@ describe('destinationPolicy', () => {
       process.env.STRATOSORT_E2E = '1';
       const dialog = approvingDialog();
       const log = { info: jest.fn(), warn: jest.fn() };
-      const decision = await authorizeDestination('/home/kim/Desktop/out/a.pdf', {
+      const decision = await authorizeDestination('/home/example/Desktop/out/a.pdf', {
         ...POSIX,
         app: { ...POSIX.app, isPackaged: false },
         dialog,
@@ -351,7 +360,7 @@ describe('destinationPolicy', () => {
     test('a packaged build ignores STRATOSORT_E2E', async () => {
       process.env.STRATOSORT_E2E = '1';
       const dialog = decliningDialog();
-      const decision = await authorizeDestination('/home/kim/Desktop/out/a.pdf', {
+      const decision = await authorizeDestination('/home/example/Desktop/out/a.pdf', {
         ...POSIX,
         dialog
       });
@@ -367,26 +376,28 @@ describe('destinationPolicy', () => {
       const dialog = approvingDialog();
       const decisions = await authorizeDestinations(
         [
-          { source: '/in/a.pdf', destination: '/home/kim/Desktop/out/a.pdf' },
-          { source: '/in/b.pdf', destination: '/home/kim/Desktop/out/b.pdf' },
-          { source: '/in/c.pdf', destination: '/home/kim/Docs/Taxes/c.pdf' }
+          { source: '/in/a.pdf', destination: '/home/example/Desktop/out/a.pdf' },
+          { source: '/in/b.pdf', destination: '/home/example/Desktop/out/b.pdf' },
+          { source: '/in/c.pdf', destination: '/home/example/Docs/Taxes/c.pdf' }
         ],
         {
           ...POSIX,
           dialog,
-          getServiceIntegration: withSmartFolders([{ path: '/home/kim/Docs/Taxes' }])
+          getServiceIntegration: withSmartFolders([{ path: '/home/example/Docs/Taxes' }])
         }
       );
       expect(decisions.size).toBe(2);
       expect(dialog.showMessageBox).toHaveBeenCalledTimes(1);
       expect(dialog.showMessageBox.mock.calls[0].at(-1).message).toBe(
-        'Put 2 files in /home/kim/Desktop/out?'
+        'Put 2 files in /home/example/Desktop/out?'
       );
-      expect(decisionForDestination(decisions, '/home/kim/Desktop/out/b.pdf', 'linux')).toEqual({
-        allowed: true,
-        reason: 'confirmed'
-      });
-      expect(decisionForDestination(decisions, '/home/kim/Docs/Taxes/c.pdf', 'linux')).toEqual({
+      expect(decisionForDestination(decisions, '/home/example/Desktop/out/b.pdf', 'linux')).toEqual(
+        {
+          allowed: true,
+          reason: 'confirmed'
+        }
+      );
+      expect(decisionForDestination(decisions, '/home/example/Docs/Taxes/c.pdf', 'linux')).toEqual({
         allowed: true,
         reason: 'smart-folder'
       });
@@ -399,24 +410,24 @@ describe('destinationPolicy', () => {
       const dialog = decliningDialog();
       const decisions = await authorizeDestinations(
         [
-          { source: '/home/kim/Desktop/a.txt', destination: '/home/kim/Desktop/b.txt' },
+          { source: '/home/example/Desktop/a.txt', destination: '/home/example/Desktop/b.txt' },
           {
-            source: '/home/kim/Downloads/payload.bin',
-            destination: '/home/kim/Desktop/payload.bin'
+            source: '/home/example/Downloads/payload.bin',
+            destination: '/home/example/Desktop/payload.bin'
           }
         ],
         { ...POSIX, dialog }
       );
       expect(dialog.showMessageBox).toHaveBeenCalledTimes(1);
       expect(dialog.showMessageBox.mock.calls[0].at(-1).message).toBe(
-        'Put "payload.bin" in /home/kim/Desktop?'
+        'Put "payload.bin" in /home/example/Desktop?'
       );
       // The move from elsewhere takes the folder's (declined) decision...
       const moved = decisionForDestination(
         decisions,
-        '/home/kim/Desktop/payload.bin',
+        '/home/example/Desktop/payload.bin',
         'linux',
-        '/home/kim/Downloads/payload.bin'
+        '/home/example/Downloads/payload.bin'
       );
       expect(moved.allowed).toBe(false);
       expect(moved.reason).toBe('declined');
@@ -424,28 +435,28 @@ describe('destinationPolicy', () => {
       expect(
         decisionForDestination(
           decisions,
-          '/home/kim/Desktop/b.txt',
+          '/home/example/Desktop/b.txt',
           'linux',
-          '/home/kim/Desktop/a.txt'
+          '/home/example/Desktop/a.txt'
         )
       ).toEqual({ allowed: true, reason: 'same-folder' });
       // Without the source there is nothing to exempt: the folder decision stands.
-      expect(decisionForDestination(decisions, '/home/kim/Desktop/b.txt', 'linux').allowed).toBe(
-        false
-      );
+      expect(
+        decisionForDestination(decisions, '/home/example/Desktop/b.txt', 'linux').allowed
+      ).toBe(false);
     });
 
     test('a folder of nothing but in-place renames is not put to the user', async () => {
       const dialog = decliningDialog();
       const decisions = await authorizeDestinations(
         [
-          { source: '/home/kim/Desktop/a.txt', destination: '/home/kim/Desktop/a-1.txt' },
-          { source: '/home/kim/Desktop/b.txt', destination: '/home/kim/Desktop/b-1.txt' }
+          { source: '/home/example/Desktop/a.txt', destination: '/home/example/Desktop/a-1.txt' },
+          { source: '/home/example/Desktop/b.txt', destination: '/home/example/Desktop/b-1.txt' }
         ],
         { ...POSIX, dialog }
       );
       expect(dialog.showMessageBox).not.toHaveBeenCalled();
-      expect(decisionForDestination(decisions, '/home/kim/Desktop/a-1.txt', 'linux')).toEqual({
+      expect(decisionForDestination(decisions, '/home/example/Desktop/a-1.txt', 'linux')).toEqual({
         allowed: true,
         reason: 'same-folder'
       });
@@ -455,17 +466,17 @@ describe('destinationPolicy', () => {
       const decisions = await authorizeDestinations(
         [
           {
-            source: '/home/kim/.config/autostart/a.desktop',
-            destination: '/home/kim/.config/autostart/b.desktop'
+            source: '/home/example/.config/autostart/a.desktop',
+            destination: '/home/example/.config/autostart/b.desktop'
           }
         ],
         { ...POSIX, dialog: approvingDialog() }
       );
       const decision = decisionForDestination(
         decisions,
-        '/home/kim/.config/autostart/b.desktop',
+        '/home/example/.config/autostart/b.desktop',
         'linux',
-        '/home/kim/.config/autostart/a.desktop'
+        '/home/example/.config/autostart/a.desktop'
       );
       expect(decision.allowed).toBe(false);
       expect(decision.reason).toBe('autostart');
@@ -474,17 +485,18 @@ describe('destinationPolicy', () => {
     test('a refused folder fails only the operations that land in it', async () => {
       const decisions = await authorizeDestinations(
         [
-          { source: '/in/a.pdf', destination: '/home/kim/.config/autostart/a.desktop' },
-          { source: '/in/b.pdf', destination: '/home/kim/Downloads/b.pdf' }
+          { source: '/in/a.pdf', destination: '/home/example/.config/autostart/a.desktop' },
+          { source: '/in/b.pdf', destination: '/home/example/Downloads/b.pdf' }
         ],
         { ...POSIX, dialog: approvingDialog() }
       );
       expect(
-        decisionForDestination(decisions, '/home/kim/.config/autostart/a.desktop', 'linux').allowed
+        decisionForDestination(decisions, '/home/example/.config/autostart/a.desktop', 'linux')
+          .allowed
       ).toBe(false);
-      expect(decisionForDestination(decisions, '/home/kim/Downloads/b.pdf', 'linux').allowed).toBe(
-        true
-      );
+      expect(
+        decisionForDestination(decisions, '/home/example/Downloads/b.pdf', 'linux').allowed
+      ).toBe(true);
     });
   });
 
@@ -505,12 +517,12 @@ describe('destinationPolicy', () => {
     test('lists the watched Smart Folder roots when on', () => {
       process.env.STRATOSORT_STRICT_FILE_OPS = 'true';
       const result = buildStrictFileOpsAllowlist(() => ({
-        smartFolderWatcher: { watchedPaths: new Set(['/home/kim/Docs/Taxes']) }
+        smartFolderWatcher: { watchedPaths: new Set(['/home/example/Docs/Taxes']) }
       }));
       expect(result.enabled).toBe(true);
       // path.resolve puts the host's drive in front on Windows.
       expect(result.allowlist).toEqual(
-        expect.arrayContaining([require('path').resolve('/home/kim/Docs/Taxes')])
+        expect.arrayContaining([require('path').resolve('/home/example/Docs/Taxes')])
       );
     });
   });
@@ -531,9 +543,9 @@ describe('the app data folder', () => {
 
   test('is refused as a destination without asking, whatever the dialog would say', async () => {
     for (const destination of [
-      '/home/kim/.config/StratoSort/stratosort-journals/x.journal',
-      '/home/kim/.config/StratoSort/runtime/llama.cpp/b1/llama-server',
-      '/home/kim/.config/StratoSort/settings.json'
+      '/home/example/.config/StratoSort/stratosort-journals/x.journal',
+      '/home/example/.config/StratoSort/runtime/llama.cpp/b1/llama-server',
+      '/home/example/.config/StratoSort/settings.json'
     ]) {
       const dialog = approvingDialog();
       const decision = await authorizeDestination(destination, { ...POSIX, dialog });
@@ -545,7 +557,7 @@ describe('the app data folder', () => {
 
   test('is refused as a Smart Folder root', async () => {
     const dialog = approvingDialog();
-    const decision = await authorizeSmartFolderRoot('/home/kim/.config/StratoSort/runtime', {
+    const decision = await authorizeSmartFolderRoot('/home/example/.config/StratoSort/runtime', {
       ...POSIX,
       dialog
     });
@@ -555,9 +567,9 @@ describe('the app data folder', () => {
 
   test('refuseProtectedDestination names the app data folder and passes ordinary folders', async () => {
     expect(
-      await refuseProtectedDestination('/home/kim/.config/StratoSort/undo-actions.json', POSIX)
+      await refuseProtectedDestination('/home/example/.config/StratoSort/undo-actions.json', POSIX)
     ).toMatchObject({ allowed: false, reason: 'app-data' });
-    expect(await refuseProtectedDestination('/home/kim/Desktop/report.pdf', POSIX)).toBeNull();
+    expect(await refuseProtectedDestination('/home/example/Desktop/report.pdf', POSIX)).toBeNull();
   });
 
   test('leaves Documents and Downloads alone when an isolated profile holds them', async () => {

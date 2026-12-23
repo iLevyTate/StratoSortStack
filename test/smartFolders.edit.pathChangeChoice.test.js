@@ -29,7 +29,7 @@ jest.mock('fs', () => ({
 
 jest.mock('electron', () => ({
   app: {
-    getPath: jest.fn((name) => (name === 'documents' ? '/Users/alex/Documents' : ''))
+    getPath: jest.fn((name) => (name === 'documents' ? '/Users/example/Documents' : ''))
   }
 }));
 
@@ -93,9 +93,9 @@ jest.mock('../src/main/analysis/semanticExtensionMap', () => ({
   enrichFileTextForEmbedding: jest.fn((text) => text)
 }));
 
-// path.resolve gives an absolute path on every platform (C:\Users\alex on
-// Windows, /Users/alex elsewhere).
-const DOCS = path.resolve('/Users/alex/Documents');
+// path.resolve gives an absolute path on every platform (C:\Users\example on
+// Windows, /Users/example elsewhere).
+const DOCS = path.resolve('/Users/example/Documents');
 const OLD_PATH = path.join(DOCS, 'Reports');
 const NEW_PATH = path.join(DOCS, 'Work', 'Reports 2026');
 
@@ -320,12 +320,12 @@ describe('Smart Folder IPC schemas', () => {
   const { schemas } = jest.requireActual('../src/main/ipc/validationSchemas');
 
   test('the edit takes an optional path-change choice', () => {
-    expect(schemas.smartFolderEdit.safeParse(['id', { path: '/Users/alex/Out' }]).success).toBe(
+    expect(schemas.smartFolderEdit.safeParse(['id', { path: '/Users/example/Out' }]).success).toBe(
       true
     );
     const parsed = schemas.smartFolderEdit.safeParse([
       'id',
-      { path: '/Users/alex/Out' },
+      { path: '/Users/example/Out' },
       { pathChange: 'new' }
     ]);
     expect(parsed.success).toBe(true);
@@ -341,8 +341,8 @@ describe('Smart Folder IPC schemas', () => {
 
   test('a whole-list save keeps the overlap choices', () => {
     const parsed = schemas.smartFoldersArray.safeParse([
-      { name: 'Out', path: '/Users/alex/Out', sourceOverlapOk: true, inPlaceFiles: 'skip' },
-      { name: 'In', path: '/Users/alex/In', inPlaceFiles: null }
+      { name: 'Out', path: '/Users/example/Out', sourceOverlapOk: true, inPlaceFiles: 'skip' },
+      { name: 'In', path: '/Users/example/In', inPlaceFiles: null }
     ]);
     expect(parsed.success).toBe(true);
     expect(parsed.data[0]).toEqual(

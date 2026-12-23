@@ -106,7 +106,7 @@ describe('OramaVectorService._resolveVectorDataPath', () => {
 
   test.each([
     ['an absolute POSIX path', '/etc/stratosort'],
-    ['an absolute Windows path', 'C:\\Users\\kim\\vectors'],
+    ['an absolute Windows path', 'C:\\Users\\example\\vectors'],
     ['a UNC share', '\\\\nas\\share\\vectors'],
     ['a POSIX share', '//nas/share/vectors'],
     ['a traversal out of userData', '../elsewhere'],
