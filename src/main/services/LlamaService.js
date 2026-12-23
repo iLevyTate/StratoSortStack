@@ -191,6 +191,10 @@ const LOW_VRAM_VISION_RETRY_MAX_TOKENS = 256;
 // layer count this many times (e.g. 19 -> 9 -> 4) before falling back to CPU.
 // A partial offload is still several times faster than CPU-only.
 const MAX_GPU_LAYER_STEP_DOWNS = 2;
+// How long a layer count a step-down settled on is reused for later loads of
+// the same model. VRAM another app held may be free again by then, so after
+// this the next load tries auto again (and re-records if it steps down).
+const GPU_LAYER_MEMORY_TTL_MS = 10 * 60 * 1000;
 
 // Default model configuration (from aiModelConfig)
 const DEFAULT_CONFIG = {
@@ -292,11 +296,13 @@ class LlamaService extends EventEmitter {
     this._engineCpuFallback = false;
     /** @type {Set<string>} */
     this._cpuFallbackTypes = new Set();
-    // Per model type, the GPU layer count (0 = CPU) a step-down or CPU
-    // fallback last settled on, tagged with the model file and hardware it was
-    // measured for. The next auto load of the same model starts there instead
-    // of repeating the failing attempts. Session-only; see _loadModel.
-    /** @type {Record<string, { signature: string, layers: number } | null>} */
+    // Per model type, the partial GPU layer count a step-down last settled on,
+    // tagged with the model file and hardware it was measured for and when.
+    // Until GPU_LAYER_MEMORY_TTL_MS passes, the next auto load of the same
+    // model starts there instead of repeating the failing attempts. A CPU
+    // fallback is never kept: the next load tries the GPU again. In memory
+    // only; see _loadModel.
+    /** @type {Record<string, { signature: string, layers: number, recordedAt: number } | null>} */
     this._gpuLayerMemory = { text: null };
     this._modelChangeCallbacks = new Set();
     this._visionProjectorStatus = {
@@ -2868,9 +2874,13 @@ class LlamaService extends EventEmitter {
         if (explicitConfigLayers) {
           // Explicit numeric configuration from user (e.g., 20)
           gpuLayers = configLayers;
-        } else if (remembered && remembered.signature === memorySignature) {
+        } else if (
+          remembered &&
+          remembered.signature === memorySignature &&
+          Date.now() - remembered.recordedAt < GPU_LAYER_MEMORY_TTL_MS
+        ) {
           // An earlier load of this model on this hardware had to step down
-          // (or fall back to CPU) to fit a context; start where it settled.
+          // to fit a context; start where it settled.
           gpuLayers = remembered.layers;
           fromMemory = true;
           logger.info(`[LlamaService] Using remembered GPU layer count for ${type}`, {
@@ -2878,7 +2888,7 @@ class LlamaService extends EventEmitter {
           });
         } else {
           if (remembered) {
-            // Measured for another model file, GPU or context size.
+            // Expired, or measured for another model file, GPU or context size.
             this._gpuLayerMemory[type] = null;
           }
           // 'auto', -1, null, undefined: use VRAM-aware strategy.
@@ -3226,20 +3236,31 @@ class LlamaService extends EventEmitter {
         this._cpuFallbackTypes.add(type);
       }
 
-      // Remember where a step-down or CPU fallback settled so the next load of
+      // Remember the partial count a step-down settled on so the next load of
       // this model (the app unloads text to make room for vision) does not
-      // repeat the failing attempts. A first-try fit leaves nothing to keep.
-      if (memoryEligible) {
-        if (options._gpuLayerStepDown || options._cpuFallbackTried) {
-          const settledLayers =
-            realizedGpuLayers ?? (typeof gpuLayers === 'number' ? gpuLayers : null);
-          if (typeof settledLayers === 'number' && memorySignature) {
-            this._gpuLayerMemory[type] = { signature: memorySignature, layers: settledLayers };
-            logger.info(`[LlamaService] Remembering GPU layer count for ${type}`, {
-              layers: settledLayers
-            });
-          }
-        } else if (!fromMemory) {
+      // repeat the failing attempts. A CPU fallback is not kept: VRAM is often
+      // freed later, and staying on CPU for the session is the costly outcome.
+      // A first-try fit leaves nothing to keep either.
+      if (memoryEligible && !fromMemory) {
+        const settledLayers =
+          realizedGpuLayers ?? (typeof gpuLayers === 'number' ? gpuLayers : null);
+        if (
+          options._gpuLayerStepDown &&
+          !options._cpuFallbackTried &&
+          typeof settledLayers === 'number' &&
+          settledLayers > 0 &&
+          memorySignature
+        ) {
+          this._gpuLayerMemory[type] = {
+            signature: memorySignature,
+            layers: settledLayers,
+            recordedAt: Date.now()
+          };
+          logger.info(`[LlamaService] Remembering GPU layer count for ${type}`, {
+            layers: settledLayers,
+            ttlMs: GPU_LAYER_MEMORY_TTL_MS
+          });
+        } else {
           this._gpuLayerMemory[type] = null;
         }
       }

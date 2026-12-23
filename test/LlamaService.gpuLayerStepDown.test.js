@@ -116,6 +116,8 @@ const { LlamaService } = require('../src/main/services/LlamaService');
 const { __log: mockLog } = require('../src/shared/logger');
 
 const AUTO_LAYERS = 19;
+// GPU_LAYER_MEMORY_TTL_MS in LlamaService.
+const GPU_LAYER_MEMORY_TTL_MS = 10 * 60 * 1000;
 
 /**
  * @param {{ maxContextLayers: number, autoLayers?: number }} opts
@@ -292,18 +294,75 @@ describe('LlamaService._loadModel — remembers the layer count a step-down sett
     expect(requestedLayers(service)).toEqual([4]);
   });
 
-  test('remembers a CPU fallback and keeps reporting it as one', async () => {
-    const { service } = createTestService({ maxContextLayers: 0 });
+  test('a CPU fallback is not remembered: the next reload tries the GPU again', async () => {
+    const { service, limits } = createTestService({ maxContextLayers: 0 });
     await service._loadModel('text');
     expect(requestedLayers(service)).toEqual(['auto', 9, 4, 0]);
+    expect([...service._cpuFallbackTypes]).toEqual(['text']);
 
+    // The other app has released its VRAM since.
     unloadText(service);
-    service._cpuFallbackTypes.clear();
+    limits.maxContextLayers = 99;
     await service._loadModel('text');
 
-    expect(requestedLayers(service)).toEqual([0]);
-    expect([...service._cpuFallbackTypes]).toEqual(['text']);
-    expect(service.getHealthStatus().usingCPUFallback).toBe(true);
+    expect(requestedLayers(service)).toEqual(['auto']);
+    expect(service._models.text.gpuLayers).toBe(19);
+    expect([...service._cpuFallbackTypes]).toEqual([]);
+  });
+
+  test('a CPU fallback after a remembered count clears the memory', async () => {
+    const { service, limits } = createTestService({ maxContextLayers: 9 });
+    await service._loadModel('text');
+
+    unloadText(service);
+    limits.maxContextLayers = 0;
+    await service._loadModel('text');
+    expect(requestedLayers(service)).toEqual([9, 'auto', 9, 4, 0]);
+
+    unloadText(service);
+    limits.maxContextLayers = 9;
+    await service._loadModel('text');
+    expect(requestedLayers(service)).toEqual(['auto', 9]);
+  });
+
+  test('a remembered count is used again within the time limit', async () => {
+    const nowSpy = jest.spyOn(Date, 'now');
+    try {
+      nowSpy.mockReturnValue(1_000_000);
+      const { service } = createTestService({ maxContextLayers: 9 });
+      await service._loadModel('text');
+
+      unloadText(service);
+      nowSpy.mockReturnValue(1_000_000 + GPU_LAYER_MEMORY_TTL_MS - 1);
+      await service._loadModel('text');
+
+      expect(requestedLayers(service)).toEqual([9]);
+    } finally {
+      nowSpy.mockRestore();
+    }
+  });
+
+  test('after the time limit the reload starts from auto and re-records', async () => {
+    const nowSpy = jest.spyOn(Date, 'now');
+    try {
+      nowSpy.mockReturnValue(1_000_000);
+      const { service } = createTestService({ maxContextLayers: 9 });
+      await service._loadModel('text');
+
+      unloadText(service);
+      const expiredAt = 1_000_000 + GPU_LAYER_MEMORY_TTL_MS;
+      nowSpy.mockReturnValue(expiredAt);
+      await service._loadModel('text');
+      expect(requestedLayers(service)).toEqual(['auto', 9]);
+
+      // The step-down just now recorded a fresh entry with a new time limit.
+      unloadText(service);
+      nowSpy.mockReturnValue(expiredAt + GPU_LAYER_MEMORY_TTL_MS - 1);
+      await service._loadModel('text');
+      expect(requestedLayers(service)).toEqual([9]);
+    } finally {
+      nowSpy.mockRestore();
+    }
   });
 
   test('a load that fit on the first try leaves nothing to remember', async () => {
