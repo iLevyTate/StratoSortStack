@@ -2100,8 +2100,9 @@ class FolderMatchingService {
     // The "fallback" branch is detected by the matched name equaling the
     // Uncategorized folder while the raw category was something meaningfully
     // different. Generic labels ("document", "files", "unknown"; see
-    // GENERIC_CATEGORY_LABELS) and the catch-all's own name don't qualify as
-    // new-folder candidates.
+    // isGenericCategoryLabel) and the catch-all's own name don't qualify as
+    // new-folder candidates. A label naming an existing folder matched it
+    // above, so it never reaches here as a suggestion.
     const isGenericBucket = isGenericCategoryLabel(raw);
     const isLiteralUncategorized = raw.toLowerCase() === uncategorizedName.toLowerCase();
     const fellThroughToUncategorized =

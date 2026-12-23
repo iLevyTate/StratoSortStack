@@ -37,6 +37,28 @@ describe('categoryFolderMatching', () => {
         expect(isGenericCategoryLabel(label)).toBe(false);
       }
     );
+
+    test.each(['General', ' misc ', 'other'])(
+      '"%s" is not generic when a folder has that name',
+      (label) => {
+        const folders = [
+          { name: 'Invoices' },
+          { name: 'General' },
+          { name: 'Misc' },
+          { name: 'Other' }
+        ];
+        expect(isGenericCategoryLabel(label, folders)).toBe(false);
+        expect(isGenericCategoryLabel(label, [{ name: 'Invoices' }])).toBe(true);
+      }
+    );
+
+    test.each(['Documents', 'images', 'Files'])(
+      '"%s" stays generic even next to a folder of that name',
+      (label) => {
+        const folders = [{ name: 'Documents' }, { name: 'Images' }, { name: 'Files' }];
+        expect(isGenericCategoryLabel(label, folders)).toBe(true);
+      }
+    );
   });
 
   describe('stripCategorySubjectSuffix', () => {

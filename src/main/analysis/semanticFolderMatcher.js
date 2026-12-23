@@ -557,7 +557,9 @@ async function applySemanticFolderMatching(params) {
         const routingMode = await loadSmartFolderRoutingMode();
 
         const rawCategory = typeof analysis.category === 'string' ? analysis.category.trim() : '';
-        const categoryIsGeneric = isGenericCategoryLabel(rawCategory);
+        // A catch-all word ("General") that names one of the user's folders
+        // is that folder, not a generic answer.
+        const categoryIsGeneric = isGenericCategoryLabel(rawCategory, smartFolders);
         const mappedFolder = findSmartFolderForLabel(rawCategory, smartFolders);
         const categoryMatchesFolder = Boolean(
           mappedFolder && !isDefaultCategoryName(mappedFolder.name)
