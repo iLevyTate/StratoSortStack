@@ -1,12 +1,12 @@
 {
-  "generatedAt": "2026-12-23T00:29:09.903Z",
+  "generatedAt": "2026-12-23T07:47:21.507Z",
   "projectLicense": {
     "riskLevel": "allowed",
     "reason": "Project license is PolyForm Noncommercial 1.0.0 for personal/noncommercial use. Commercial rights are sold separately; third-party dependency obligations remain governed by their own licenses.",
     "detectedLicense": "PolyForm Noncommercial 1.0.0 (commercial license sold separately)"
   },
   "dependencySummary": {
-    "allowed": 2228,
+    "allowed": 2227,
     "review_required": 31,
     "high_risk": 0,
     "unknown": 0
@@ -12655,16 +12655,6 @@
       "lockfileOptional": false
     },
     {
-      "packageName": "cssesc",
-      "version": "3.0.0",
-      "license": "MIT",
-      "riskLevel": "allowed",
-      "directRuntime": false,
-      "directDev": false,
-      "lockfileDev": true,
-      "lockfileOptional": false
-    },
-    {
       "packageName": "cssnano",
       "version": "10.2.0",
       "license": "MIT",
@@ -19345,7 +19335,7 @@
     },
     {
       "packageName": "postcss-selector-parser",
-      "version": "7.1.6",
+      "version": "7.2.1",
       "license": "MIT",
       "riskLevel": "allowed",
       "directRuntime": false,
