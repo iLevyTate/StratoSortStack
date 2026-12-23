@@ -1,12 +1,15 @@
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
-const { LOCK_FILENAME } = require('../src/main/core/userDataLock');
+const { LOCK_FILENAME, STALE_HEARTBEAT_MS } = require('../src/main/core/userDataLock');
 const {
   resolveUserDataPath,
   isProcessAlive,
-  inspectRunningInstance
+  inspectRunningInstance,
+  main
 } = require('../scripts/check-running-instance');
+
+const isoAgo = (ms) => new Date(Date.now() - ms).toISOString();
 
 describe('check-running-instance dev guard', () => {
   let tmpDir;
@@ -51,6 +54,32 @@ describe('check-running-instance dev guard', () => {
       expect(result.reason).toBe('stale');
     });
 
+    it('blocks clean when a live process holds a lock with a fresh heartbeat', () => {
+      writeLock({ pid: process.pid, startedAt: isoAgo(60_000), heartbeatAt: isoAgo(10_000) });
+      const result = inspectRunningInstance(tmpDir);
+      expect(result.blocked).toBe(true);
+      expect(result.reason).toBe('instance-alive');
+    });
+
+    it('allows clean when the pid is alive but the heartbeat is stale (PID reuse after a crash)', () => {
+      // Windows handed the dead app's PID to an unrelated process; the
+      // heartbeat stopped long ago, so nothing is holding the lock.
+      const heartbeatAt = isoAgo(STALE_HEARTBEAT_MS + 60_000);
+      writeLock({ pid: process.pid, startedAt: isoAgo(2 * STALE_HEARTBEAT_MS), heartbeatAt });
+      const result = inspectRunningInstance(tmpDir);
+      expect(result.blocked).toBe(false);
+      expect(result.pid).toBe(process.pid);
+      expect(result.reason).toBe('stale-heartbeat');
+      expect(result.heartbeatAt).toBe(heartbeatAt);
+    });
+
+    it('keeps blocking on pid alone when the lock has no heartbeat', () => {
+      writeLock({ pid: process.pid, startedAt: isoAgo(10_000) });
+      const result = inspectRunningInstance(tmpDir);
+      expect(result.blocked).toBe(true);
+      expect(result.reason).toBe('instance-alive');
+    });
+
     it('allows clean when the lock is unparseable (mid-write/corrupt)', () => {
       writeLock('{ not valid json');
       const result = inspectRunningInstance(tmpDir);
@@ -63,6 +92,34 @@ describe('check-running-instance dev guard', () => {
       const result = inspectRunningInstance(tmpDir);
       expect(result.blocked).toBe(false);
       expect(result.reason).toBe('stale');
+    });
+  });
+
+  describe('main', () => {
+    const ORIGINAL_ENV = process.env.STRATOSORT_E2E_USER_DATA;
+
+    afterEach(() => {
+      jest.restoreAllMocks();
+      if (ORIGINAL_ENV === undefined) {
+        delete process.env.STRATOSORT_E2E_USER_DATA;
+      } else {
+        process.env.STRATOSORT_E2E_USER_DATA = ORIGINAL_ENV;
+      }
+    });
+
+    it('notes an ignored stale-heartbeat lock and lets the launch continue', () => {
+      process.env.STRATOSORT_E2E_USER_DATA = tmpDir;
+      const heartbeatAt = isoAgo(STALE_HEARTBEAT_MS + 60_000);
+      writeLock({ pid: process.pid, heartbeatAt });
+      const log = jest.spyOn(console, 'log').mockImplementation(() => {});
+      const exit = jest.spyOn(process, 'exit').mockImplementation(() => {});
+
+      main();
+
+      expect(exit).not.toHaveBeenCalled();
+      expect(log).toHaveBeenCalledTimes(1);
+      expect(log.mock.calls[0][0]).toContain(`pid ${process.pid}`);
+      expect(log.mock.calls[0][0]).toContain(heartbeatAt);
     });
   });
 

@@ -60,7 +60,9 @@ jest.mock('../../src/renderer/components/ui/Typography', () => ({
 }));
 
 import aiProviderReducer, { testProvider } from '../../src/renderer/store/slices/aiProviderSlice';
-import AIProviderConfigModal from '../../src/renderer/components/settings/AIProviderConfigModal';
+import AIProviderConfigModal, {
+  USAGE_REFRESH_INTERVAL_MS
+} from '../../src/renderer/components/settings/AIProviderConfigModal';
 import { CLOUD_AI_CONSENT_FLAG } from '../../src/renderer/components/common/CloudAIConsentModal';
 
 function renderModal(store, { addNotification = jest.fn(), onClose = jest.fn() } = {}) {
@@ -781,5 +783,55 @@ describe('AIProviderConfigModal', () => {
     ).toBeInTheDocument();
     // The newer models stay available to switch to.
     expect(screen.getByRole('option', { name: /Claude Opus 5\.5/ })).toBeInTheDocument();
+  });
+
+  test('refreshes month-to-date spend while open and stops when closed', async () => {
+    // The spend was fetched only when the modal opened, so it stayed frozen
+    // while a cloud batch ran and looked like the usage counter was broken.
+    jest.useFakeTimers();
+    try {
+      window.electronAPI.aiProvider.getUsage = jest.fn(async () => ({
+        success: true,
+        thisMonth: {}
+      }));
+      const store = configureStore({
+        reducer: { aiProvider: aiProviderReducer },
+        preloadedState: {
+          aiProvider: {
+            loaded: true,
+            isWorking: false,
+            lastError: null,
+            settings: {
+              providers: { openaiCompatible: { enabled: false } },
+              routing: { default: 'local', perOperation: {}, perFolder: {} },
+              consent: {}
+            },
+            status: {
+              providers: [],
+              routing: { default: 'local', perOperation: {}, perFolder: {} }
+            },
+            keyStatus: { openaiCompatible: { hasKey: false, lastFour: null } },
+            testResults: {}
+          }
+        }
+      });
+
+      const { unmount } = renderModal(store);
+      const getUsage = window.electronAPI.aiProvider.getUsage;
+      expect(getUsage).toHaveBeenCalledTimes(1);
+
+      await act(async () => {
+        jest.advanceTimersByTime(USAGE_REFRESH_INTERVAL_MS);
+      });
+      expect(getUsage).toHaveBeenCalledTimes(2);
+
+      unmount();
+      await act(async () => {
+        jest.advanceTimersByTime(USAGE_REFRESH_INTERVAL_MS * 3);
+      });
+      expect(getUsage).toHaveBeenCalledTimes(2);
+    } finally {
+      jest.useRealTimers();
+    }
   });
 });

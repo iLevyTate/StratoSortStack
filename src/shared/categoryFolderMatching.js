@@ -533,6 +533,50 @@ const SPECIALIZED_EXTENSION_CONCEPTS = {
   iges: ['cad', '3d', 'model', 'models']
 };
 
+/**
+ * Labels that name a kind of file, or no kind at all, rather than what a file
+ * is about. A model answer of one of these is not a theme: it is never offered
+ * as a new folder, and the folder matcher does not trust it as a folder name.
+ * One list for both, so they cannot drift apart.
+ *
+ * The file-kind words are generic even when a Smart Folder has that name
+ * ("Documents", "Images"): the model says them about any file. The catch-all
+ * words are generic only when no Smart Folder is named by them, since a user
+ * who made a "General" or "Misc" folder means a real place.
+ */
+const GENERIC_FILE_KIND_LABELS = new Set([
+  'image',
+  'images',
+  'document',
+  'documents',
+  'file',
+  'files',
+  'unknown',
+  'default',
+  'uncategorized'
+]);
+const GENERIC_CATCH_ALL_LABELS = new Set(['other', 'misc', 'general']);
+
+/**
+ * @param {unknown} label - a category or type label, any case
+ * @param {any[] | null} [smartFolders] - when given, a catch-all word that
+ *   exactly names one of these folders (trimmed, any case) is not generic
+ * @returns {boolean}
+ */
+function isGenericCategoryLabel(label, smartFolders = null) {
+  if (typeof label !== 'string') return false;
+  const key = label.trim().toLowerCase();
+  if (GENERIC_FILE_KIND_LABELS.has(key)) return true;
+  if (!GENERIC_CATCH_ALL_LABELS.has(key)) return false;
+  if (!Array.isArray(smartFolders)) return true;
+  return !smartFolders.some(
+    (folder) =>
+      String(folder?.name || '')
+        .trim()
+        .toLowerCase() === key
+  );
+}
+
 const GENERIC_BUCKET_NAMES = new Set([
   'uncategorized',
   'documents',
@@ -768,5 +812,6 @@ module.exports = {
   findExtensionMatch,
   findSmartFolderForExtension,
   findSmartFolderForFile,
-  isGenericBucketFolder
+  isGenericBucketFolder,
+  isGenericCategoryLabel
 };
