@@ -797,6 +797,15 @@ describe('semanticFolderMatcher', () => {
       expect(analysis.suggestedNewFolder).toBeUndefined();
     });
 
+    test.each(['file', 'files', 'unknown', 'other', 'misc', 'general'])(
+      'is the Uncategorized folder for the generic label "%s", with no suggestion',
+      async (category) => {
+        const analysis = await runImage({ category, confidence: 70 });
+        expect(analysis._embeddingForPersistence.meta.category).toBe('Uncategorized');
+        expect(analysis.suggestedNewFolder).toBeUndefined();
+      }
+    );
+
     test('is the Uncategorized folder for a missing label', async () => {
       const analysis = await runImage({ category: null, confidence: 70 });
       expect(analysis._embeddingForPersistence.meta.category).toBe('Uncategorized');

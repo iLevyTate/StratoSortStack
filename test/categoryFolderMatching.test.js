@@ -7,10 +7,38 @@ const {
   findSmartFolderForExtension,
   findSmartFolderForFile,
   getSelectableSmartFolders,
-  isDefaultCategoryName
+  isDefaultCategoryName,
+  isGenericCategoryLabel
 } = require('../src/shared/categoryFolderMatching');
 
 describe('categoryFolderMatching', () => {
+  describe('isGenericCategoryLabel', () => {
+    test.each([
+      'image',
+      'images',
+      'document',
+      'documents',
+      'file',
+      'files',
+      'unknown',
+      'other',
+      'misc',
+      'general',
+      'default',
+      'uncategorized',
+      '  Files  '
+    ])('"%s" is generic', (label) => {
+      expect(isGenericCategoryLabel(label)).toBe(true);
+    });
+
+    test.each(['marketing', 'Invoices', 'Lab Corp', '3D Prints', '', null, undefined])(
+      '"%s" is not',
+      (label) => {
+        expect(isGenericCategoryLabel(label)).toBe(false);
+      }
+    );
+  });
+
   describe('stripCategorySubjectSuffix', () => {
     test('strips long numeric suffix from category-subject artifacts', () => {
       expect(stripCategorySubjectSuffix('Nature_17803333378895')).toBe('Nature');

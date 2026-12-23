@@ -533,6 +533,36 @@ const SPECIALIZED_EXTENSION_CONCEPTS = {
   iges: ['cad', '3d', 'model', 'models']
 };
 
+/**
+ * Labels that name a kind of file, or no kind at all, rather than what a file
+ * is about. A model answer of one of these is not a theme: it is never offered
+ * as a new folder, and the folder matcher does not trust it as a folder name.
+ * One list for both, so they cannot drift apart.
+ */
+const GENERIC_CATEGORY_LABELS = new Set([
+  'image',
+  'images',
+  'document',
+  'documents',
+  'file',
+  'files',
+  'unknown',
+  'other',
+  'misc',
+  'general',
+  'default',
+  'uncategorized'
+]);
+
+/**
+ * @param {unknown} label - a category or type label, any case
+ * @returns {boolean} true when it is one of GENERIC_CATEGORY_LABELS
+ */
+function isGenericCategoryLabel(label) {
+  if (typeof label !== 'string') return false;
+  return GENERIC_CATEGORY_LABELS.has(label.trim().toLowerCase());
+}
+
 const GENERIC_BUCKET_NAMES = new Set([
   'uncategorized',
   'documents',
@@ -768,5 +798,6 @@ module.exports = {
   findExtensionMatch,
   findSmartFolderForExtension,
   findSmartFolderForFile,
-  isGenericBucketFolder
+  isGenericBucketFolder,
+  isGenericCategoryLabel
 };

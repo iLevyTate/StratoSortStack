@@ -278,6 +278,28 @@ describe('FolderMatchingService.matchCategoryToFolderWithSuggestion — rich ret
     expect(result.source).toBe('matched'); // routed to Uncategorized intentionally
   });
 
+  test.each(['file', 'Files', 'unknown', 'other', 'misc', 'general', 'uncategorized'])(
+    'does not suggest a new folder for the generic label "%s"',
+    (category) => {
+      const folders = [
+        { name: 'Financial' },
+        { name: 'Inbox', category: 'uncategorized', isDefault: true }
+      ];
+      const result = FolderMatchingService.matchCategoryToFolderWithSuggestion(category, folders);
+      expect(result.folder).toBe('Inbox');
+      expect(result.suggestedNewFolder).toBeNull();
+      expect(result.source).toBe('matched');
+    }
+  );
+
+  test('still suggests a meaningful label next to the generic ones', () => {
+    const folders = [{ name: 'Financial' }, { name: 'Uncategorized' }];
+    expect(
+      FolderMatchingService.matchCategoryToFolderWithSuggestion('marketing', folders)
+        .suggestedNewFolder
+    ).toBe('marketing');
+  });
+
   test('does not suggest a new folder when the raw category IS literally Uncategorized', () => {
     const folders = [{ name: 'Financial' }, { name: 'Uncategorized' }];
     const result = FolderMatchingService.matchCategoryToFolderWithSuggestion(
