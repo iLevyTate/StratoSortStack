@@ -187,6 +187,8 @@ describe('VisionService', () => {
 
     test('a spawn error fails the start at once instead of polling a dead port', async () => {
       const child = createFakeChild();
+      // A child that failed to spawn has no pid.
+      child.pid = undefined;
       const { spawn } = require('child_process');
       spawn.mockReturnValue(child);
       service._ensureBinary = jest.fn().mockResolvedValue('/mock/llama-server');
@@ -269,7 +271,8 @@ describe('VisionService', () => {
       const child = new EventEmitter();
       child.stdout = new EventEmitter();
       child.stderr = new EventEmitter();
-      child.kill = jest.fn();
+      // A real runtime exits when it is killed.
+      child.kill = jest.fn(() => child.emit('exit', null, 'SIGTERM'));
       child.pid = 4243;
       return child;
     }
@@ -1412,18 +1415,21 @@ describe('VisionService', () => {
     const WEDGED_CODE = 'vision.runtime-wedged';
     const tracker = require('../src/main/services/DegradedStateTracker').getInstance();
 
-    /** A child that ignores every kill when `diesOnSigkill` is false. */
-    function createChild({ diesOnSigkill }) {
+    /**
+     * A child that ignores every kill when `diesOnSigkill` is false. With
+     * `diesOnSigterm` it stops on the polite kill already.
+     */
+    function createChild({ diesOnSigkill, diesOnSigterm = false }) {
       const child = new EventEmitter();
       child.stdout = new EventEmitter();
       child.stderr = new EventEmitter();
       child.pid = 31337;
       child.exitCode = null;
       child.signalCode = null;
-      child.kill = jest.fn((signal) => {
-        if (signal === 'SIGKILL' && diesOnSigkill) {
-          child.signalCode = 'SIGKILL';
-          child.emit('exit', null, 'SIGKILL');
+      child.kill = jest.fn((signal = 'SIGTERM') => {
+        if ((signal === 'SIGKILL' && diesOnSigkill) || (signal === 'SIGTERM' && diesOnSigterm)) {
+          child.signalCode = signal;
+          child.emit('exit', null, signal);
         }
       });
       return child;
@@ -1503,6 +1509,133 @@ describe('VisionService', () => {
       service._ensureServer = jest.fn().mockRejectedValue(new Error('spawn failed'));
       await expect(service.analyzeImage({ config: validConfig })).rejects.toThrow('spawn failed');
       expect(service._ensureServer).toHaveBeenCalledTimes(1);
+    });
+
+    // The driver can fault while the runtime is still loading: the health
+    // check times out and the runtime ignores the kill that follows. That
+    // orphan used to go unnoticed, and each retry after the cooldown spawned
+    // another runtime beside it on the same GPU.
+    describe('when the start fails', () => {
+      const image = { config: validConfig, imageBase64: 'iVBORw0KGgo' };
+
+      function failHealthCheckWith(child) {
+        const { spawn } = require('child_process');
+        spawn.mockReturnValue(child);
+        service._ensureBinary = jest.fn().mockResolvedValue('/mock/llama-server');
+        service._reserveRuntimeMemory = jest.fn().mockResolvedValue(() => {});
+        service._waitForHealth = jest
+          .fn()
+          .mockRejectedValue(new Error('Vision runtime failed to start in time'));
+        return spawn;
+      }
+
+      test('a runtime that outlives SIGKILL is marked wedged and nothing else is spawned', async () => {
+        const child = createChild({ diesOnSigkill: false });
+        const spawn = failHealthCheckWith(child);
+
+        jest.useFakeTimers();
+        let outcome;
+        try {
+          const first = service.analyzeImage(image).catch((error) => error);
+          // 5 s for the polite kill, 2 s to confirm the SIGKILL landed.
+          await jest.advanceTimersByTimeAsync(7500);
+          outcome = await first;
+        } finally {
+          jest.useRealTimers();
+        }
+
+        expect(child.kill).toHaveBeenNthCalledWith(1);
+        expect(child.kill).toHaveBeenNthCalledWith(2, 'SIGKILL');
+        expect(outcome).toMatchObject({ code: 'VISION_RUNTIME_WEDGED' });
+        expect(service.isRuntimeWedged()).toBe(true);
+        expect(tracker.isRaised(WEDGED_CODE)).toBe(true);
+        expect(tracker.list().find((f) => f.code === WEDGED_CODE).detail).toMatchObject({
+          pid: 31337
+        });
+        // Not an ordinary startup failure: no cooldown to expire into a spawn.
+        expect(service._startupFailureAt).toBe(0);
+        expect(service._startupFailureStreak).toBe(0);
+
+        // The next image is turned away at once, with no second runtime.
+        service._startupFailureAt = Date.now() - 3_600_000;
+        await expect(service.analyzeImage(image)).rejects.toMatchObject({
+          code: 'VISION_RUNTIME_WEDGED'
+        });
+        expect(spawn).toHaveBeenCalledTimes(1);
+      });
+
+      test('a runtime that stops on the kill keeps the cooldown and the retry', async () => {
+        const child = createChild({ diesOnSigkill: true, diesOnSigterm: true });
+        const spawn = failHealthCheckWith(child);
+
+        // Real timers: a runtime that stops at once costs no kill wait.
+        await expect(service.analyzeImage(image)).rejects.toThrow(
+          'Vision runtime failed to start in time'
+        );
+
+        expect(child.kill).toHaveBeenCalledTimes(1);
+        expect(service.isRuntimeWedged()).toBe(false);
+        expect(tracker.isRaised(WEDGED_CODE)).toBe(false);
+        expect(service._startupFailureAt).toBeGreaterThan(0);
+        expect(service._startupFailureStreak).toBe(1);
+
+        // Inside the cooldown: refused without a spawn.
+        await expect(service.analyzeImage(image)).rejects.toMatchObject({
+          code: 'VISION_UNAVAILABLE'
+        });
+        expect(spawn).toHaveBeenCalledTimes(1);
+
+        // After it: tried again.
+        spawn.mockReturnValue(createChild({ diesOnSigkill: true, diesOnSigterm: true }));
+        service._startupFailureAt = Date.now() - 61_000;
+        await expect(service.analyzeImage(image)).rejects.toThrow(
+          'Vision runtime failed to start in time'
+        );
+        expect(spawn).toHaveBeenCalledTimes(2);
+        expect(service._startupFailureStreak).toBe(2);
+      });
+
+      test('a runtime that needs SIGKILL is not wedged', async () => {
+        const child = createChild({ diesOnSigkill: true });
+        failHealthCheckWith(child);
+
+        jest.useFakeTimers();
+        let outcome;
+        try {
+          const first = service.analyzeImage(image).catch((error) => error);
+          await jest.advanceTimersByTimeAsync(5500);
+          outcome = await first;
+        } finally {
+          jest.useRealTimers();
+        }
+
+        expect(child.kill).toHaveBeenNthCalledWith(2, 'SIGKILL');
+        expect(outcome.message).toBe('Vision runtime failed to start in time');
+        expect(service.isRuntimeWedged()).toBe(false);
+        expect(service._startupFailureStreak).toBe(1);
+      });
+
+      test('a runtime that exited during startup is not killed or waited on', async () => {
+        const child = createChild({ diesOnSigkill: false });
+        const { spawn } = require('child_process');
+        spawn.mockReturnValue(child);
+        service._ensureBinary = jest.fn().mockResolvedValue('/mock/llama-server');
+        service._reserveRuntimeMemory = jest.fn().mockResolvedValue(() => {});
+        service._waitForHealth = jest.fn(() => new Promise(() => {}));
+
+        const outcome = service.analyzeImage(image).catch((error) => error);
+        for (let i = 0; i < 20 && spawn.mock.calls.length === 0; i += 1) {
+          await new Promise((resolve) => setImmediate(resolve));
+        }
+        await new Promise((resolve) => setImmediate(resolve));
+        child.exitCode = 1;
+        child.emit('exit', 1, null);
+
+        expect((await outcome).message).toMatch(/exited during startup/);
+        expect(child.kill).not.toHaveBeenCalled();
+        expect(service.isRuntimeWedged()).toBe(false);
+        expect(service._startupFailureStreak).toBe(1);
+      });
     });
   });
 

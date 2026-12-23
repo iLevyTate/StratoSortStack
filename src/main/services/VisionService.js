@@ -55,6 +55,9 @@ const VISION_WEDGED_MESSAGE =
   'The vision runtime is stuck in the graphics driver and could not be stopped. ' +
   'Image files fall back to OCR-only analysis until you restart StratoSort ' +
   '(a reboot may be needed).';
+// How long a runtime that SIGKILL was sent to gets to exit before it is
+// counted as stuck (see _stopRuntimeProcess).
+const VISION_SIGKILL_VERIFY_MS = 2000;
 
 // After a runtime startup failure, fail image requests fast for this long
 // instead of re-attempting a 10-30s spawn (or waiting out the 300s analysis
@@ -1394,6 +1397,68 @@ class VisionService {
     }
   }
 
+  /**
+   * Stop a runtime process and confirm that it exited: a polite kill, SIGKILL
+   * after TIMEOUTS.HEALTH_CHECK, then VISION_SIGKILL_VERIFY_MS for the SIGKILL
+   * to land. Resolves as soon as the process exits, so a runtime that stops
+   * on the first kill costs no wait. One still alive after SIGKILL is stuck
+   * in the graphics driver holding the port and VRAM: the runtime is marked
+   * wedged so no image is sent to that GPU again this session.
+   * @param {any} proc
+   * @returns {Promise<boolean>} false when the process outlived SIGKILL
+   */
+  _stopRuntimeProcess(proc) {
+    // Already gone (exited during startup): nothing to kill or wait for.
+    if (proc.exitCode != null || proc.signalCode != null) return Promise.resolve(true);
+    return new Promise((resolve) => {
+      /** @type {ReturnType<typeof setTimeout> | undefined} */
+      let graceTimer;
+      /** @type {ReturnType<typeof setTimeout> | undefined} */
+      let verifyTimer;
+      let settled = false;
+      const finish = (/** @type {boolean} */ exited) => {
+        if (settled) return;
+        settled = true;
+        clearTimeout(graceTimer);
+        clearTimeout(verifyTimer);
+        resolve(exited);
+      };
+      const verifySigkill = () => {
+        if (proc.exitCode === null && proc.signalCode === null) {
+          logger.error(
+            '[VisionService] Vision runtime survived SIGKILL; orphan process may hold GPU/port resources',
+            { pid: proc.pid }
+          );
+          this._markRuntimeWedged(proc.pid);
+          finish(false);
+          return;
+        }
+        finish(true);
+      };
+      const escalate = () => {
+        try {
+          proc.kill('SIGKILL');
+        } catch {
+          /* ignore */
+        }
+        verifyTimer = setTimeout(verifySigkill, VISION_SIGKILL_VERIFY_MS);
+        if (verifyTimer.unref) verifyTimer.unref();
+      };
+      // Attach the exit listener BEFORE killing to avoid missing the event.
+      proc.once('exit', () => finish(true));
+      if (!settled) {
+        graceTimer = setTimeout(escalate, TIMEOUTS.HEALTH_CHECK);
+        if (graceTimer.unref) graceTimer.unref();
+      }
+
+      try {
+        proc.kill();
+      } catch {
+        // ignore -- process may have already exited
+      }
+    });
+  }
+
   _clearIdleShutdownTimer() {
     if (!this._idleShutdownTimer) return;
     clearTimeout(this._idleShutdownTimer);
@@ -2193,10 +2258,23 @@ class VisionService {
         this._isReady = false;
         this._activeConfig = null;
         this._startPromise = null;
-        try {
-          child.kill();
-        } catch {
-          /* ignore */
+        // A child that failed to spawn has no pid and may never emit 'exit':
+        // there is no process to wait for.
+        if (child.pid === undefined) {
+          try {
+            child.kill();
+          } catch {
+            /* ignore */
+          }
+        } else if (!(await this._stopRuntimeProcess(child))) {
+          // The driver faulted while the runtime was starting and it could
+          // not be killed. Not an ordinary startup failure: a retry after the
+          // cooldown would spawn beside the orphan on the GPU it holds.
+          logger.warn('[VisionService] Vision runtime start failed and the runtime is stuck', {
+            error: /** @type {any} */ (error)?.message,
+            pid: child.pid
+          });
+          this.assertRuntimeUsable();
         }
       }
       throw error;
@@ -2582,59 +2660,17 @@ class VisionService {
       logger.info('[VisionService] Shutting down vision runtime');
 
       this._shutdownPromise = (async () => {
-        // Wait for the process to actually exit (max 5 s) so a subsequent
-        // _startServer doesn't race against the dying instance.
-        // Attach the exit listener BEFORE killing to avoid missing the event.
-        await new Promise((resolve) => {
-          const timeout = setTimeout(() => {
-            try {
-              proc.kill('SIGKILL');
-            } catch {
-              /* ignore */
-            }
-            // Verify the SIGKILL actually landed before declaring shutdown
-            // done. _process was already cleared for concurrent callers, so
-            // a survivor here is an orphan holding the port/VRAM — surface
-            // it loudly instead of silently resolving, and stop sending
-            // images to a GPU it still holds.
-            const verify = setTimeout(() => {
-              if (proc.exitCode === null && proc.signalCode === null) {
-                logger.error(
-                  '[VisionService] Vision runtime survived SIGKILL; orphan process may hold GPU/port resources',
-                  { pid: proc.pid }
-                );
-                this._markRuntimeWedged(proc.pid);
-              }
-              resolve();
-            }, 2000);
-            if (verify.unref) verify.unref();
-            proc.once('exit', () => {
-              clearTimeout(verify);
-              resolve();
-            });
-          }, TIMEOUTS.HEALTH_CHECK);
-          if (timeout.unref) timeout.unref();
-
-          proc.once('exit', () => {
-            clearTimeout(timeout);
-            resolve();
-          });
-
-          // Remove other listeners to prevent leaks from _startServer
-          try {
-            proc.removeAllListeners('error');
-            proc.stdout?.removeAllListeners();
-            proc.stderr?.removeAllListeners();
-          } catch {
-            // ignore -- streams may already be closed
-          }
-
-          try {
-            proc.kill();
-          } catch {
-            // ignore -- process may have already exited
-          }
-        });
+        // Remove other listeners to prevent leaks from _startServer
+        try {
+          proc.removeAllListeners('error');
+          proc.stdout?.removeAllListeners();
+          proc.stderr?.removeAllListeners();
+        } catch {
+          // ignore -- streams may already be closed
+        }
+        // Wait for the process to actually exit so a subsequent _startServer
+        // doesn't race against the dying instance.
+        await this._stopRuntimeProcess(proc);
       })().finally(() => {
         this._shutdownPromise = null;
       });
