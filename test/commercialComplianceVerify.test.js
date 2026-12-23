@@ -209,6 +209,18 @@ describe('bundled renderer dependency closure', () => {
     expect(() => resolveBundledRendererClosure({ packages: withoutReact })).toThrow(/react/);
   });
 
+  test('production licenses match the renderer lockfile closure after dependency changes', () => {
+    const inventory = jest.requireActual('../docs/commercial-use-inventory.json');
+    const { packages } = buildProductionLicenses(inventory);
+    const bundled = Object.keys(packages).filter((key) => packages[key].bundledRenderer);
+    const expected = [...resolveBundledRendererClosure(packageLock)].map((path) => {
+      const name = path.slice('node_modules/'.length);
+      return `${name}@${packageLock.packages[path].version}`;
+    });
+
+    expect(bundled.sort()).toEqual(expected.sort());
+  });
+
   test('the production license report includes the installed Lucide renderer package', () => {
     const inventory = jest.requireActual('../docs/commercial-use-inventory.json');
     const lucide = jest.requireActual('lucide-react/package.json');
