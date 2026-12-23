@@ -19,26 +19,26 @@ const INVOICES = {
   id: 'f-inv',
   name: 'Invoices',
   description: 'Bills and invoices from suppliers, not receipts',
-  path: '/Users/alex/Library/Invoices'
+  path: '/Users/example/Library/Invoices'
 };
 const PHOTOS = {
   id: 'f-photo',
   name: 'Photos',
   description: 'Pictures taken with the phone or camera',
-  path: '/Users/alex/Library/Photos'
+  path: '/Users/example/Library/Photos'
 };
 const UNCATEGORIZED = {
   id: 'f-unc',
   name: 'Uncategorized',
   description: '',
-  path: '/Users/alex/Library/Uncategorized',
+  path: '/Users/example/Library/Uncategorized',
   isDefault: true
 };
 const FOLDERS = [INVOICES, PHOTOS, UNCATEGORIZED];
 
 const makeFiles = (count, ext = 'pdf') =>
   Array.from({ length: count }, (_, i) => ({
-    path: `/Users/alex/Inbox/file-${ext}-${i}.${ext}`,
+    path: `/Users/example/Inbox/file-${ext}-${i}.${ext}`,
     name: `file-${ext}-${i}.${ext}`
   }));
 
@@ -103,13 +103,13 @@ describe('pickSampleFiles', () => {
 
   test('reads the type from the extension field when there is one', () => {
     const files = [
-      { path: '/Users/alex/a', name: 'a', extension: '.PDF' },
-      { path: '/Users/alex/b', name: 'b', extension: 'pdf' },
-      { path: '/Users/alex/c.png', name: 'c.png' }
+      { path: '/Users/example/a', name: 'a', extension: '.PDF' },
+      { path: '/Users/example/b', name: 'b', extension: 'pdf' },
+      { path: '/Users/example/c.png', name: 'c.png' }
     ];
     expect(pickSampleFiles(files, 2).map((f) => f.path)).toEqual([
-      '/Users/alex/a',
-      '/Users/alex/c.png'
+      '/Users/example/a',
+      '/Users/example/c.png'
     ]);
   });
 
@@ -125,8 +125,8 @@ describe('countFoldersWithHints', () => {
       INVOICES,
       PHOTOS,
       UNCATEGORIZED, // empty description, but it is the catch-all
-      { id: 'a', name: 'Misc', description: '', path: '/Users/alex/Misc' }, // missing
-      { id: 'b', name: 'Work', description: 'Work stuff', path: '/Users/alex/Work' } // short
+      { id: 'a', name: 'Misc', description: '', path: '/Users/example/Misc' }, // missing
+      { id: 'b', name: 'Work', description: 'Work stuff', path: '/Users/example/Work' } // short
     ];
     expect(countFoldersWithHints(folders)).toBe(2);
   });
@@ -137,13 +137,13 @@ describe('countFoldersWithHints', () => {
         id: 'a',
         name: 'Reports',
         description: 'Monthly search reports keyword rankings traffic',
-        path: '/Users/alex/Reports'
+        path: '/Users/example/Reports'
       },
       {
         id: 'b',
         name: 'Analytics',
         description: 'Monthly search reports keyword rankings traffic exports',
-        path: '/Users/alex/Analytics'
+        path: '/Users/example/Analytics'
       }
     ];
     expect(countFoldersWithHints(folders)).toBe(2);
@@ -156,16 +156,20 @@ describe('countFoldersWithHints', () => {
 
 describe('rankSampleFiles', () => {
   const invoice = {
-    path: '/Users/alex/Inbox/march.pdf',
+    path: '/Users/example/Inbox/march.pdf',
     name: 'march.pdf',
     analysis: { category: 'Photos', summary: 'Supplier invoice for March' }
   };
   const photo = {
-    path: '/Users/alex/Inbox/beach.jpg',
+    path: '/Users/example/Inbox/beach.jpg',
     name: 'beach.jpg',
     analysis: { category: 'Photos' }
   };
-  const failed = { path: '/Users/alex/Inbox/broken.docx', name: 'broken.docx', error: 'Timed out' };
+  const failed = {
+    path: '/Users/example/Inbox/broken.docx',
+    name: 'broken.docx',
+    error: 'Timed out'
+  };
 
   test('the engine ranking decides, as in Organize, with its score and reason', async () => {
     const getBatchSuggestions = jest.fn().mockResolvedValue({
@@ -234,7 +238,7 @@ describe('rankSampleFiles', () => {
   test('a failed ranking falls back to name matching; no fit means Uncategorized', async () => {
     const getBatchSuggestions = jest.fn().mockRejectedValue(new Error('engine offline'));
     const unknown = {
-      path: '/Users/alex/Inbox/notes.txt',
+      path: '/Users/example/Inbox/notes.txt',
       name: 'notes.txt',
       analysis: { category: 'Recipes' }
     };

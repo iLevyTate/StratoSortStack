@@ -13,8 +13,12 @@
  * The running instance records its pid in the userData lock file
  * (`.stratosort.userdata.lock`, written by core/userDataLock.js). We read it
  * here, before `clean` runs, and abort if the holder is still alive. A stale
- * lock (dead pid), a missing lock, or an unparseable/mid-write lock all let the
- * developer proceed — the app's own acquire logic handles those on next launch.
+ * lock (dead pid, or a heartbeat older than the app's own staleness threshold),
+ * a missing lock, or an unparseable/mid-write lock all let the developer
+ * proceed — the app's own acquire logic handles those on next launch. The
+ * heartbeat matters because a force-killed app leaves its lock behind and
+ * Windows soon hands the PID to an unrelated process, which `isProcessAlive`
+ * cannot tell apart from the app.
  *
  * Escape hatch: set `STRATOSORT_ALLOW_DEV_CLEAN=1` to bypass (e.g. a wedged
  * lock with no app actually running).
@@ -25,7 +29,7 @@
 const fs = require('fs');
 const path = require('path');
 const os = require('os');
-const { LOCK_FILENAME } = require('../src/main/core/userDataLock');
+const { LOCK_FILENAME, hasStaleHeartbeat } = require('../src/main/core/userDataLock');
 const pkg = require('../package.json');
 
 /**
@@ -78,7 +82,8 @@ function isProcessAlive(pid) {
  * Inspect the userData lock and decide whether a destructive `clean` is safe.
  *
  * @param {string} [userDataPath] - Defaults to {@link resolveUserDataPath}.
- * @returns {{ blocked: boolean, pid: number|null, lockPath: string, reason: string }}
+ * @returns {{ blocked: boolean, pid: number|null, lockPath: string, reason: string,
+ *   heartbeatAt?: string|null }}
  */
 function inspectRunningInstance(userDataPath = resolveUserDataPath()) {
   const lockPath = path.join(userDataPath, LOCK_FILENAME);
@@ -104,6 +109,11 @@ function inspectRunningInstance(userDataPath = resolveUserDataPath()) {
   const pid = Number.isInteger(parsed?.pid) ? parsed.pid : null;
 
   if (pid && isProcessAlive(pid)) {
+    // Same rule the app applies when it takes over a lock at startup.
+    if (hasStaleHeartbeat(parsed, Date.now())) {
+      const heartbeatAt = parsed.heartbeatAt || parsed.startedAt || null;
+      return { blocked: false, pid, lockPath, reason: 'stale-heartbeat', heartbeatAt };
+    }
     return { blocked: true, pid, lockPath, reason: 'instance-alive' };
   }
   return { blocked: false, pid, lockPath, reason: 'stale' };
@@ -115,6 +125,11 @@ function main() {
   }
 
   const result = inspectRunningInstance();
+  if (result.reason === 'stale-heartbeat') {
+    console.log(
+      `  Ignoring a stale StratoSort lock (pid ${result.pid}, last heartbeat ${result.heartbeatAt}).`
+    );
+  }
   if (!result.blocked) {
     return;
   }
@@ -145,5 +160,6 @@ if (require.main === module) {
 module.exports = {
   resolveUserDataPath,
   isProcessAlive,
-  inspectRunningInstance
+  inspectRunningInstance,
+  main
 };

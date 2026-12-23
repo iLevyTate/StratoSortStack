@@ -28,21 +28,21 @@ const UNCATEGORIZED = {
   category: 'uncategorized',
   isDefault: true,
   description: "Default folder for files that don't match any smart folder",
-  path: '/Users/alex/Documents/Uncategorized',
+  path: '/Users/example/Documents/Uncategorized',
   physicallyExists: true
 };
 const REPORTS = {
   id: 'reports',
   name: 'Reports',
   description: 'Quarterly reports and the numbers behind them',
-  path: '/Users/alex/Documents/Reports',
+  path: '/Users/example/Documents/Reports',
   physicallyExists: true
 };
-const NEW_PATH = '/Users/alex/Work/Reports';
+const NEW_PATH = '/Users/example/Work/Reports';
 
 const mockStoreState = {
   system: {
-    documentsPath: '/Users/alex/Documents',
+    documentsPath: '/Users/example/Documents',
     redactPaths: false,
     redactPathsLoaded: true
   },

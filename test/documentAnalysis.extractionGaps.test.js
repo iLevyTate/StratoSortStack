@@ -222,7 +222,7 @@ describe('documentAnalysis dispatch for the restored file types', () => {
       truncated: false
     });
     const folders = [
-      { name: '3D print', description: 'Any .stl, .3mf, .obj or other 3D print file.' },
+      { name: 'Prints', description: '3D printing files: .stl, .obj, .3mf' },
       { name: 'Financial', description: 'Invoices and statements.' }
     ];
 
@@ -231,7 +231,7 @@ describe('documentAnalysis dispatch for the restored file types', () => {
     });
 
     expect(result.extractionMethod).toBe('archive');
-    expect(result.category).toBe('3D print');
+    expect(result.category).toBe('Prints');
     expect(result.confidence).toBe(70);
   });
 
@@ -257,7 +257,7 @@ describe('documentAnalysis dispatch for the restored file types', () => {
       truncated: false
     });
     const folders = [
-      { name: '3D print', description: 'Any .stl, .3mf, .obj or other 3D print file.' },
+      { name: 'Prints', description: '3D printing files: .stl, .obj, .3mf' },
       { name: 'Financial', description: 'Invoices and statements.' }
     ];
 
@@ -265,7 +265,7 @@ describe('documentAnalysis dispatch for the restored file types', () => {
       bypassCache: true
     });
 
-    expect(result.category).toBe('3D print');
+    expect(result.category).toBe('Prints');
     expect(result.confidence).toBe(70);
   });
 
@@ -279,15 +279,13 @@ describe('documentAnalysis dispatch for the restored file types', () => {
       totalEntries: 4,
       truncated: false
     });
-    const folders = [
-      { name: '3D print', description: 'Any .stl, .3mf, .step or other 3D print file.' }
-    ];
+    const folders = [{ name: 'Prints', description: '3D printing files: .stl, .step, .3mf' }];
 
     const result = await analyzeDocumentFile('/downloads/bin.tar', folders, {
       bypassCache: true
     });
 
-    expect(result.category).toBe('3D print');
+    expect(result.category).toBe('Prints');
     expect(result.confidence).toBe(70);
   });
 
@@ -315,7 +313,7 @@ describe('documentAnalysis dispatch for the restored file types', () => {
       truncated: false
     });
     const folders = [
-      { name: '3D print', description: 'Any .stl, .3mf, .obj or other 3D print file.' },
+      { name: 'Prints', description: '3D printing files: .stl, .obj, .3mf' },
       {
         name: 'Work',
         description: 'Anything to do with project management, resumes, task lists.',
@@ -327,7 +325,7 @@ describe('documentAnalysis dispatch for the restored file types', () => {
       bypassCache: true
     });
 
-    expect(result.category).toBe('3D print');
+    expect(result.category).toBe('Prints');
   });
 
   test('a zip of photos still goes by its name when the photos alone name no folder', async () => {
@@ -361,7 +359,7 @@ describe('documentAnalysis dispatch for the restored file types', () => {
       { name: 'Taxes', description: 'Tax returns and receipts.' },
       { name: 'Work', description: 'Reports and project files.' },
       { name: 'Documents', description: 'PDFs and Word files.' },
-      { name: '3D print', description: 'Any .stl, .3mf, .obj or other 3D print file.' }
+      { name: 'Prints', description: '3D printing files: .stl, .obj, .3mf' }
     ];
 
     test('a zip of PDFs named after a folder goes to that folder', async () => {
@@ -425,7 +423,7 @@ describe('documentAnalysis dispatch for the restored file types', () => {
         bypassCache: true
       });
 
-      expect(result.category).toBe('3D print');
+      expect(result.category).toBe('Prints');
     });
 
     // PDFs are the majority here, so the name led and "Work" took a model
@@ -453,7 +451,7 @@ describe('documentAnalysis dispatch for the restored file types', () => {
         bypassCache: true
       });
 
-      expect(result.category).toBe('3D print');
+      expect(result.category).toBe('Prints');
     });
 
     test('one stray model among Word files does not outvote the name', async () => {
@@ -480,7 +478,7 @@ describe('documentAnalysis dispatch for the restored file types', () => {
       names: ['bruma_body.stl', 'bruma_lid.stl'],
       totalEntries: 2
     });
-    const folders = [{ name: '3D print', description: 'Any .stl file.' }];
+    const folders = [{ name: 'Prints', description: 'Any .stl file.' }];
 
     const result = await analyzeDocumentFile('/downloads/Bruma _stls.zip', folders, {
       bypassCache: true
@@ -488,7 +486,7 @@ describe('documentAnalysis dispatch for the restored file types', () => {
 
     expect(extractors.listZipEntryNames).toHaveBeenCalledWith('/downloads/Bruma _stls.zip', 1000);
     expect(result.purpose).toBe('ZIP archive with 2 entries');
-    expect(result.category).toBe('3D print');
+    expect(result.category).toBe('Prints');
     expect(result.confidence).toBe(70);
   });
 
@@ -509,7 +507,7 @@ describe('documentAnalysis dispatch for the restored file types', () => {
       totalEntries: 8,
       truncated: false
     });
-    const folders = [{ name: '3D print', description: 'Any .stl file.' }];
+    const folders = [{ name: 'Prints', description: 'Any .stl file.' }];
 
     const result = await analyzeDocumentFile('/downloads/mixed.tar', folders, {
       bypassCache: true

@@ -43,6 +43,8 @@ function anthropicModelOptions(current) {
 
 // Mirrors the Zod ceiling on spendCapMonthlyUsd (ipc/validationSchemas.js).
 const SPEND_CAP_MAX_USD = 10000;
+// How often the open modal re-reads month-to-date spend.
+export const USAGE_REFRESH_INTERVAL_MS = 10000;
 
 function spendCapToInput(value) {
   return typeof value === 'number' && Number.isFinite(value) ? String(value) : '';
@@ -188,8 +190,12 @@ function AIProviderConfigModal({ provider, onClose, addNotification }) {
   ]);
 
   // Month-to-date spend sits next to the cap so the number means something.
+  // Refreshed while open: a cloud batch running behind the modal keeps
+  // adding spend, and a value read only on open looked like a broken counter.
   useEffect(() => {
     dispatch(fetchUsage());
+    const timer = setInterval(() => dispatch(fetchUsage()), USAGE_REFRESH_INTERVAL_MS);
+    return () => clearInterval(timer);
   }, [dispatch, provider]);
   const [saving, setSaving] = useState(false);
   const [savingKey, setSavingKey] = useState(false);

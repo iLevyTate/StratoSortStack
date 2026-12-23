@@ -51,3 +51,13 @@ test('production PostCSS minifies without retaining stylesheet comments', () => 
     env: { ...process.env, NODE_ENV: 'production' }
   });
 });
+
+test('the selector parser preserves CSS Modules escapes for class and id values', () => {
+  const selectorParser = require('postcss-selector-parser');
+  const escaped = String.raw`file\+selected`;
+  const id = selectorParser.id({ value: 'old' });
+  id.value = escaped;
+
+  expect(selectorParser.className({ value: escaped }).toString()).toBe(`.${escaped}`);
+  expect(id.toString()).toBe(`#${escaped}`);
+});

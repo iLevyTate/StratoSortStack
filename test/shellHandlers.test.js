@@ -211,7 +211,7 @@ describe('Shell Handlers', () => {
       const fs = require('fs').promises;
       fs.realpath.mockResolvedValueOnce('/opt/payload/evil.exe');
       register();
-      const result = await handlers['files:open-file']({}, '/home/kim/report.pdf');
+      const result = await handlers['files:open-file']({}, '/home/example/report.pdf');
       expect(result.success).toBe(false);
       expect(result.errorCode).toBe('EXECUTABLE_BLOCKED');
       expect(mockShell.openPath).not.toHaveBeenCalled();
@@ -223,7 +223,7 @@ describe('Shell Handlers', () => {
       const fs = require('fs').promises;
       fs.stat.mockResolvedValueOnce({ isFile: () => true, mode: 0o100755 });
       register();
-      const result = await handlers['files:open-file']({}, '/home/kim/bin/tool');
+      const result = await handlers['files:open-file']({}, '/home/example/bin/tool');
       expect(result.success).toBe(false);
       expect(result.errorCode).toBe('EXECUTABLE_BLOCKED');
       expect(mockShell.openPath).not.toHaveBeenCalled();
@@ -233,9 +233,9 @@ describe('Shell Handlers', () => {
       const fs = require('fs').promises;
       fs.stat.mockResolvedValueOnce({ isFile: () => true, mode: 0o100644 });
       register();
-      const result = await handlers['files:open-file']({}, '/home/kim/notes/README');
+      const result = await handlers['files:open-file']({}, '/home/example/notes/README');
       expect(result.success).toBe(true);
-      expect(mockShell.openPath).toHaveBeenCalledWith('/home/kim/notes/README');
+      expect(mockShell.openPath).toHaveBeenCalledWith('/home/example/notes/README');
     });
   });
 });

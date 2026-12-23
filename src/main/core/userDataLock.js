@@ -437,6 +437,7 @@ module.exports = {
   attachUserDataLockPowerMonitor,
   HEARTBEAT_INTERVAL_MS,
   STALE_HEARTBEAT_MS,
+  hasStaleHeartbeat,
   LOCK_FILENAME,
   STARTUP_GRACE_MS,
   acquireUserDataLock,

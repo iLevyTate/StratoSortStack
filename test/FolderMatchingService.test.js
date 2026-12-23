@@ -68,7 +68,7 @@ describe('FolderMatchingService', () => {
     // symptom; this prune cleans the polluted DB so it can't even surface.
     mockVectorDbService.getAllFolders = jest.fn().mockResolvedValue([
       { id: 'folder:current1', metadata: { folderName: 'Financial' } },
-      { id: 'folder:current2', metadata: { folderName: 'Logos' } },
+      { id: 'folder:current2', metadata: { folderName: 'Brand' } },
       { id: 'folder:phantom1', metadata: { folderName: 'Images' } },
       { id: 'folder:phantom2', metadata: { folderName: 'Documents' } }
     ]);
@@ -242,13 +242,13 @@ describe('FolderMatchingService.matchCategoryToFolder — name matching pipeline
   test('matches via folder keywords when description alone is thin', () => {
     const folders = [
       {
-        name: '3D print',
+        name: 'Prints',
         description: 'maker files',
         keywords: ['stl', 'gcode', '3mf', 'cad']
       },
       { name: 'Uncategorized' }
     ];
-    expect(FolderMatchingService.matchCategoryToFolder('STL CAD Models', folders)).toBe('3D print');
+    expect(FolderMatchingService.matchCategoryToFolder('STL CAD Models', folders)).toBe('Prints');
   });
 });
 
@@ -278,6 +278,28 @@ describe('FolderMatchingService.matchCategoryToFolderWithSuggestion — rich ret
     expect(result.source).toBe('matched'); // routed to Uncategorized intentionally
   });
 
+  test.each(['file', 'Files', 'unknown', 'other', 'misc', 'general', 'uncategorized'])(
+    'does not suggest a new folder for the generic label "%s"',
+    (category) => {
+      const folders = [
+        { name: 'Financial' },
+        { name: 'Inbox', category: 'uncategorized', isDefault: true }
+      ];
+      const result = FolderMatchingService.matchCategoryToFolderWithSuggestion(category, folders);
+      expect(result.folder).toBe('Inbox');
+      expect(result.suggestedNewFolder).toBeNull();
+      expect(result.source).toBe('matched');
+    }
+  );
+
+  test('still suggests a meaningful label next to the generic ones', () => {
+    const folders = [{ name: 'Financial' }, { name: 'Uncategorized' }];
+    expect(
+      FolderMatchingService.matchCategoryToFolderWithSuggestion('marketing', folders)
+        .suggestedNewFolder
+    ).toBe('marketing');
+  });
+
   test('does not suggest a new folder when the raw category IS literally Uncategorized', () => {
     const folders = [{ name: 'Financial' }, { name: 'Uncategorized' }];
     const result = FolderMatchingService.matchCategoryToFolderWithSuggestion(
@@ -285,6 +307,41 @@ describe('FolderMatchingService.matchCategoryToFolderWithSuggestion — rich ret
       folders
     );
     expect(result.suggestedNewFolder).toBeNull();
+  });
+
+  test('routes a missing category to the Uncategorized folder', () => {
+    // A vision model that returned no category used to leave the image
+    // labelled with the generic fallback "image", which is not a folder.
+    const folders = [{ name: 'Invoices' }, { name: 'Uncategorized' }];
+    for (const category of [null, undefined, '', '   ']) {
+      expect(FolderMatchingService.matchCategoryToFolderWithSuggestion(category, folders)).toEqual({
+        folder: 'Uncategorized',
+        suggestedNewFolder: null,
+        source: 'matched'
+      });
+    }
+  });
+
+  test('routes a generic label to the catch-all under whatever name it was given', () => {
+    const folders = [
+      { name: 'Invoices' },
+      { name: 'Inbox', category: 'uncategorized', isDefault: true }
+    ];
+    const result = FolderMatchingService.matchCategoryToFolderWithSuggestion('image', folders);
+    expect(result.folder).toBe('Inbox');
+    expect(result.suggestedNewFolder).toBeNull();
+  });
+
+  test('never hands back a null or generic folder when no catch-all folder exists', () => {
+    const folders = [{ name: 'Invoices' }, { name: 'Notes' }];
+    expect(FolderMatchingService.matchCategoryToFolderWithSuggestion('image', folders)).toEqual({
+      folder: 'Uncategorized',
+      suggestedNewFolder: null,
+      source: 'matched'
+    });
+    expect(FolderMatchingService.matchCategoryToFolderWithSuggestion('marketing', folders)).toEqual(
+      { folder: 'Uncategorized', suggestedNewFolder: 'marketing', source: 'fallback' }
+    );
   });
 
   test('reports no-folders source when smart folders list is empty', () => {
@@ -303,9 +360,11 @@ describe('FolderMatchingService.matchCategoryToFolder — token-subset equivalen
     expect(FolderMatchingService.matchCategoryToFolder('Web Development', folders)).toBe('Web');
   });
 
-  test('maps Trading Engine to an existing Trading folder', () => {
-    const folders = [{ name: 'Trading' }, { name: 'Uncategorized' }];
-    expect(FolderMatchingService.matchCategoryToFolder('Trading Engine', folders)).toBe('Trading');
+  test('maps Markets Analysis to an existing Markets folder', () => {
+    const folders = [{ name: 'Markets' }, { name: 'Uncategorized' }];
+    expect(FolderMatchingService.matchCategoryToFolder('Markets Analysis', folders)).toBe(
+      'Markets'
+    );
   });
 
   test('prefers the longest equivalent folder name when multiple match', () => {

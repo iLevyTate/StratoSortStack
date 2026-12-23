@@ -69,7 +69,7 @@ const FOLDERS = [
     id: 'f-inv',
     name: 'Invoices',
     description: 'Bills and invoices from suppliers',
-    path: '/Users/alex/Library/Invoices'
+    path: '/Users/example/Library/Invoices'
   }
 ];
 
@@ -150,8 +150,8 @@ describe('useAnalysis with Smart Folder definitions', () => {
   }
 
   const files = [
-    { path: '/Users/alex/Inbox/a.pdf', name: 'a.pdf' },
-    { path: '/Users/alex/Inbox/b.pdf', name: 'b.pdf' }
+    { path: '/Users/example/Inbox/a.pdf', name: 'a.pdf' },
+    { path: '/Users/example/Inbox/b.pdf', name: 'b.pdf' }
   ];
 
   test('each result carries the folder definitions it was analyzed under', async () => {

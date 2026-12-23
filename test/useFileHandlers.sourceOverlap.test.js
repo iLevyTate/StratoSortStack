@@ -206,7 +206,7 @@ describe('useFileHandlers: sorting a folder that overlaps a Smart Folder needs a
   let mockShowConfirm;
   let mockRemember;
 
-  const OUT = { id: 'out', name: 'Reports', path: '/Users/alex/Sorted/Reports' };
+  const OUT = { id: 'out', name: 'Reports', path: '/Users/example/Sorted/Reports' };
 
   const createOptions = (overrides = {}) => ({
     selectedFiles: [],
@@ -252,19 +252,19 @@ describe('useFileHandlers: sorting a folder that overlaps a Smart Folder needs a
   });
 
   test.each([
-    ['the Smart Folder itself', '/Users/alex/Sorted/Reports', 'It is also your Smart Folder'],
+    ['the Smart Folder itself', '/Users/example/Sorted/Reports', 'It is also your Smart Folder'],
     [
       'the Smart Folder spelled with a trailing slash',
-      '/Users/alex/Sorted/Reports/',
+      '/Users/example/Sorted/Reports/',
       'It is also your Smart Folder'
     ],
     [
       'the Smart Folder spelled with Windows separators',
-      '\\Users\\alex\\Sorted\\Reports',
+      '\\Users\\example\\Sorted\\Reports',
       'It is also your Smart Folder'
     ],
-    ['a folder inside it', '/Users/alex/Sorted/Reports/2026', 'It is inside your Smart Folder'],
-    ['a folder that holds it', '/Users/alex/Sorted', 'It holds your Smart Folder']
+    ['a folder inside it', '/Users/example/Sorted/Reports/2026', 'It is inside your Smart Folder'],
+    ['a folder that holds it', '/Users/example/Sorted', 'It holds your Smart Folder']
   ])('picking %s asks first and names both folders', async (_label, picked, relation) => {
     mockElectronAPI.files.selectDirectory.mockResolvedValueOnce({ success: true, path: picked });
     mockShowConfirm.mockResolvedValue(true);
@@ -277,7 +277,7 @@ describe('useFileHandlers: sorting a folder that overlaps a Smart Folder needs a
     expect(message).toContain(relation);
     expect(message).toContain('"Reports"');
     if (relation !== 'It is also your Smart Folder') {
-      expect(message).toContain('at /Users/alex/Sorted/Reports');
+      expect(message).toContain('at /Users/example/Sorted/Reports');
     }
     expect(confirmText).toBe('Sort this folder');
     expect(cancelText).toBe('Pick another folder');
@@ -287,7 +287,7 @@ describe('useFileHandlers: sorting a folder that overlaps a Smart Folder needs a
   test('sorting it on purpose is kept on the Smart Folder, so the next pick is not asked', async () => {
     mockElectronAPI.files.selectDirectory.mockResolvedValue({
       success: true,
-      path: '/Users/alex/Sorted/Reports'
+      path: '/Users/example/Sorted/Reports'
     });
     mockShowConfirm.mockResolvedValue(true);
 
@@ -303,20 +303,20 @@ describe('useFileHandlers: sorting a folder that overlaps a Smart Folder needs a
 
   test('"Pick another folder" sorts nothing from that folder and opens the picker again', async () => {
     mockElectronAPI.files.selectDirectory
-      .mockResolvedValueOnce({ success: true, path: '/Users/alex/Sorted/Reports' })
-      .mockResolvedValueOnce({ success: true, path: '/Users/alex/Inbox' });
+      .mockResolvedValueOnce({ success: true, path: '/Users/example/Sorted/Reports' })
+      .mockResolvedValueOnce({ success: true, path: '/Users/example/Inbox' });
     mockShowConfirm.mockResolvedValue(false);
 
     await pick(createOptions());
 
     expect(mockElectronAPI.files.selectDirectory).toHaveBeenCalledTimes(2);
     expect(mockRemember).not.toHaveBeenCalled();
-    expect(addedPaths()).toEqual(['/Users/alex/Inbox/a.csv']);
+    expect(addedPaths()).toEqual(['/Users/example/Inbox/a.csv']);
   });
 
   test('closing the picker after declining sorts nothing', async () => {
     mockElectronAPI.files.selectDirectory
-      .mockResolvedValueOnce({ success: true, path: '/Users/alex/Sorted/Reports' })
+      .mockResolvedValueOnce({ success: true, path: '/Users/example/Sorted/Reports' })
       .mockResolvedValueOnce({ success: false, path: null });
     mockShowConfirm.mockResolvedValue(false);
 
@@ -332,14 +332,14 @@ describe('useFileHandlers: sorting a folder that overlaps a Smart Folder needs a
 
     await act(async () => {
       await result.current.handleFileDrop([
-        { path: '/Users/alex/Sorted/Reports', name: 'Reports' },
-        { path: '/Users/alex/Inbox', name: 'Inbox' }
+        { path: '/Users/example/Sorted/Reports', name: 'Reports' },
+        { path: '/Users/example/Inbox', name: 'Inbox' }
       ]);
     });
 
     expect(mockShowConfirm).toHaveBeenCalledTimes(1);
     expect(mockShowConfirm.mock.calls[0][0].cancelText).toBe('Skip this folder');
-    expect(addedPaths()).toEqual(['/Users/alex/Inbox/a.csv']);
+    expect(addedPaths()).toEqual(['/Users/example/Inbox/a.csv']);
   });
 
   test('two dropped folders inside one Smart Folder ask once', async () => {
@@ -348,8 +348,8 @@ describe('useFileHandlers: sorting a folder that overlaps a Smart Folder needs a
 
     await act(async () => {
       await result.current.handleFileDrop([
-        { path: '/Users/alex/Sorted/Reports/2025', name: '2025' },
-        { path: '/Users/alex/Sorted/Reports/2026', name: '2026' }
+        { path: '/Users/example/Sorted/Reports/2025', name: '2025' },
+        { path: '/Users/example/Sorted/Reports/2026', name: '2026' }
       ]);
     });
 
@@ -359,7 +359,7 @@ describe('useFileHandlers: sorting a folder that overlaps a Smart Folder needs a
   test('a choice that could not be saved still sorts the folder, and says it will ask again', async () => {
     mockElectronAPI.files.selectDirectory.mockResolvedValueOnce({
       success: true,
-      path: '/Users/alex/Sorted/Reports'
+      path: '/Users/example/Sorted/Reports'
     });
     mockShowConfirm.mockResolvedValue(true);
     mockRemember.mockResolvedValue(false);
@@ -378,7 +378,7 @@ describe('useFileHandlers: sorting a folder that overlaps a Smart Folder needs a
   test('a folder that only shares a name prefix is not asked about', async () => {
     mockElectronAPI.files.selectDirectory.mockResolvedValueOnce({
       success: true,
-      path: '/Users/alex/Sorted/Reports 2'
+      path: '/Users/example/Sorted/Reports 2'
     });
 
     await pick(createOptions());

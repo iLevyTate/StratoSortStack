@@ -110,7 +110,7 @@ function createBaseProps(overrides = {}) {
 
 describe('ChatPanel', () => {
   test('prefers cited document answers and strips local paths from rendered assistant text', () => {
-    const sourcePath = 'C:\\Users\\benja\\Documents\\Financial\\budget-spreadsheet-2025-12-23.xlsx';
+    const sourcePath = 'C:\\Users\\example\\Documents\\Finance\\budget.xlsx';
 
     renderWithRedux(
       <ChatPanel
@@ -134,7 +134,7 @@ describe('ChatPanel', () => {
               sources: [
                 {
                   id: 'doc-1',
-                  name: 'budget-spreadsheet-2025-12-23.xlsx',
+                  name: 'budget.xlsx',
                   path: sourcePath,
                   documentType: 'Spreadsheet'
                 }
@@ -146,9 +146,7 @@ describe('ChatPanel', () => {
     );
 
     expect(
-      screen.getByText(
-        "The document is located in 'budget-spreadsheet-2025-12-23.xlsx' and tracks the Q1 2024 budget."
-      )
+      screen.getByText("The document is located in 'budget.xlsx' and tracks the Q1 2024 budget.")
     ).toBeInTheDocument();
     expect(screen.queryByText(sourcePath)).not.toBeInTheDocument();
     expect(

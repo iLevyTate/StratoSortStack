@@ -153,12 +153,12 @@ test.describe('Reanalyze all: embedding outcomes (real models)', () => {
     let names = [];
     if (!USE_PROFILE) {
       workDir = await createTempDir('stratosort-reanalyze-');
-      const folderPath = path.join(workDir, '3D print');
+      const folderPath = path.join(workDir, 'Prints');
       names = await writeLibrary(folderPath);
       const added = await window.evaluate(
         async (p) =>
           window.electronAPI.smartFolders.add({
-            name: '3D print',
+            name: 'Prints',
             path: p,
             description: '3D printer models (STL) and print notes'
           }),

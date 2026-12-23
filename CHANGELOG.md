@@ -12,6 +12,50 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [5.6.0] - 2026-12-22
+
+### Added
+
+- **Import and export Smart Folder setups.** Bring folders in from a CSV file (a template is
+  available to download) or a versioned JSON file, or export your current setup. A preview shows
+  where each folder will go under a base folder you choose, flags conflicts and asks before anything
+  is added, then reports the result for every row. Cloud routing, keys, local IDs and file contents
+  are never imported.
+- **Cloud spend stays current in AI Provider settings.** The month-to-date spend refreshes every 10
+  seconds while the settings are open.
+
+### Fixed
+
+- **Image analysis no longer fills your RAM over a long batch.** The local vision runtime kept a
+  prompt cache of up to 8 GB that never helped, because every image prompt is different. It is now
+  off, so the runtime stays at its normal size.
+- **A search index is never discarded because memory ran out.** If StratoSort cannot load a saved
+  index for lack of memory, it leaves the file and its backup untouched, saves nothing over them for
+  that session and tells you why search is incomplete. A file that really is damaged is still set
+  aside as before.
+- **Analysis stays on the GPU when memory is tight.** When the text model does not fit, StratoSort
+  now keeps part of it on the GPU instead of moving all of it to the CPU, and remembers what fit for
+  a few minutes so reloads are quick.
+- **A stuck vision runtime no longer stalls a batch.** If the graphics driver stops responding and
+  the vision runtime cannot be stopped, the remaining images fail quickly with a message to restart
+  StratoSort (a reboot may be needed) instead of each waiting five minutes, and no second runtime is
+  started on the stuck GPU.
+- When the vision model returns a malformed answer, StratoSort retries the vision model first and
+  loads the text model to repair the answer only if that also fails, so there are fewer model swaps.
+- Images no longer get a category such as "image" that is not one of your Smart Folders; they go to
+  Uncategorized. A label such as "General" is still trusted when you have a folder with that name.
+- Smart Folder import flags invalid Windows path parts in the preview, and a row that fails now
+  shows a readable message instead of replacing the Setup screen.
+- `npm run dev` no longer refuses to start after a crash when Windows has reused the old process ID.
+
+### Changed
+
+- Updated dependencies, including Electron 45.8.2, hono (GHSA-fchq-xxfc-3c5m) and the HTML parser
+  used by tests (GHSA-wp8c-jm64-5g84).
+- Release and signing workflows hide signing identifiers in their logs, and required CI now checks
+  new changes for personal information.
+- Test fixtures, examples and walkthrough media use neutral placeholder data.
+
 ## [5.5.4] - 2026-12-19
 
 ### Fixed
@@ -605,7 +649,7 @@ do on your behalf.
   analysis runs, Reanalyze asks you to wait until it finishes.
 - **On a Mac, analysis no longer pauses before each file** because the app misread how much memory
   was free, and the model setup describes Apple Silicon memory as one pool shared by the processor
-  and graphics, instead of "24 GB of RAM and Apple M4 Pro (18 GB)".
+  and graphics, instead of listing the same memory twice, once as RAM and once as GPU memory.
 - **Model downloads recover by themselves.** A download that cannot pick up where it stopped starts
   over instead of failing every time with "HTTP 416", and resuming a nearly finished download no
   longer asks for room for the whole file.
@@ -621,8 +665,7 @@ do on your behalf.
   and opens Discover for the next files, instead of going back to the Welcome screen.
 - **A zip file is sorted by what it holds.** Every archive was labeled "archive" and so ended up in
   Uncategorized. When most of its files are of one type and that type matches one of your Smart
-  Folders, the archive goes there: a zip of .stl parts goes to your 3D-print folder, if you have
-  one.
+  Folders, the archive goes there: a zip of .stl parts goes to your prints folder, if you have one.
 - **A guess from the file name alone says it is a guess.** When a file's content could not be read
   and it was sorted by its name, the result reported 65-75% confidence, more than a real content
   analysis. It now reports 50%.
@@ -1558,7 +1601,7 @@ analysis-pipeline stability sweep.
 ### Added
 
 - **Smart Folders:** Canonical-equivalent duplicate detector now runs at startup and surfaces
-  pre-existing duplicates (e.g. `Logos` vs `Logos and Graphic Design`) with a one-click resolution
+  pre-existing duplicates (e.g. `Brand` vs `Brand and Visual Design`) with a one-click resolution
   flow (#264). Companion `FOLDER_NAME_EQUIVALENT` IPC error code mirrored client-side in
   `AddSmartFolderModal` (#261).
 - **Smart Folders:** `analysis.suggestedNewFolder` surfaced in `ReadyFileItem` with an inline hint
@@ -2048,7 +2091,8 @@ notes.
 Note: versions before 5.0.0 were released from predecessor repositories whose tags are not part of
 this repository's history, so they are listed without links.
 
-[Unreleased]: https://github.com/iLevyTate/StratoSortStack/compare/v5.5.4...HEAD
+[Unreleased]: https://github.com/iLevyTate/StratoSortStack/compare/v5.6.0...HEAD
+[5.6.0]: https://github.com/iLevyTate/StratoSortStack/compare/v5.5.4...v5.6.0
 [5.5.4]: https://github.com/iLevyTate/StratoSortStack/compare/v5.5.3...v5.5.4
 [5.5.3]: https://github.com/iLevyTate/StratoSortStack/compare/v5.5.2...v5.5.3
 [5.5.2]: https://github.com/iLevyTate/StratoSortStack/compare/v5.5.1...v5.5.2

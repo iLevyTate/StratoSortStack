@@ -8,10 +8,10 @@ import { toFolderKey, toParentFolderKey } from '../src/renderer/utils/canonicalP
 
 describe('toFolderKey', () => {
   test('one Windows folder has one key however it is spelled', () => {
-    const key = toFolderKey('C:\\Users\\Alex\\Strato Input');
-    expect(key).toBe('c:/users/alex/strato input');
-    expect(toFolderKey('c:/users/alex/strato input/')).toBe(key);
-    expect(toFolderKey('C:\\Users\\Alex\\\\Strato Input\\')).toBe(key);
+    const key = toFolderKey('C:\\Users\\Example\\Strato Input');
+    expect(key).toBe('c:/users/example/strato input');
+    expect(toFolderKey('c:/users/example/strato input/')).toBe(key);
+    expect(toFolderKey('C:\\Users\\Example\\\\Strato Input\\')).toBe(key);
   });
 
   test('a POSIX folder keeps its case and loses a trailing slash', () => {
@@ -22,8 +22,8 @@ describe('toFolderKey', () => {
   });
 
   test('a name macOS lists decomposed matches the composed spelling', () => {
-    const composed = '/Users/alex/Caf\u00e9';
-    const decomposed = '/Users/alex/Cafe\u0301';
+    const composed = '/Users/example/Caf\u00e9';
+    const decomposed = '/Users/example/Cafe\u0301';
     expect(decomposed).not.toBe(composed);
     expect(toFolderKey(decomposed)).toBe(toFolderKey(composed));
   });
@@ -42,8 +42,8 @@ describe('toFolderKey', () => {
 
 describe('toParentFolderKey', () => {
   test('is the key of the folder that holds the file', () => {
-    expect(toParentFolderKey('C:\\Users\\Alex\\Strato Input\\report.csv')).toBe(
-      toFolderKey('C:\\Users\\Alex\\Strato Input')
+    expect(toParentFolderKey('C:\\Users\\Example\\Strato Input\\report.csv')).toBe(
+      toFolderKey('C:\\Users\\Example\\Strato Input')
     );
     expect(toParentFolderKey('/Volumes/SSD/Strato Input/report.csv')).toBe(
       toFolderKey('/Volumes/SSD/Strato Input/')
@@ -66,8 +66,8 @@ describe('toParentFolderKey', () => {
   });
 
   test('a decomposed folder name matches the composed folder', () => {
-    expect(toParentFolderKey('/Users/alex/Cafe\u0301/menu.pdf')).toBe(
-      toFolderKey('/Users/alex/Caf\u00e9')
+    expect(toParentFolderKey('/Users/example/Cafe\u0301/menu.pdf')).toBe(
+      toFolderKey('/Users/example/Caf\u00e9')
     );
   });
 

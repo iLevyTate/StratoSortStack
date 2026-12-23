@@ -8,13 +8,13 @@ const {
   NAME_ONLY_MAX_CONFIDENCE
 } = require('../src/main/services/organization/routingDecision');
 
-const A = { id: 'a', name: 'Alpha', path: '/Users/alex/L/Alpha' };
-const B = { id: 'b', name: 'Beta', path: '/Users/alex/L/Beta' };
-const DOCS = { id: 'd', name: 'Documents', path: '/Users/alex/L/Documents' };
+const A = { id: 'a', name: 'Alpha', path: '/Users/example/L/Alpha' };
+const B = { id: 'b', name: 'Beta', path: '/Users/example/L/Beta' };
+const DOCS = { id: 'd', name: 'Documents', path: '/Users/example/L/Documents' };
 const UNC = {
   id: 'u',
   name: 'Uncategorized',
-  path: '/Users/alex/L/Uncategorized',
+  path: '/Users/example/L/Uncategorized',
   isDefault: true
 };
 const FOLDERS = [A, B, UNC];
@@ -34,7 +34,7 @@ const s = (folder, score, source, extra = {}) => ({
 const file = (analysis = {}, name = 'notes.md') => ({
   name,
   extension: name.split('.').pop(),
-  path: `/Users/alex/Downloads/${name}`,
+  path: `/Users/example/Downloads/${name}`,
   analysis
 });
 

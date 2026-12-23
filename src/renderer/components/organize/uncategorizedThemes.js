@@ -78,7 +78,7 @@ function isUsableKey(key) {
 /** @param {string} label */
 function toDisplayName(label) {
   const trimmed = String(label).trim();
-  // Keep the analysis's own casing ("SCANUE", "Brittney"); capitalize a
+  // Keep the analysis's own casing ("ACME", "AcmeProject"); capitalize a
   // lowercase keyword so it reads as a folder name.
   return trimmed === trimmed.toLowerCase()
     ? trimmed.charAt(0).toUpperCase() + trimmed.slice(1)

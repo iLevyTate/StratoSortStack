@@ -666,11 +666,11 @@ describe('Custom Folders', () => {
 
     test('auto-dedupes canonical-equivalent folders on load and persists the cleaned list', async () => {
       const savedFolders = [
-        { id: 'f1', name: 'Logos', path: '/test/Logos', isDefault: false },
+        { id: 'f1', name: 'Brand', path: '/test/Brand', isDefault: false },
         {
           id: 'f2',
-          name: 'Logos and Graphic Design',
-          path: '/test/LogosGD',
+          name: 'Brand and Visual Design',
+          path: '/test/BrandVD',
           isDefault: false
         },
         {
@@ -686,8 +686,8 @@ describe('Custom Folders', () => {
 
       const loaded = await customFolders.loadCustomFolders();
 
-      expect(loaded.some((f) => f.name === 'Logos and Graphic Design')).toBe(true);
-      expect(loaded.some((f) => f.name === 'Logos')).toBe(false);
+      expect(loaded.some((f) => f.name === 'Brand and Visual Design')).toBe(true);
+      expect(loaded.some((f) => f.name === 'Brand')).toBe(false);
       expect(mockSafeWriteFile).toHaveBeenCalled();
 
       const infoCalls = logger.info.mock.calls.filter((call) =>
@@ -1019,21 +1019,21 @@ describe('Custom Folders', () => {
       const folders = [
         {
           id: 'same-id',
-          name: 'Logos',
-          path: 'C:/Users/test/StratoSort/Logos'
+          name: 'Brand',
+          path: 'C:/Users/test/StratoSort/Brand'
         },
         {
           id: 'same-id',
-          name: 'Logos and Graphic Design',
-          path: 'C:/Users/test/StratoSort/Logos'
+          name: 'Brand and Visual Design',
+          path: 'C:/Users/test/StratoSort/Brand'
         },
         { id: 'other', name: 'Financial', path: 'C:/Users/test/StratoSort/Financial' }
       ];
       const { folders: deduped, removedCount } = customFolders.dedupeSmartFoldersOnLoad(folders);
       expect(removedCount).toBe(1);
       expect(deduped).toHaveLength(2);
-      expect(deduped.some((f) => f.name === 'Logos and Graphic Design')).toBe(true);
-      expect(deduped.some((f) => f.name === 'Logos')).toBe(false);
+      expect(deduped.some((f) => f.name === 'Brand and Visual Design')).toBe(true);
+      expect(deduped.some((f) => f.name === 'Brand')).toBe(false);
     });
 
     test('drops category-subject suffix folder when canonical name exists', () => {
@@ -1044,7 +1044,7 @@ describe('Custom Folders', () => {
           name: 'Nature_17803333378895',
           path: 'C:/Users/test/StratoSort/Nature2'
         },
-        { id: 'logos', name: 'Logos', path: 'C:/Users/test/StratoSort/Logos' }
+        { id: 'brand', name: 'Brand', path: 'C:/Users/test/StratoSort/Brand' }
       ];
       const { folders: deduped, removedCount } = customFolders.dedupeSmartFoldersOnLoad(folders);
       expect(removedCount).toBe(1);

@@ -82,23 +82,26 @@ describe('AtomicFileOperations journal recovery', () => {
 
   test('drops a journal naming paths outside the app folders without touching them', async () => {
     // A planted journal: restore over a file elsewhere and delete a folder.
-    await fs.promises.mkdir('/home/kim/Documents/keep', { recursive: true });
-    await fs.promises.writeFile('/home/kim/Documents/keep/a.txt', 'mine', 'utf8');
+    await fs.promises.mkdir('/home/example/Documents/keep', { recursive: true });
+    await fs.promises.writeFile('/home/example/Documents/keep/a.txt', 'mine', 'utf8');
     await fs.promises.mkdir('/tmp/stratosort-backups/tx', { recursive: true });
     await fs.promises.writeFile('/tmp/stratosort-backups/tx/payload', 'attacker', 'utf8');
     const journalPath = await writeJournal('tx-planted', {
       status: 'active',
       startTime: Date.now(),
       backups: [
-        { source: '/home/kim/Documents/keep/a.txt', backup: '/tmp/stratosort-backups/tx/payload' }
+        {
+          source: '/home/example/Documents/keep/a.txt',
+          backup: '/tmp/stratosort-backups/tx/payload'
+        }
       ],
-      createdDestinations: ['/home/kim/Documents/keep']
+      createdDestinations: ['/home/example/Documents/keep']
     });
 
     const result = await ops.recoverFromJournals();
 
     expect(result).toMatchObject({ recovered: 0, errors: 1 });
-    await expect(fs.promises.readFile('/home/kim/Documents/keep/a.txt', 'utf8')).resolves.toBe(
+    await expect(fs.promises.readFile('/home/example/Documents/keep/a.txt', 'utf8')).resolves.toBe(
       'mine'
     );
     await expect(fs.promises.access(journalPath)).rejects.toBeDefined();

@@ -484,7 +484,7 @@ describe('File Selection Handlers', () => {
     test('accepts an archive over the document size limit', async () => {
       mockDialog.showOpenDialog.mockResolvedValueOnce({
         canceled: false,
-        filePaths: ['/selected/Nautilus_all_three.zip']
+        filePaths: ['/selected/models_bundle.zip']
       });
       mockFs.stat.mockResolvedValueOnce({
         isFile: () => true,
@@ -495,7 +495,7 @@ describe('File Selection Handlers', () => {
       const result = await handlers['files:select']({});
 
       expect(result.files).toHaveLength(1);
-      expect(result.files[0].name).toBe('Nautilus_all_three.zip');
+      expect(result.files[0].name).toBe('models_bundle.zip');
     });
 
     test('still skips a document over the document size limit', async () => {
