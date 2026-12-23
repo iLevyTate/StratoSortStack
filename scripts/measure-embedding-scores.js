@@ -116,7 +116,7 @@ const DOCS = [
   {
     label: 'resume.pdf',
     expected: 'Resumes & CVs',
-    text: 'Ben Kennedy PhD AI. Resume and curriculum vitae detailing work experience, education, skills in machine learning and artificial intelligence, and professional accomplishments.'
+    text: 'Alex Example PhD AI. Resume and curriculum vitae detailing work experience, education, skills in machine learning and artificial intelligence, and professional accomplishments.'
   },
   {
     label: 'NDA_Final.pdf',
