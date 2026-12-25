@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-23T08:27:28.642Z",
+  "generatedAt": "2026-12-25T07:16:03.501Z",
   "projectLicense": {
     "riskLevel": "allowed",
     "reason": "Project license is PolyForm Noncommercial 1.0.0 for personal/noncommercial use. Commercial rights are sold separately; third-party dependency obligations remain governed by their own licenses.",
@@ -5650,7 +5650,7 @@
     },
     {
       "packageName": "@duckdb/duckdb-wasm",
-      "version": "1.33.1-dev114.0",
+      "version": "1.33.1-dev136.0",
       "license": "MIT",
       "riskLevel": "allowed",
       "directRuntime": false,
@@ -9611,7 +9611,7 @@
     },
     {
       "packageName": "@swc/helpers",
-      "version": "0.5.23",
+      "version": "0.5.24",
       "license": "Apache-2.0",
       "riskLevel": "allowed",
       "directRuntime": false,
@@ -10672,7 +10672,7 @@
     },
     {
       "packageName": "@uwdata/flechette",
-      "version": "2.8.1",
+      "version": "2.9.0",
       "license": "BSD-3-Clause",
       "riskLevel": "allowed",
       "directRuntime": false,
@@ -10683,7 +10683,7 @@
     },
     {
       "packageName": "@uwdata/mosaic-core",
-      "version": "0.35.1",
+      "version": "0.36.0",
       "license": "BSD-3-Clause",
       "riskLevel": "allowed",
       "directRuntime": false,
@@ -10694,7 +10694,7 @@
     },
     {
       "packageName": "@uwdata/mosaic-sql",
-      "version": "0.35.1",
+      "version": "0.36.0",
       "license": "BSD-3-Clause",
       "riskLevel": "allowed",
       "directRuntime": false,
@@ -11998,8 +11998,7 @@
       "directRuntime": false,
       "directDev": false,
       "lockfileDev": false,
-      "lockfileOptional": false,
-      "bundledRenderer": true
+      "lockfileOptional": false
     },
     {
       "packageName": "call-bound",
@@ -12009,8 +12008,7 @@
       "directRuntime": false,
       "directDev": false,
       "lockfileDev": false,
-      "lockfileOptional": false,
-      "bundledRenderer": true
+      "lockfileOptional": false
     },
     {
       "packageName": "callsites",
@@ -13271,8 +13269,7 @@
       "directRuntime": false,
       "directDev": false,
       "lockfileDev": false,
-      "lockfileOptional": false,
-      "bundledRenderer": true
+      "lockfileOptional": false
     },
     {
       "packageName": "duplexer2",
@@ -13614,8 +13611,7 @@
       "directRuntime": false,
       "directDev": false,
       "lockfileDev": false,
-      "lockfileOptional": false,
-      "bundledRenderer": true
+      "lockfileOptional": false
     },
     {
       "packageName": "es-errors",
@@ -13625,8 +13621,7 @@
       "directRuntime": false,
       "directDev": false,
       "lockfileDev": false,
-      "lockfileOptional": false,
-      "bundledRenderer": true
+      "lockfileOptional": false
     },
     {
       "packageName": "es-iterator-helpers",
@@ -13656,8 +13651,7 @@
       "directRuntime": false,
       "directDev": false,
       "lockfileDev": false,
-      "lockfileOptional": false,
-      "bundledRenderer": true
+      "lockfileOptional": false
     },
     {
       "packageName": "es-set-tostringtag",
@@ -13892,7 +13886,7 @@
     },
     {
       "packageName": "eslint-plugin-jest",
-      "version": "29.18.2",
+      "version": "29.18.3",
       "license": "MIT",
       "riskLevel": "allowed",
       "directRuntime": false,
@@ -14641,8 +14635,7 @@
       "directRuntime": false,
       "directDev": false,
       "lockfileDev": false,
-      "lockfileOptional": false,
-      "bundledRenderer": true
+      "lockfileOptional": false
     },
     {
       "packageName": "function.prototype.name",
@@ -14712,8 +14705,7 @@
       "directRuntime": false,
       "directDev": false,
       "lockfileDev": false,
-      "lockfileOptional": false,
-      "bundledRenderer": true
+      "lockfileOptional": false
     },
     {
       "packageName": "get-package-type",
@@ -14733,8 +14725,7 @@
       "directRuntime": false,
       "directDev": false,
       "lockfileDev": false,
-      "lockfileOptional": false,
-      "bundledRenderer": true
+      "lockfileOptional": false
     },
     {
       "packageName": "get-stream",
@@ -14818,7 +14809,7 @@
     },
     {
       "packageName": "globals",
-      "version": "17.15.0",
+      "version": "17.15.1",
       "license": "MIT",
       "riskLevel": "allowed",
       "directRuntime": false,
@@ -14854,8 +14845,7 @@
       "directRuntime": false,
       "directDev": false,
       "lockfileDev": false,
-      "lockfileOptional": false,
-      "bundledRenderer": true
+      "lockfileOptional": false
     },
     {
       "packageName": "got",
@@ -14926,8 +14916,7 @@
       "directRuntime": false,
       "directDev": false,
       "lockfileDev": false,
-      "lockfileOptional": false,
-      "bundledRenderer": true
+      "lockfileOptional": false
     },
     {
       "packageName": "has-tostringtag",
@@ -14957,8 +14946,7 @@
       "directRuntime": false,
       "directDev": false,
       "lockfileDev": false,
-      "lockfileOptional": false,
-      "bundledRenderer": true
+      "lockfileOptional": false
     },
     {
       "packageName": "he",
@@ -17516,7 +17504,7 @@
     },
     {
       "packageName": "lint-staged",
-      "version": "17.7.0",
+      "version": "17.7.1",
       "license": "MIT",
       "riskLevel": "allowed",
       "directRuntime": false,
@@ -17755,8 +17743,7 @@
       "directRuntime": false,
       "directDev": false,
       "lockfileDev": false,
-      "lockfileOptional": false,
-      "bundledRenderer": true
+      "lockfileOptional": false
     },
     {
       "packageName": "mdn-data",
@@ -17900,7 +17887,7 @@
     },
     {
       "packageName": "minimatch",
-      "version": "11.0.19",
+      "version": "11.0.21",
       "license": "BlueOak-1.0.0",
       "riskLevel": "allowed",
       "directRuntime": true,
@@ -18499,8 +18486,7 @@
       "directRuntime": false,
       "directDev": false,
       "lockfileDev": false,
-      "lockfileOptional": false,
-      "bundledRenderer": true
+      "lockfileOptional": false
     },
     {
       "packageName": "object-is",
@@ -19254,7 +19240,7 @@
     },
     {
       "packageName": "postal-mime",
-      "version": "4.2.1",
+      "version": "4.2.2",
       "license": "MIT-0",
       "riskLevel": "allowed",
       "directRuntime": true,
@@ -19621,8 +19607,7 @@
       "directRuntime": false,
       "directDev": false,
       "lockfileDev": false,
-      "lockfileOptional": false,
-      "bundledRenderer": true
+      "lockfileOptional": false
     },
     {
       "packageName": "querystring-es3",
@@ -19792,7 +19777,7 @@
     },
     {
       "packageName": "react-window",
-      "version": "2.5.6",
+      "version": "2.5.7",
       "license": "MIT",
       "riskLevel": "allowed",
       "directRuntime": false,
@@ -20134,7 +20119,7 @@
     },
     {
       "packageName": "rimraf",
-      "version": "6.1.5",
+      "version": "6.1.6",
       "license": "BlueOak-1.0.0",
       "riskLevel": "allowed",
       "directRuntime": false,
@@ -20541,8 +20526,7 @@
       "directRuntime": false,
       "directDev": false,
       "lockfileDev": false,
-      "lockfileOptional": false,
-      "bundledRenderer": true
+      "lockfileOptional": false
     },
     {
       "packageName": "side-channel-list",
@@ -20552,8 +20536,7 @@
       "directRuntime": false,
       "directDev": false,
       "lockfileDev": false,
-      "lockfileOptional": false,
-      "bundledRenderer": true
+      "lockfileOptional": false
     },
     {
       "packageName": "side-channel-map",
@@ -20563,8 +20546,7 @@
       "directRuntime": false,
       "directDev": false,
       "lockfileDev": false,
-      "lockfileOptional": false,
-      "bundledRenderer": true
+      "lockfileOptional": false
     },
     {
       "packageName": "side-channel-weakmap",
@@ -20574,8 +20556,7 @@
       "directRuntime": false,
       "directDev": false,
       "lockfileDev": false,
-      "lockfileOptional": false,
-      "bundledRenderer": true
+      "lockfileOptional": false
     },
     {
       "packageName": "signal-exit",
@@ -21231,7 +21212,7 @@
     },
     {
       "packageName": "tar",
-      "version": "8.1.10",
+      "version": "8.1.12",
       "license": "BlueOak-1.0.0",
       "riskLevel": "allowed",
       "directRuntime": true,
@@ -22163,7 +22144,7 @@
     },
     {
       "packageName": "webpack",
-      "version": "5.114.1",
+      "version": "5.114.2",
       "license": "MIT",
       "riskLevel": "allowed",
       "directRuntime": false,

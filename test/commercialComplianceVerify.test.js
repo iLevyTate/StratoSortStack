@@ -221,16 +221,32 @@ describe('bundled renderer dependency closure', () => {
     expect(bundled.sort()).toEqual(expected.sort());
   });
 
-  test('the production license report includes the installed Lucide renderer package', () => {
-    const inventory = jest.requireActual('../docs/commercial-use-inventory.json');
-    const lucide = jest.requireActual('lucide-react/package.json');
-    const { packages } = buildProductionLicenses(inventory);
+  test.each(['lucide-react', 'react-window', '@uwdata/mosaic-core', '@uwdata/mosaic-sql'])(
+    'the production license report includes the installed %s renderer package',
+    (name) => {
+      const inventory = jest.requireActual('../docs/commercial-use-inventory.json');
+      const installed = jest.requireActual(`../node_modules/${name}/package.json`);
+      const { packages } = buildProductionLicenses(inventory);
 
-    expect(packages[`${lucide.name}@${lucide.version}`]).toMatchObject({
-      license: lucide.license,
-      bundledRenderer: true
-    });
-  });
+      expect(packages[`${installed.name}@${installed.version}`]).toMatchObject({
+        license: installed.license,
+        bundledRenderer: true
+      });
+    }
+  );
+
+  test.each(['minimatch', 'postal-mime', 'tar'])(
+    'the production license report tracks the installed %s runtime package',
+    (name) => {
+      const inventory = jest.requireActual('../docs/commercial-use-inventory.json');
+      const installed = jest.requireActual(`${name}/package.json`);
+      const { packages } = buildProductionLicenses(inventory);
+      const entry = packages[`${installed.name}@${installed.version}`];
+
+      expect(entry).toMatchObject({ license: installed.license });
+      expect(entry).not.toHaveProperty('bundledRenderer');
+    }
+  );
 
   test('production license report ships runtime rows plus the bundled closure only', () => {
     const report = {
