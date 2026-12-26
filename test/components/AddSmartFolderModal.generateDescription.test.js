@@ -117,7 +117,7 @@ describe('AddSmartFolderModal — Generate with AI feedback', () => {
     });
     expect(screen.getByRole('button', { name: /Generating description/i })).toBeInTheDocument();
     expect(screen.getByRole('status')).toHaveTextContent(
-      /Generating description from your folder name/i
+      /Writing a description from the folder name, its files and your other folders/i
     );
 
     // Phase 3: at 15s the long-wait banner explains slow-hardware reality
@@ -218,5 +218,89 @@ describe('AddSmartFolderModal — Generate with AI feedback', () => {
     );
 
     expect(screen.getByRole('status')).toHaveTextContent(/AI took too long/i);
+  });
+});
+
+describe('AddSmartFolderModal — AI adds to a typed description', () => {
+  beforeEach(() => {
+    jest.clearAllMocks();
+    mockGetDocumentsPath.mockResolvedValue('C:\\Users\\Test\\Documents');
+  });
+
+  function typeFolder(name, description) {
+    fireEvent.change(screen.getByLabelText(/Folder Name/i), { target: { value: name } });
+    fireEvent.change(screen.getByPlaceholderText(/Describe what types of files/i), {
+      target: { value: description }
+    });
+  }
+
+  test('with words in the box, the button adds a sentence after them', async () => {
+    mockGenerateDescription.mockResolvedValueOnce({
+      success: true,
+      description: 'Any .stl or .3mf file. Includes renders and photos of printed parts.',
+      addition: 'Includes renders and photos of printed parts.'
+    });
+    const { showNotification } = renderModal({
+      existingFolders: [{ name: 'Brand', description: 'Brand files' }]
+    });
+    typeFolder('Prints', 'Any .stl or .3mf file');
+
+    fireEvent.click(screen.getByRole('button', { name: /Add to it with AI/i }));
+
+    await waitFor(() =>
+      expect(screen.getByPlaceholderText(/Describe what types of files/i).value).toBe(
+        'Any .stl or .3mf file. Includes renders and photos of printed parts.'
+      )
+    );
+    expect(mockGenerateDescription).toHaveBeenCalledWith('Prints', {
+      folderPath: '',
+      description: 'Any .stl or .3mf file',
+      otherFolders: [{ name: 'Brand', description: 'Brand files' }]
+    });
+    expect(showNotification).toHaveBeenCalledWith('Added to your description', 'success');
+  });
+
+  test('words typed while the AI works are kept, and a whole description is not applied', async () => {
+    const pending = deferred();
+    mockGenerateDescription.mockReturnValueOnce(pending.promise);
+    const { showNotification } = renderModal();
+    typeFolder('Invoices', '');
+
+    fireEvent.click(screen.getByRole('button', { name: /Generate with AI/i }));
+    fireEvent.change(screen.getByPlaceholderText(/Describe what types of files/i), {
+      target: { value: 'Supplier bills' }
+    });
+    await act(async () => {
+      pending.resolve({ success: true, description: 'Invoices from suppliers.' });
+    });
+
+    expect(screen.getByPlaceholderText(/Describe what types of files/i).value).toBe(
+      'Supplier bills'
+    );
+    expect(showNotification).toHaveBeenCalledWith(
+      'You typed a description while the AI worked, so it was kept',
+      'info'
+    );
+  });
+
+  test('when the AI cannot add, the typed words stay as they are', async () => {
+    mockGenerateDescription.mockResolvedValueOnce({
+      success: false,
+      error: 'The AI is unavailable, so your description was left as it is.'
+    });
+    const { showNotification } = renderModal();
+    typeFolder('Invoices', 'Supplier bills and invoices');
+
+    fireEvent.click(screen.getByRole('button', { name: /Add to it with AI/i }));
+
+    await waitFor(() =>
+      expect(showNotification).toHaveBeenCalledWith(
+        'The AI is unavailable, so your description was left as it is.',
+        'error'
+      )
+    );
+    expect(screen.getByPlaceholderText(/Describe what types of files/i).value).toBe(
+      'Supplier bills and invoices'
+    );
   });
 });

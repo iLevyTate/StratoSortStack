@@ -24,7 +24,11 @@ import { selectRedactPaths } from '../../store/selectors';
 import { filesIpc, smartFoldersIpc } from '../../services/ipc';
 import SmartFolderAIOverrideField from './SmartFolderAIOverrideField';
 import { isUncategorizedBucket } from '../../utils/smartFolderDestinations';
-import { checkFolderDescription } from '../../../shared/smartFolderDescriptionCheck';
+import {
+  checkFolderDescription,
+  isPlaceholderDescription,
+  appendToDescription
+} from '../../../shared/smartFolderDescriptionCheck';
 
 const NO_FOLDERS = [];
 
@@ -65,6 +69,11 @@ const SmartFolderItem = memo(function SmartFolderItem({
     [draftName, draftDescription, smartFolders, folder.id]
   );
   const firstDescriptionIssue = descriptionIssues[0]?.message || null;
+  // With words of the user's own in the box, the AI button adds to them.
+  const hasOwnDescription = !isPlaceholderDescription(draftName, draftDescription);
+  const generateLabel = hasOwnDescription
+    ? 'Add to description with AI'
+    : 'Generate description with AI';
   const [hasMounted, setHasMounted] = useState(false);
   const [isGeneratingDescription, setIsGeneratingDescription] = useState(false);
   // 'loading' for first 3s of a description-gen call (cold LLM init can run
@@ -131,16 +140,21 @@ const SmartFolderItem = memo(function SmartFolderItem({
           <Text variant="tiny" className="truncate">
             {displayPath}
           </Text>
-          {firstDescriptionIssue && (
-            <Text
-              variant="tiny"
-              className="truncate text-stratosort-warning"
-              title={firstDescriptionIssue}
-            >
-              {firstDescriptionIssue}
-            </Text>
-          )}
         </div>
+        {/* A marker, not a line of text: a third line read like the
+            description and made this card taller than its neighbours. The
+            full warning shows on hover, to screen readers, and in the
+            expanded card. */}
+        {firstDescriptionIssue && (
+          <span
+            role="img"
+            aria-label={`Description tip: ${firstDescriptionIssue}`}
+            title={firstDescriptionIssue}
+            className="text-stratosort-warning shrink-0"
+          >
+            <Info className="w-4 h-4" aria-hidden="true" />
+          </span>
+        )}
         <ChevronDown className="w-4 h-4 text-system-gray-400 shrink-0" />
       </Card>
     );
@@ -247,16 +261,34 @@ const SmartFolderItem = memo(function SmartFolderItem({
               if (genPhaseTimerRef.current) clearTimeout(genPhaseTimerRef.current);
               genPhaseTimerRef.current = setTimeout(() => setGenPhase('generating'), 3000);
               try {
-                const result = await smartFoldersIpc.generateDescription(folderName);
+                const sentDescription = editingFolder?.description || '';
+                const result = await smartFoldersIpc.generateDescription(folderName, {
+                  folderPath: editingFolder?.path,
+                  description: sentDescription,
+                  otherFolders: smartFolders.filter((other) => other && other.id !== folder.id)
+                });
                 if (result?.success && result.description) {
                   setEditingFolder((prev) => {
                     if (prev?.id !== targetFolderId) return prev;
+                    const current = prev?.description || '';
+                    // Added to the user's words: after whatever is there now.
+                    if (result.addition) {
+                      return {
+                        ...(prev || folder),
+                        description: appendToDescription(current, result.addition)
+                      };
+                    }
+                    // Words typed while the AI worked are never overwritten.
+                    if (current.trim() !== sentDescription.trim()) return prev;
                     return {
                       ...(prev || folder),
                       description: result.description
                     };
                   });
-                  addNotification?.('Description generated', 'success');
+                  addNotification?.(
+                    result.addition ? 'Added to your description' : 'Description generated',
+                    'success'
+                  );
                 } else {
                   addNotification?.(result?.error || 'Failed to generate description', 'error');
                 }
@@ -283,14 +315,14 @@ const SmartFolderItem = memo(function SmartFolderItem({
             className="absolute right-2 top-2 h-7 w-7 text-system-gray-400 hover:text-stratosort-blue hover:bg-stratosort-blue/10"
             title={
               !isGeneratingDescription
-                ? 'Generate description with AI'
+                ? generateLabel
                 : genPhase === 'loading'
                   ? 'Loading model…'
                   : 'Generating description…'
             }
             aria-label={
               !isGeneratingDescription
-                ? 'Generate description with AI'
+                ? generateLabel
                 : genPhase === 'loading'
                   ? 'Loading model'
                   : 'Generating description'
@@ -303,7 +335,7 @@ const SmartFolderItem = memo(function SmartFolderItem({
           <div
             id={descriptionHintsId}
             aria-live="polite"
-            className="border-amber-200 bg-amber-50 text-amber-800 flex items-start gap-compact rounded-md border px-3 py-2 text-xs"
+            className="border-stratosort-warning/30 bg-stratosort-warning/10 text-stratosort-warning flex items-start gap-compact rounded-md border px-3 py-2 text-xs"
           >
             <Info className="mt-0.5 h-3.5 w-3.5 flex-shrink-0" aria-hidden="true" />
             <ul className="leading-relaxed flex flex-col gap-1">
@@ -385,10 +417,13 @@ const SmartFolderItem = memo(function SmartFolderItem({
           <Text variant="small">{folder.description}</Text>
         </div>
       )}
+      {/* The editor's hint box: Text's own grey wins over a colour class
+          added to it, so a warning there looked like plain description. */}
       {firstDescriptionIssue && (
-        <Text variant="tiny" className="text-stratosort-warning">
-          {firstDescriptionIssue}
-        </Text>
+        <div className="border-stratosort-warning/30 bg-stratosort-warning/10 text-stratosort-warning flex items-start gap-compact rounded-md border px-3 py-2 text-xs">
+          <Info className="mt-0.5 h-3.5 w-3.5 flex-shrink-0" aria-hidden="true" />
+          <span className="leading-relaxed">{firstDescriptionIssue}</span>
+        </div>
       )}
 
       <div className="flex items-center justify-between border-t border-border-soft/50 mt-auto pt-3">

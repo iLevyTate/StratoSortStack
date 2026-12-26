@@ -12,6 +12,23 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Changed
+
+- **Smart Folder descriptions are written against your other folders.** The description button now
+  reads the names of the files already in the folder and your other Smart Folders' descriptions. It
+  says what the files are about, and adds a short "Not …" clause when another folder covers a
+  similar subject. Generated descriptions stay within the 300 characters the AI reads.
+- **The AI adds to a description you started instead of replacing it.** With your own words in the
+  box, the button reads **Add to it with AI** and puts one sentence after them. Words you type while
+  it works are kept, and when the AI is unavailable your text is left as it is rather than swapped
+  for a template.
+- The description hints now warn when a description mostly lists file types, such as "Any .wav,
+  .flac or .mp3 file". Files are matched by what they are about, so a render, photo or PDF of the
+  same subject would not match. Extensions still help, after a few words about the subject.
+- A collapsed Smart Folder card marks a description tip with a small warning icon (the tip shows on
+  hover) instead of a third line that read like the description and made the card taller. Expanded
+  cards and the description hints use the theme's warning colour, which also reads in dark mode.
+
 ### Fixed
 
 - **Cloud image analysis no longer stops partway through its answer.** Cloud requests now allow a

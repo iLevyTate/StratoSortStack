@@ -69,6 +69,29 @@ describe('ipc services', () => {
     expect(smartFoldersIpc.delete('1')).toEqual({ success: true });
     expect(smartFoldersIpc.resetToDefaults()).toEqual({ success: true });
     await expect(smartFoldersIpc.generateDescription('Folder')).resolves.toBe('desc');
+    expect(api.smartFolders.generateDescription).toHaveBeenLastCalledWith('Folder');
+  });
+
+  test('smartFoldersIpc.generateDescription sends the folder path and other folders', async () => {
+    const api = { smartFolders: { generateDescription: jest.fn(() => 'desc') } };
+    requireElectronAPI.mockReturnValue(api);
+
+    await smartFoldersIpc.generateDescription('Prints', {
+      folderPath: ' C:\\Prints ',
+      otherFolders: [
+        { id: '1', name: 'Brand', description: 'Brand files', path: 'C:\\Brand' },
+        { id: '2', name: 'Misc' },
+        { id: '3', name: '   ' }
+      ]
+    });
+
+    expect(api.smartFolders.generateDescription).toHaveBeenCalledWith('Prints', {
+      folderPath: 'C:\\Prints',
+      otherFolders: [
+        { name: 'Brand', description: 'Brand files' },
+        { name: 'Misc', description: '' }
+      ]
+    });
   });
 
   test('smartFoldersIpc.generateDescription resolves timeout response when request hangs', async () => {
