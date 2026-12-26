@@ -43,8 +43,8 @@ jest.mock('../src/main/llamaUtils', () => ({
 const { create, insert } = require('@orama/orama');
 const { OramaVectorService } = require('../src/main/services/OramaVectorService');
 
-const FILE_A = 'file:C:\\Users\\alex\\Documents\\report.pdf';
-const FILE_B = 'file:C:\\Users\\alex\\Documents\\invoice.pdf';
+const FILE_A = 'file:C:\\Users\\example\\Documents\\report.pdf';
+const FILE_B = 'file:C:\\Users\\example\\Documents\\invoice.pdf';
 const FOLDER_HITS = [{ id: 'finance', score: 0.6, metadata: { folderName: 'Finance' } }];
 
 /** @param {Record<string, (number[] | null)[]>} chunksByFile vectors kept beside the index, per file */
@@ -116,7 +116,7 @@ describe('OramaVectorService.queryFoldersByFileText', () => {
 
     expect(await service.queryFoldersByFileText(FILE_A)).toEqual([]);
     expect(
-      await service.queryFoldersByFileText('file:C:\\Users\\alex\\Documents\\absent.pdf')
+      await service.queryFoldersByFileText('file:C:\\Users\\example\\Documents\\absent.pdf')
     ).toEqual([]);
     expect(service.queryFoldersByEmbedding).not.toHaveBeenCalled();
   });

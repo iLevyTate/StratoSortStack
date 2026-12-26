@@ -17,7 +17,7 @@ jest.mock('../src/shared/logger', () => {
 });
 
 jest.mock('electron', () => ({
-  app: { getPath: jest.fn().mockReturnValue('/Users/alex/Documents') }
+  app: { getPath: jest.fn().mockReturnValue('/Users/example/Documents') }
 }));
 
 const mockFs = {
@@ -47,16 +47,16 @@ const {
 const UNCATEGORIZED = {
   id: 'u',
   name: 'Uncategorized',
-  path: '/Users/alex/Library/Uncategorized',
+  path: '/Users/example/Library/Uncategorized',
   isDefault: true
 };
-const SEO_DATA = { id: 's', name: 'SEO data', path: '/Users/alex/Library/SEO data' };
+const SEO_DATA = { id: 's', name: 'SEO data', path: '/Users/example/Library/SEO data' };
 const FOLDERS = [SEO_DATA, UNCATEGORIZED];
 
 const REPORT = {
   name: 'state-of-local-ai.md',
   extension: 'md',
-  path: '/Users/alex/Downloads/state-of-local-ai.md',
+  path: '/Users/example/Downloads/state-of-local-ai.md',
   analysis: { category: 'SEO data', confidence: 90 }
 };
 
@@ -92,7 +92,7 @@ describe('processFilesIndividually', () => {
     await processFilesIndividually(
       [REPORT],
       FOLDERS,
-      { confidenceThreshold: 0.1, defaultLocation: '/Users/alex/Library' },
+      { confidenceThreshold: 0.1, defaultLocation: '/Users/example/Library' },
       results,
       service
     );
@@ -111,7 +111,7 @@ describe('processFilesIndividually', () => {
     await processFilesIndividually(
       [REPORT],
       [SEO_DATA],
-      { confidenceThreshold: 0, defaultLocation: '/Users/alex/Library' },
+      { confidenceThreshold: 0, defaultLocation: '/Users/example/Library' },
       results,
       service
     );
@@ -128,9 +128,9 @@ describe('processBatchResults', () => {
     const confident = {
       ...REPORT,
       name: 'rankings.csv',
-      path: '/Users/alex/Downloads/rankings.csv'
+      path: '/Users/example/Downloads/rankings.csv'
     };
-    const orphan = { ...REPORT, name: 'notes.md', path: '/Users/alex/Downloads/notes.md' };
+    const orphan = { ...REPORT, name: 'notes.md', path: '/Users/example/Downloads/notes.md' };
     const batch = {
       success: true,
       groups: [
@@ -168,7 +168,7 @@ describe('processBatchResults', () => {
     processBatchResults(
       batch,
       [REPORT, confident, orphan],
-      { confidenceThreshold: 0.5, defaultLocation: '/Users/alex/Library' },
+      { confidenceThreshold: 0.5, defaultLocation: '/Users/example/Library' },
       results,
       FOLDERS
     );
@@ -182,7 +182,11 @@ describe('processBatchResults', () => {
 
 describe('batchOrganize', () => {
   test('never auto-approves a needs-review file inside a confident group', async () => {
-    const other = { ...REPORT, name: 'rankings.csv', path: '/Users/alex/Downloads/rankings.csv' };
+    const other = {
+      ...REPORT,
+      name: 'rankings.csv',
+      path: '/Users/example/Downloads/rankings.csv'
+    };
     const service = {
       getBatchSuggestions: jest.fn().mockResolvedValue({
         success: true,
@@ -197,21 +201,21 @@ describe('batchOrganize', () => {
             ]
           }
         ],
-        unassigned: [{ ...REPORT, path: '/Users/alex/Downloads/notes.md', needsReview: true }]
+        unassigned: [{ ...REPORT, path: '/Users/example/Downloads/notes.md', needsReview: true }]
       })
     };
 
     const result = await batchOrganize(
       [REPORT, other],
       FOLDERS,
-      { confidenceThreshold: 0.5, defaultLocation: '/Users/alex/Library' },
+      { confidenceThreshold: 0.5, defaultLocation: '/Users/example/Library' },
       service
     );
 
     expect(result.operations.map((op) => op.source)).toEqual([other.path]);
     const held = result.skipped.filter((s) => s.reason === 'Needs review');
     expect(held.flatMap((s) => s.files.map((f) => f.path)).sort()).toEqual(
-      ['/Users/alex/Downloads/notes.md', REPORT.path].sort()
+      ['/Users/example/Downloads/notes.md', REPORT.path].sort()
     );
   });
 });
@@ -221,9 +225,9 @@ describe('processNewFile (download watcher)', () => {
     const service = { getSuggestionsForFile: jest.fn().mockResolvedValue(reviewSuggestion()) };
 
     const result = await processNewFile(
-      '/Users/alex/Downloads/state-of-local-ai.md',
+      '/Users/example/Downloads/state-of-local-ai.md',
       FOLDERS,
-      { autoOrganizeEnabled: true, confidenceThreshold: 0.1, defaultLocation: '/Users/alex' },
+      { autoOrganizeEnabled: true, confidenceThreshold: 0.1, defaultLocation: '/Users/example' },
       service
     );
 
@@ -242,9 +246,9 @@ describe('processNewFile (download watcher)', () => {
     };
 
     const result = await processNewFile(
-      '/Users/alex/Downloads/state-of-local-ai.md',
+      '/Users/example/Downloads/state-of-local-ai.md',
       [SEO_DATA],
-      { autoOrganizeEnabled: true, confidenceThreshold: 0.1, defaultLocation: '/Users/alex' },
+      { autoOrganizeEnabled: true, confidenceThreshold: 0.1, defaultLocation: '/Users/example' },
       service
     );
 

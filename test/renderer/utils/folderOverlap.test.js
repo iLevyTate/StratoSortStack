@@ -162,17 +162,17 @@ describe('describeSourceOverlap and sourceOverlapMessage', () => {
 });
 
 describe('the question before sorting a folder that overlaps a Smart Folder', () => {
-  const reports = { id: 'r', name: 'Reports', path: 'C:\\Users\\Alex\\Sorted\\Reports' };
+  const reports = { id: 'r', name: 'Reports', path: 'C:\\Users\\Example\\Sorted\\Reports' };
 
   test('the same folder in another case, slashes and a trailing slash still asks', () => {
-    const result = describeSourceOverlap('c:/users/alex/sorted/reports/', [reports], CI);
+    const result = describeSourceOverlap('c:/users/example/sorted/reports/', [reports], CI);
     expect(result).toEqual({ kind: 'is', folder: reports });
     expect(foldersToConfirm(result)).toEqual([reports]);
   });
 
   test('a decomposed macOS spelling of the Smart Folder still asks', () => {
-    const cafe = { id: 'c', name: 'Café', path: '/Users/alex/Caf\u00e9' };
-    const result = describeSourceOverlap('/Users/alex/Cafe\u0301', [cafe], CS);
+    const cafe = { id: 'c', name: 'Café', path: '/Users/example/Caf\u00e9' };
+    const result = describeSourceOverlap('/Users/example/Cafe\u0301', [cafe], CS);
     expect(result?.kind).toBe('is');
     expect(foldersToConfirm(result)).toEqual([cafe]);
   });

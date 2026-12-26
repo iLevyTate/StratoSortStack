@@ -127,7 +127,7 @@ describe('AnalysisRunProvider', () => {
     // analyzeFiles is the run's, behind the sample offer (useSampleRun),
     // which lets a small batch straight through.
     mockAnalyzeFiles.mockResolvedValueOnce({ started: true });
-    const files = [{ path: '/Users/alex/in/a.pdf', name: 'a.pdf' }];
+    const files = [{ path: '/Users/example/in/a.pdf', name: 'a.pdf' }];
     await act(async () => {
       await seen.analyzeFiles(files);
     });

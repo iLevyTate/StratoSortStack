@@ -867,7 +867,7 @@ async function handleSmartFoldersAdd(
           errorCode: ERROR_CODES.FOLDER_ALREADY_EXISTS
         };
 
-      // Canonical-name dedup: catch "Logos and Graphic Design" when "Logos"
+      // Canonical-name dedup: catch "Brand and Visual Design" when "Brand"
       // exists, "Marketing Materials" when "Marketing" exists, etc. The
       // analysis pipeline kept producing both names and the embedding matcher
       // flip-flopped between them. Surface as a distinct error code so the UI

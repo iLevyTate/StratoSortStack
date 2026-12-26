@@ -14,6 +14,8 @@ jest.mock('fs', () => ({
 }));
 
 jest.mock('../src/shared/performanceConstants', () => ({
+  // The rest (CONCURRENCY etc.) is read when FolderMatchingService loads.
+  ...jest.requireActual('../src/shared/performanceConstants'),
   THRESHOLDS: {
     FOLDER_MATCH_CONFIDENCE: 0.75,
     FOLDER_MATCH_UNMATCHED_CATEGORY_FLOOR: 0.8
@@ -635,7 +637,7 @@ describe('semanticFolderMatcher', () => {
     };
     container.tryResolve.mockReturnValueOnce(vectorDb).mockReturnValueOnce(matcher);
 
-    const analysis = { category: 'Logos and Graphic Design', confidence: 50 };
+    const analysis = { category: 'Brand and Visual Design', confidence: 50 };
     await applySemanticFolderMatching({
       analysis,
       filePath: 'C:\\bunny-carpet.jpg',
@@ -643,12 +645,12 @@ describe('semanticFolderMatcher', () => {
       fileExtension: '.jpg',
       type: 'image',
       smartFolders: [
-        { name: 'Logos and Graphic Design', path: 'C:\\Sorted\\Logos and Graphic Design' },
+        { name: 'Brand and Visual Design', path: 'C:\\Sorted\\Brand and Visual Design' },
         { name: 'Uncategorized', path: 'C:\\Sorted\\Uncategorized' }
       ]
     });
 
-    expect(analysis.category).toBe('Logos and Graphic Design');
+    expect(analysis.category).toBe('Brand and Visual Design');
     expect(analysis.categorySource).not.toBe('embedding_override');
     expect(analysis.suggestedFolder).toBeUndefined();
     // Full candidate list (including phantom) preserved for debug surface
@@ -757,6 +759,68 @@ describe('semanticFolderMatcher', () => {
     expect(analysis.category).toBe('Financial');
     expect(analysis.categorySource).toBe('embedding_override');
     expect(analysis.suggestedNewFolder).toBeUndefined();
+  });
+
+  describe('the category handed to the vector index when no override fires', () => {
+    const smartFolders = [
+      { name: 'Invoices', path: 'C:\\Sorted\\Invoices' },
+      { name: 'Uncategorized', path: 'C:\\Sorted\\Uncategorized' }
+    ];
+    /** @param {Record<string, any>} analysis */
+    const runImage = async (analysis) => {
+      container.tryResolve.mockReturnValueOnce({ initialize: jest.fn() }).mockReturnValueOnce({
+        embeddingCache: { initialized: true },
+        initialize: jest.fn(),
+        batchUpsertFolders: jest.fn().mockResolvedValue({ count: 1 }),
+        embedText: jest.fn().mockResolvedValue({ vector: [1, 2, 3], model: 'm' }),
+        // Two folders tied around 0.53.
+        matchVectorToFolders: jest
+          .fn()
+          .mockResolvedValue([{ name: 'Invoices', path: 'C:\\Sorted\\Invoices', score: 0.53 }])
+      });
+      findContainingSmartFolder.mockReturnValue(null);
+      await applySemanticFolderMatching({
+        analysis,
+        filePath: 'C:\\in\\logo.jpeg',
+        fileName: 'logo.jpeg',
+        fileExtension: '.jpeg',
+        type: 'image',
+        smartFolders
+      });
+      return analysis;
+    };
+
+    test('is the Uncategorized folder for a generic label', async () => {
+      const analysis = await runImage({ category: 'image', confidence: 70 });
+      expect(analysis.categorySource).not.toBe('embedding_override');
+      expect(analysis._embeddingForPersistence.meta.category).toBe('Uncategorized');
+      expect(analysis.suggestedNewFolder).toBeUndefined();
+    });
+
+    test.each(['file', 'files', 'unknown', 'other', 'misc', 'general'])(
+      'is the Uncategorized folder for the generic label "%s", with no suggestion',
+      async (category) => {
+        const analysis = await runImage({ category, confidence: 70 });
+        expect(analysis._embeddingForPersistence.meta.category).toBe('Uncategorized');
+        expect(analysis.suggestedNewFolder).toBeUndefined();
+      }
+    );
+
+    test('is the Uncategorized folder for a missing label', async () => {
+      const analysis = await runImage({ category: null, confidence: 70 });
+      expect(analysis._embeddingForPersistence.meta.category).toBe('Uncategorized');
+    });
+
+    test('is the Uncategorized folder for a meaningful label, which stays a suggestion', async () => {
+      const analysis = await runImage({ category: 'marketing', confidence: 70 });
+      expect(analysis._embeddingForPersistence.meta.category).toBe('Uncategorized');
+      expect(analysis.suggestedNewFolder).toBe('marketing');
+    });
+
+    test('is the matched folder for a label that names one', async () => {
+      const analysis = await runImage({ category: 'invoices', confidence: 70 });
+      expect(analysis._embeddingForPersistence.meta.category).toBe('Invoices');
+    });
   });
 
   test('does not surface a new-folder suggestion when LLM category is the literal Uncategorized', async () => {
@@ -930,6 +994,87 @@ describe('semanticFolderMatcher', () => {
 
     expect(analysis.category).toBe('Nature');
     expect(analysis.categorySource).toBe('llm_preserved');
+  });
+
+  describe('a catch-all word as the LLM category', () => {
+    /**
+     * Hybrid routing, LLM confident at 95, and a folder vector (Research,
+     * 0.88) that clears the unmatched floor: it overrides the LLM only when
+     * the LLM category counts as unmatchable.
+     * @param {string} category
+     * @param {any[]} smartFolders
+     * @param {number} researchScore
+     */
+    async function route(category, smartFolders, researchScore = 0.88) {
+      const vectorDb = { initialize: jest.fn().mockResolvedValue(undefined) };
+      stubServices(
+        vectorDb,
+        {
+          embeddingCache: { initialized: true },
+          initialize: jest.fn(),
+          batchUpsertFolders: jest.fn().mockResolvedValue({ count: 1 }),
+          embedText: jest.fn().mockResolvedValue({ vector: [1, 2, 3], model: 'm' }),
+          matchVectorToFolders: jest
+            .fn()
+            .mockResolvedValue([
+              { name: 'Research', path: 'C:\\Sorted\\Research', score: researchScore }
+            ])
+        },
+        'hybrid'
+      );
+      findContainingSmartFolder.mockReturnValue(null);
+      const analysis = { category, confidence: 95 };
+      await applySemanticFolderMatching({
+        analysis,
+        filePath: 'C:\\in\\notes.txt',
+        fileName: 'notes.txt',
+        fileExtension: '.txt',
+        smartFolders
+      });
+      return analysis;
+    }
+
+    test.each([
+      ['General', 'General'],
+      ['Misc', '  misc '],
+      ['Other', 'other']
+    ])(
+      'keeps the LLM answer when a "%s" folder exists by that name',
+      async (folderName, category) => {
+        const analysis = await route(category, [
+          { name: folderName, path: `C:\\Sorted\\${folderName}` },
+          { name: 'Research', path: 'C:\\Sorted\\Research' },
+          { name: 'Uncategorized', path: 'C:\\Sorted\\Uncategorized' }
+        ]);
+        expect(analysis.categorySource).toBe('llm_preserved');
+        expect(analysis.category).toBe(category);
+        expect(analysis._embeddingForPersistence.meta.category).toBe(folderName);
+        expect(analysis.suggestedNewFolder).toBeUndefined();
+      }
+    );
+
+    test('is generic when no folder has that name: Uncategorized, no suggestion', async () => {
+      const analysis = await route(
+        'General',
+        [
+          { name: 'Research', path: 'C:\\Sorted\\Research' },
+          { name: 'Uncategorized', path: 'C:\\Sorted\\Uncategorized' }
+        ],
+        0.53
+      );
+      expect(analysis.categorySource).not.toBe('embedding_override');
+      expect(analysis._embeddingForPersistence.meta.category).toBe('Uncategorized');
+      expect(analysis.suggestedNewFolder).toBeUndefined();
+    });
+
+    test('a file-kind word stays generic even next to a folder of that name, as before', async () => {
+      const analysis = await route('Documents', [
+        { name: 'Documents', path: 'C:\\Sorted\\Documents' },
+        { name: 'Research', path: 'C:\\Sorted\\Research' }
+      ]);
+      expect(analysis.categorySource).toBe('embedding_override');
+      expect(analysis.category).toBe('Research');
+    });
   });
 
   test('embedding-first routing overrides when the LLM folder is absent from vector top-k', async () => {

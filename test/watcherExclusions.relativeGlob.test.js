@@ -94,6 +94,18 @@ describe('watcherExclusions relative folder globs', () => {
     );
   });
 
+  test('an empty extglob in a folder rule names a literal POSIX directory', () => {
+    const rule = 'Archive/?()/**';
+    const settings = { downloadsTriageExclusions: [rule] };
+    const options = { root: '/home/u/Downloads' };
+    const excluded = (name) =>
+      findUserExclusion(`${options.root}/2026/Archive/${name}/notes.txt`, settings, options);
+
+    expect(excluded('?()')).toBe(rule);
+    expect(excluded('x()')).toBeNull();
+    expect(excluded('Review')).toBeNull();
+  });
+
   test('findUserExclusion forwards the root', () => {
     const settings = { downloadsTriageExclusions: ['Archive/**'] };
     expect(

@@ -595,7 +595,7 @@ describe('validationSchemas (Zod path)', () => {
     const organizeInto = (destination) =>
       schemas.fileOperation.safeParse({
         type: 'batch_organize',
-        operations: [{ source: 'C:\\Users\\kim\\Downloads\\a.pdf', destination }]
+        operations: [{ source: 'C:\\Users\\example\\Downloads\\a.pdf', destination }]
       });
 
     afterEach(() => {
@@ -612,7 +612,7 @@ describe('validationSchemas (Zod path)', () => {
       test('accepts a UNC destination in the batchOrganize schema', () => {
         const result = schemas.batchOrganize.safeParse({
           operations: [
-            { source: 'C:\\Users\\kim\\Downloads\\a.pdf', destination: '\\\\NAS\\Docs\\a.pdf' }
+            { source: 'C:\\Users\\example\\Downloads\\a.pdf', destination: '\\\\NAS\\Docs\\a.pdf' }
           ]
         });
         expect(result.success).toBe(true);
@@ -622,13 +622,13 @@ describe('validationSchemas (Zod path)', () => {
         const result = schemas.fileOperation.safeParse({
           type: 'move',
           source: '\\\\NAS\\Docs\\Inbox\\a.pdf',
-          destination: 'C:\\Users\\kim\\Documents\\a.pdf'
+          destination: 'C:\\Users\\example\\Documents\\a.pdf'
         });
         expect(result.success).toBe(true);
       });
 
       test.each([
-        ['a device namespace path', '\\\\?\\C:\\Users\\kim\\a.pdf'],
+        ['a device namespace path', '\\\\?\\C:\\Users\\example\\a.pdf'],
         ['a long-path UNC device form', '\\\\?\\UNC\\NAS\\Docs\\a.pdf'],
         ['a named pipe', '\\\\.\\pipe\\a'],
         ['a server with no share', '\\\\NAS'],
@@ -699,9 +699,9 @@ describe('validationSchemas (Zod path)', () => {
           triageId: 'triage-1',
           action,
           files: [
-            { path: 'C:\\Users\\kim\\Downloads\\a.pdf', size: 10 },
+            { path: 'C:\\Users\\example\\Downloads\\a.pdf', size: 10 },
             {
-              path: 'C:\\Users\\kim\\Downloads\\b.pdf',
+              path: 'C:\\Users\\example\\Downloads\\b.pdf',
               size: 10,
               suggestedFolderPath
             }
@@ -716,7 +716,7 @@ describe('validationSchemas (Zod path)', () => {
       });
 
       test.each([
-        ['a device namespace path', '\\\\?\\C:\\Users\\kim'],
+        ['a device namespace path', '\\\\?\\C:\\Users\\example'],
         ['an administrative share', '\\\\localhost\\C$\\Windows'],
         ['traversal out of the share', '\\\\NAS\\Docs\\..\\..\\Other']
       ])('still rejects %s on Windows', (_label, folder) => {

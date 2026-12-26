@@ -356,14 +356,14 @@ describe('FolderAnalyzer', () => {
     });
 
     test('redirects to existing equivalent folder when proposed name is a token-superset', () => {
-      // Regression: live bug. LLM proposed "Logos and Graphic Design"; user
-      // already had a "Logos" smart folder. Recommender duplicated the folder.
+      // Regression: live bug. LLM proposed "Brand and Visual Design"; user
+      // already had a "Brand" smart folder. Recommender duplicated the folder.
       const file = {
         name: 'logo.png',
         extension: '.png',
-        analysis: { category: 'Logos and Graphic Design', purpose: 'graphic design' }
+        analysis: { category: 'Brand and Visual Design', purpose: 'graphic design' }
       };
-      const existingFolders = [{ name: 'Logos', path: 'C:\\Sorted\\Logos' }];
+      const existingFolders = [{ name: 'Brand', path: 'C:\\Sorted\\Brand' }];
       const getFileTypeCategory = jest.fn();
 
       const result = folderAnalyzer.suggestNewSmartFolder(
@@ -372,11 +372,11 @@ describe('FolderAnalyzer', () => {
         getFileTypeCategory
       );
 
-      expect(result.folder).toBe('Logos');
-      expect(result.path).toBe('C:\\Sorted\\Logos');
+      expect(result.folder).toBe('Brand');
+      expect(result.path).toBe('C:\\Sorted\\Brand');
       expect(result.isNew).toBe(false);
       expect(result.method).toBe('use_existing_equivalent');
-      expect(result.reasoning).toContain('Logos');
+      expect(result.reasoning).toContain('Brand');
     });
 
     test('does NOT redirect when the proposed name exactly matches an existing folder (uses disambiguation path)', () => {

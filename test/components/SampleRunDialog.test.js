@@ -14,7 +14,7 @@ import uiReducer from '../../src/renderer/store/slices/uiSlice';
 import SampleRunDialog from '../../src/renderer/components/discover/SampleRunDialog';
 
 const files = Array.from({ length: 25 }, (_, i) => ({
-  path: `/Users/alex/Inbox/file-${i}.pdf`,
+  path: `/Users/example/Inbox/file-${i}.pdf`,
   name: `file-${i}.pdf`
 }));
 const picked = files.slice(0, 5);

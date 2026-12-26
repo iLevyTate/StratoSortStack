@@ -36,8 +36,8 @@ function renderItem(props) {
     <Provider store={store}>
       <ReadyFileItem
         file={{
-          path: '/x/labcorp-results.pdf',
-          name: 'labcorp-results.pdf',
+          path: '/x/acme-results.pdf',
+          name: 'acme-results.pdf',
           size: 1024,
           analysis: props.analysis
         }}
@@ -59,9 +59,9 @@ describe('ReadyFileItem suggestedNewFolder surfacing', () => {
   test('shows the AI suggestion chip with the suggested folder name', () => {
     renderItem({
       analysis: {
-        suggestedName: 'labcorp-results',
+        suggestedName: 'acme-results',
         category: 'Uncategorized',
-        suggestedNewFolder: 'Labcorp'
+        suggestedNewFolder: 'Acme'
       },
       category: 'Uncategorized',
       smartFolders: [
@@ -72,7 +72,7 @@ describe('ReadyFileItem suggestedNewFolder surfacing', () => {
 
     expect(screen.getByText(/AI suggests a new smart folder/i)).toBeInTheDocument();
     // Surrounding quote characters are smart quotes; match on substring only.
-    expect(screen.getByText(/Labcorp/)).toBeInTheDocument();
+    expect(screen.getByText(/Acme/)).toBeInTheDocument();
     // Built-in catch-all is shown as an automatic fallback label, not as a
     // peer category named "Uncategorized".
     expect(screen.getByRole('combobox', { name: /Category/i })).toHaveTextContent(
@@ -83,15 +83,15 @@ describe('ReadyFileItem suggestedNewFolder surfacing', () => {
   test('hides the chip when the suggested name already exists as a smart folder', () => {
     renderItem({
       analysis: {
-        suggestedName: 'labcorp-results',
-        category: 'Labcorp',
-        suggestedNewFolder: 'Labcorp'
+        suggestedName: 'acme-results',
+        category: 'Acme',
+        suggestedNewFolder: 'Acme'
       },
-      category: 'Labcorp',
-      // Folder named "Labcorp" already exists — the suggestion is redundant.
+      category: 'Acme',
+      // Folder named "Acme" already exists — the suggestion is redundant.
       smartFolders: [
         { id: 'unc', name: 'Uncategorized' },
-        { id: 'lab', name: 'Labcorp' }
+        { id: 'acme', name: 'Acme' }
       ]
     });
 
@@ -111,9 +111,9 @@ describe('ReadyFileItem suggestedNewFolder surfacing', () => {
   test('renders without a Create button when no onCreateSuggestedFolder callback is wired', () => {
     renderItem({
       analysis: {
-        suggestedName: 'labcorp-results',
+        suggestedName: 'acme-results',
         category: 'Uncategorized',
-        suggestedNewFolder: 'Labcorp'
+        suggestedNewFolder: 'Acme'
       },
       category: 'Uncategorized',
       smartFolders: []
@@ -121,23 +121,23 @@ describe('ReadyFileItem suggestedNewFolder surfacing', () => {
 
     expect(screen.getByText(/AI suggests a new smart folder/i)).toBeInTheDocument();
     // Hint chip stays informational when no handler is wired.
-    expect(screen.queryByRole('button', { name: /Create smart folder named Labcorp/i })).toBeNull();
+    expect(screen.queryByRole('button', { name: /Create smart folder named Acme/i })).toBeNull();
   });
 
   test('renders the Create button when onCreateSuggestedFolder is wired', () => {
     const onCreate = jest.fn();
     renderItem({
       analysis: {
-        suggestedName: 'labcorp-results',
+        suggestedName: 'acme-results',
         category: 'Uncategorized',
-        suggestedNewFolder: 'Labcorp'
+        suggestedNewFolder: 'Acme'
       },
       category: 'Uncategorized',
       smartFolders: [],
       onCreateSuggestedFolder: onCreate
     });
 
-    const btn = screen.getByRole('button', { name: /Create smart folder named Labcorp/i });
+    const btn = screen.getByRole('button', { name: /Create smart folder named Acme/i });
     expect(btn).toBeInTheDocument();
   });
 });

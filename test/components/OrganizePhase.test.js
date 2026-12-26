@@ -422,15 +422,15 @@ describe('OrganizePhase premium preflight copy', () => {
       handleOrganizeFiles: jest.fn(),
       organizeConflicts: [
         {
-          destination: '/Users/alex/Exports/search-performance-2026-09-03.xlsx',
+          destination: '/Users/example/Exports/search-performance-2026-09-03.xlsx',
           files: [
             {
               fileName: 'search-performance-2026-09-03.xlsx',
-              sourcePath: '/Users/alex/Inbox/export (1).xlsx'
+              sourcePath: '/Users/example/Inbox/export (1).xlsx'
             },
             {
               fileName: 'search-performance-2026-09-03.xlsx',
-              sourcePath: '/Users/alex/Inbox/export (2).xlsx'
+              sourcePath: '/Users/example/Inbox/export (2).xlsx'
             }
           ]
         }

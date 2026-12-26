@@ -251,7 +251,7 @@ describe('File Pattern Analyzer', () => {
           files: [
             { suggestedNewFolder: 'Finance/Orders' },
             { suggestion: { suggestedNewFolder: 'Finance/Orders' } },
-            { analysis: { suggestedNewFolder: 'Logos' } },
+            { analysis: { suggestedNewFolder: 'Brand' } },
             { analysis: {} } // no theme -> ignored
           ]
         }
@@ -266,9 +266,9 @@ describe('File Pattern Analyzer', () => {
       expect(finance.fileCount).toBe(2);
       expect(finance.suggestion).toContain('Finance/Orders');
       expect(finance.confidence).toBe(0.75);
-      const logos = newFolderRecs.find((r) => r.category === 'Logos');
-      expect(logos).toBeDefined();
-      expect(logos.fileCount).toBe(1);
+      const brand = newFolderRecs.find((r) => r.category === 'Brand');
+      expect(brand).toBeDefined();
+      expect(brand.fileCount).toBe(1);
     });
 
     test('does not recommend new folders when nothing is Uncategorized', () => {
@@ -286,7 +286,7 @@ describe('File Pattern Analyzer', () => {
           files: [
             { suggestedNewFolder: 'Uncategorized' }, // default bucket -> must be skipped
             { suggestedNewFolder: 'uncategorized' }, // case-insensitive -> also skipped
-            { suggestedNewFolder: 'Logos' } // real theme -> kept
+            { suggestedNewFolder: 'Brand' } // real theme -> kept
           ]
         }
       ];
@@ -295,7 +295,7 @@ describe('File Pattern Analyzer', () => {
       const newFolderRecs = result.filter((r) => r.type === 'new_folder_suggestion');
 
       expect(newFolderRecs).toHaveLength(1);
-      expect(newFolderRecs[0].category).toBe('Logos');
+      expect(newFolderRecs[0].category).toBe('Brand');
       expect(newFolderRecs.some((r) => /uncategorized/i.test(r.category))).toBe(false);
     });
 

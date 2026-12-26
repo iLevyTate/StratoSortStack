@@ -78,11 +78,11 @@ describe('atlasMapUtils', () => {
         kinds: ['file', 'file'],
         folderKeys: ['a', 'b'],
         categoryKeys: ['x', 'y'],
-        clusterKeys: ['Trading algorithms', 'Trading algorithms'],
+        clusterKeys: ['Garden plans', 'Garden plans'],
         tagKeys: ['', '']
       };
       const { categoryIndex, legend } = buildCategories(points, 'topics');
-      expect(legend.map((l) => l.label)).toEqual(['Trading algorithms']);
+      expect(legend.map((l) => l.label)).toEqual(['Garden plans']);
       expect(categoryIndex[0]).toBe(categoryIndex[1]);
     });
 

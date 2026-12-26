@@ -55,7 +55,7 @@ function bootWithUi(ui, { timestamp = Date.now() } = {}) {
       ui,
       files: {
         selectedFiles: [],
-        smartFolders: [{ id: '1', name: 'Invoices', path: '/Users/alex/Invoices' }],
+        smartFolders: [{ id: '1', name: 'Invoices', path: '/Users/example/Invoices' }],
         fileStates: {}
       },
       analysis: { results: [] }

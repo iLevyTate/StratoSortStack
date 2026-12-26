@@ -19,12 +19,12 @@ const {
 
 const POSIX = {
   platform: 'linux',
-  home: '/home/kim',
+  home: '/home/example',
   env: {},
   app: {
     isPackaged: true,
     getPath: (name) =>
-      name === 'userData' ? '/home/kim/.config/StratoSort' : '/home/kim/Downloads'
+      name === 'userData' ? '/home/example/.config/StratoSort' : '/home/example/Downloads'
   }
 };
 
@@ -43,7 +43,7 @@ describe('authorizeSmartFolderRoot', () => {
 
   test('a startup folder is refused without a dialog', async () => {
     const dialog = approvingDialog();
-    const decision = await authorizeSmartFolderRoot('/home/kim/.config/autostart', {
+    const decision = await authorizeSmartFolderRoot('/home/example/.config/autostart', {
       ...POSIX,
       dialog
     });
@@ -54,12 +54,12 @@ describe('authorizeSmartFolderRoot', () => {
   });
 
   test('a folder picked in a dialog this session needs no prompt', async () => {
-    rememberUserChosenLocation('/home/kim/Projects/Taxes', 'linux');
-    expect(isUserChosenLocation('/home/kim/Projects/Taxes', 'linux')).toBe(true);
-    expect(isUserChosenLocation('/home/kim/Projects', 'linux')).toBe(false);
+    rememberUserChosenLocation('/home/example/Projects/Taxes', 'linux');
+    expect(isUserChosenLocation('/home/example/Projects/Taxes', 'linux')).toBe(true);
+    expect(isUserChosenLocation('/home/example/Projects', 'linux')).toBe(false);
 
     const dialog = decliningDialog();
-    const decision = await authorizeSmartFolderRoot('/home/kim/Projects/Taxes', {
+    const decision = await authorizeSmartFolderRoot('/home/example/Projects/Taxes', {
       ...POSIX,
       dialog
     });
@@ -69,16 +69,16 @@ describe('authorizeSmartFolderRoot', () => {
 
   test('a folder under a known root (Documents, an existing Smart Folder) needs no prompt', async () => {
     const dialog = decliningDialog();
-    const underDocuments = await authorizeSmartFolderRoot('/home/kim/Documents/Taxes', {
+    const underDocuments = await authorizeSmartFolderRoot('/home/example/Documents/Taxes', {
       ...POSIX,
       dialog,
-      knownRoots: ['/home/kim/Documents', '/mnt/nas/Sorted']
+      knownRoots: ['/home/example/Documents', '/mnt/nas/Sorted']
     });
     expect(underDocuments).toEqual({ allowed: true, reason: 'known-root' });
     const underSmartFolder = await authorizeSmartFolderRoot('/mnt/nas/Sorted/2025', {
       ...POSIX,
       dialog,
-      knownRoots: ['/home/kim/Documents', '/mnt/nas/Sorted']
+      knownRoots: ['/home/example/Documents', '/mnt/nas/Sorted']
     });
     expect(underSmartFolder).toEqual({ allowed: true, reason: 'known-root' });
     expect(dialog.showMessageBox).not.toHaveBeenCalled();
@@ -86,10 +86,10 @@ describe('authorizeSmartFolderRoot', () => {
 
   test('a sibling of a known root is not under it', async () => {
     const dialog = decliningDialog();
-    const decision = await authorizeSmartFolderRoot('/home/kim/Documents-old', {
+    const decision = await authorizeSmartFolderRoot('/home/example/Documents-old', {
       ...POSIX,
       dialog,
-      knownRoots: ['/home/kim/Documents']
+      knownRoots: ['/home/example/Documents']
     });
     expect(decision.allowed).toBe(false);
     expect(dialog.showMessageBox).toHaveBeenCalledTimes(1);
@@ -97,10 +97,10 @@ describe('authorizeSmartFolderRoot', () => {
 
   test('renaming a Smart Folder beside the one it replaces needs no prompt', async () => {
     const dialog = decliningDialog();
-    const decision = await authorizeSmartFolderRoot('/home/kim/Projects/Taxes 2025', {
+    const decision = await authorizeSmartFolderRoot('/home/example/Projects/Taxes 2025', {
       ...POSIX,
       dialog,
-      sourcePath: '/home/kim/Projects/Taxes'
+      sourcePath: '/home/example/Projects/Taxes'
     });
     expect(decision).toEqual({ allowed: true, reason: 'same-folder' });
     expect(dialog.showMessageBox).not.toHaveBeenCalled();
@@ -108,7 +108,7 @@ describe('authorizeSmartFolderRoot', () => {
 
   test('any other folder is put to the user with Smart Folder wording, and a decline is a refusal', async () => {
     const dialog = decliningDialog();
-    const decision = await authorizeSmartFolderRoot('/home/kim/Projects/Taxes', {
+    const decision = await authorizeSmartFolderRoot('/home/example/Projects/Taxes', {
       ...POSIX,
       dialog
     });
@@ -116,20 +116,20 @@ describe('authorizeSmartFolderRoot', () => {
       expect.objectContaining({ allowed: false, errorCode: DESTINATION_ERROR_CODES.NOT_ALLOWED })
     );
     const options = dialog.showMessageBox.mock.calls[0].at(-1);
-    expect(options.message).toBe('Use /home/kim/Projects/Taxes as a Smart Folder?');
+    expect(options.message).toBe('Use /home/example/Projects/Taxes as a Smart Folder?');
     expect(options.detail).toMatch(/without asking again/);
   });
 
   test('an approved folder is remembered, so the moves into it that follow need no prompt', async () => {
     const dialog = approvingDialog();
-    const decision = await authorizeSmartFolderRoot('/home/kim/Projects/Taxes', {
+    const decision = await authorizeSmartFolderRoot('/home/example/Projects/Taxes', {
       ...POSIX,
       dialog
     });
     expect(decision).toEqual({ allowed: true, reason: 'confirmed' });
-    expect(isUserChosenLocation('/home/kim/Projects/Taxes', 'linux')).toBe(true);
+    expect(isUserChosenLocation('/home/example/Projects/Taxes', 'linux')).toBe(true);
 
-    const move = await policy.authorizeDestination('/home/kim/Projects/Taxes/w2.pdf', {
+    const move = await policy.authorizeDestination('/home/example/Projects/Taxes/w2.pdf', {
       ...POSIX,
       dialog
     });
@@ -159,22 +159,22 @@ describe('user-chosen locations with accented names', () => {
   });
 
   test('on macOS the composed match also ignores case', () => {
-    rememberUserChosenLocation('/Users/alex/Vertra\u0308ge', 'darwin');
-    expect(isUserChosenLocation('/users/alex/VERTR\u00c4GE', 'darwin')).toBe(true);
+    rememberUserChosenLocation('/Users/example/Vertra\u0308ge', 'darwin');
+    expect(isUserChosenLocation('/users/example/VERTR\u00c4GE', 'darwin')).toBe(true);
   });
 
   // NTFS keeps decomposed and composed spellings as two different folders,
   // so approving one must not approve the other.
   test('on Windows only case is ignored, not accent encoding', () => {
-    rememberUserChosenLocation('C:\\Users\\alex\\Vertra\u0308ge', 'win32');
-    expect(isUserChosenLocation('c:\\users\\alex\\VERTRA\u0308GE', 'win32')).toBe(true);
-    expect(isUserChosenLocation('C:\\Users\\alex\\Vertr\u00e4ge', 'win32')).toBe(false);
+    rememberUserChosenLocation('C:\\Users\\example\\Vertra\u0308ge', 'win32');
+    expect(isUserChosenLocation('c:\\users\\example\\VERTRA\u0308GE', 'win32')).toBe(true);
+    expect(isUserChosenLocation('C:\\Users\\example\\Vertr\u00e4ge', 'win32')).toBe(false);
   });
 
   test('on Linux neither case nor accent encoding is folded', () => {
-    rememberUserChosenLocation('/home/alex/Vertra\u0308ge', 'linux');
-    expect(isUserChosenLocation('/home/alex/Vertra\u0308ge', 'linux')).toBe(true);
-    expect(isUserChosenLocation('/home/alex/Vertr\u00e4ge', 'linux')).toBe(false);
-    expect(isUserChosenLocation('/home/alex/vertra\u0308ge', 'linux')).toBe(false);
+    rememberUserChosenLocation('/home/example/Vertra\u0308ge', 'linux');
+    expect(isUserChosenLocation('/home/example/Vertra\u0308ge', 'linux')).toBe(true);
+    expect(isUserChosenLocation('/home/example/Vertr\u00e4ge', 'linux')).toBe(false);
+    expect(isUserChosenLocation('/home/example/vertra\u0308ge', 'linux')).toBe(false);
   });
 });

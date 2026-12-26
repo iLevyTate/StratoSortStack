@@ -2,8 +2,8 @@
  * Issue 2 regression — small quantized text models (nomic-embed default,
  * Llama-3.2-3B on iGPU) cheerfully self-report 95% confidence on routes
  * driven by surface-token overlap. The reporter session that motivated this
- * fix: a resume was routed to AVA (an unrelated schoolwork folder) at 95%
- * because both contained "Liberty University."
+ * fix: a resume was routed to Coursework (an unrelated schoolwork folder) at 95%
+ * because both contained "Northfield College."
  *
  * `calibrateConfidence` is the sanity check: it caps the displayed
  * confidence based on the embedding-side discrimination signal (spread
@@ -93,7 +93,7 @@ describe('calibrateConfidence — caps that prevent false-precision routing', ()
   });
 
   test('unmatchable LLM category caps at UNMATCHABLE_CATEGORY_CAP (75)', () => {
-    // LLM said "Liberty University Resume", which doesn't map to any actual
+    // LLM said "Northfield College Resume", which doesn't map to any actual
     // smart folder — its self-confidence is moot.
     const result = calibrateConfidence({
       ...baseRequest,

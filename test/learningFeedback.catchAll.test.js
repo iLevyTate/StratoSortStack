@@ -18,26 +18,26 @@ const {
 const CATCH_ALL = {
   id: 'default-uncategorized-1',
   name: 'Strato test Data',
-  path: '/Users/alex/Strato test Data',
+  path: '/Users/example/Strato test Data',
   category: 'uncategorized',
   isDefault: true
 };
 const PLAIN_UNCATEGORIZED = {
   id: 'u2',
   name: 'Uncategorized',
-  path: '/Users/alex/Uncategorized'
+  path: '/Users/example/Uncategorized'
 };
 const GSC = {
   id: 'gsc',
   name: 'GSC',
-  path: '/Users/alex/GSC',
+  path: '/Users/example/GSC',
   category: 'general'
 };
 // A seeded default folder that is not the catch-all.
 const ARCHIVES = {
   id: 'default-archives-1',
   name: 'Archives',
-  path: '/Users/alex/Archives',
+  path: '/Users/example/Archives',
   category: 'archives',
   isDefault: true
 };

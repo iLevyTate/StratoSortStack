@@ -143,11 +143,20 @@ jobs:
           # tenant/client IDs are identifiers (repo Variables); the client
           # secret is the only true credential (repo Secret). The four
           # signing-identity fields are hardcoded in configure-win-signing.js.
-          AZURE_TENANT_ID: ${{ vars.AZURE_TENANT_ID }}
-          AZURE_CLIENT_ID: ${{ vars.AZURE_CLIENT_ID }}
+          # A repo Secret with the same name wins over the Variable: GitHub
+          # masks secrets everywhere, including this step's env header, which
+          # is printed before the add-mask below can run.
+          AZURE_TENANT_ID: ${{ secrets.AZURE_TENANT_ID || vars.AZURE_TENANT_ID }}
+          AZURE_CLIENT_ID: ${{ secrets.AZURE_CLIENT_ID || vars.AZURE_CLIENT_ID }}
           AZURE_CLIENT_SECRET: ${{ secrets.AZURE_CLIENT_SECRET }}
           RELEASE_EVENT: ${{ github.event_name }}
         run: |
+          # Mask the identifiers first. Every later step lists $GITHUB_ENV in
+          # its log header, and a mask only hides output written after it.
+          foreach ($name in @('AZURE_TENANT_ID', 'AZURE_CLIENT_ID')) {
+            $value = [Environment]::GetEnvironmentVariable($name)
+            if (-not [string]::IsNullOrWhiteSpace($value)) { Write-Host "::add-mask::$($value.Trim())" }
+          }
           $required = @('AZURE_TENANT_ID', 'AZURE_CLIENT_ID', 'AZURE_CLIENT_SECRET')
           $missing = @($required | Where-Object { [string]::IsNullOrWhiteSpace([Environment]::GetEnvironmentVariable($_)) })
           if ($missing.Count -eq 0) {
@@ -443,7 +452,7 @@ jobs:
         run: node scripts/verify-updater-metadata.js --platform=win --build-root=release/build
 
       - name: Publish release artifacts
-        uses: softprops/action-gh-release@76df9a0d4636bcedaa4271df5a97749b18adabf5 # v3.0.6
+        uses: softprops/action-gh-release@b8fc24e13ab96efed5a0dd7ec0e96411a26065e3 # v3.1.0
         with:
           tag_name: ${{ needs.resolve-release-target.outputs.tag }}
           generate_release_notes: false

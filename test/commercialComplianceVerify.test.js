@@ -154,6 +154,26 @@ describe('bundled renderer dependency closure', () => {
     expect(byName.shared).not.toHaveProperty('bundledRenderer');
   });
 
+  test('the inventory tracks transitive versions and delivery flags at each lockfile path', () => {
+    const { dependencies } = jest.requireActual('../docs/commercial-use-inventory.json');
+    const rows = new Map(dependencies.map((row) => [`node_modules/${row.packageName}`, row]));
+    const bundled = resolveBundledRendererClosure(packageLock);
+    const entries = Object.entries(packageLock.packages).filter(([path]) =>
+      path.startsWith('node_modules/')
+    );
+    expect(dependencies).toHaveLength(entries.length);
+    for (const [path, pkg] of entries) {
+      const row = rows.get(path);
+      expect(row).toMatchObject({
+        packageName: path.slice('node_modules/'.length),
+        version: pkg.version || 'UNKNOWN',
+        lockfileDev: pkg.dev === true,
+        lockfileOptional: pkg.optional === true
+      });
+      expect(Boolean(row.bundledRenderer)).toBe(bundled.has(path));
+    }
+  });
+
   test('the checked-in inventory tracks exact versions and delivery of direct packages', () => {
     const { dependencies } = jest.requireActual('../docs/commercial-use-inventory.json');
     const rows = new Map(dependencies.map((row) => [row.packageName, row]));
@@ -187,6 +207,18 @@ describe('bundled renderer dependency closure', () => {
     );
 
     expect(() => resolveBundledRendererClosure({ packages: withoutReact })).toThrow(/react/);
+  });
+
+  test('production licenses match the renderer lockfile closure after dependency changes', () => {
+    const inventory = jest.requireActual('../docs/commercial-use-inventory.json');
+    const { packages } = buildProductionLicenses(inventory);
+    const bundled = Object.keys(packages).filter((key) => packages[key].bundledRenderer);
+    const expected = [...resolveBundledRendererClosure(packageLock)].map((path) => {
+      const name = path.slice('node_modules/'.length);
+      return `${name}@${packageLock.packages[path].version}`;
+    });
+
+    expect(bundled.sort()).toEqual(expected.sort());
   });
 
   test('the production license report includes the installed Lucide renderer package', () => {

@@ -48,6 +48,7 @@ const { analysisQueue } = require('./embeddingQueue/stageQueues');
 const embeddingQueueManager = require('./embeddingQueue/queueManager');
 const { createLogger } = require('../../shared/logger');
 const { findContainingSmartFolder } = require('../../shared/folderUtils');
+const { UNCATEGORIZED_FOLDER_NAME } = require('../../shared/uncategorizedFolder');
 const { selectPromptFolders } = require('../../shared/promptFolders');
 const { createSharpLoader } = require('../../shared/getSharp');
 const { getSemanticFileId } = require('../../shared/fileIdUtils');
@@ -814,25 +815,11 @@ STRICT OUTPUT REQUIREMENT:
 - Ensure all keys required by the schema are present.
 - If any field is unknown, use null.`;
 
-        if (!parsedJson && !proseLikeResponse) {
-          const repairedResponse = await attemptJsonRepairWithLlama(
-            llamaService,
-            normalizedResponse,
-            {
-              schema: IMAGE_ANALYSIS_SCHEMA,
-              maxTokens: AppConfig.ai.imageAnalysis.maxTokens,
-              operation: 'Image analysis'
-            }
-          );
-          if (repairedResponse) {
-            parsedJson = extractAndParseJSON(repairedResponse, null, {
-              source: 'imageAnalysis.repair',
-              fileName: originalFileName,
-              model: modelToUse
-            });
-          }
-        }
-
+        // Strict vision retry before the text-model JSON repair: the vision
+        // runtime is still warm, while the repair uses the text model, which
+        // on low-memory machines cannot be resident alongside vision and
+        // costs a full model swap each way.
+        let strictResponse = '';
         if (!parsedJson && normalizedResponse.length >= 50) {
           try {
             logger.info('[IMAGE-ANALYSIS] Retrying vision request with strict JSON prompt', {
@@ -851,7 +838,7 @@ STRICT OUTPUT REQUIREMENT:
               // to its own timeout, wasting VRAM under pressure.
               signal: options?.signal
             });
-            const strictResponse = stripJsonCodeFence(strictRetry?.response || '');
+            strictResponse = stripJsonCodeFence(strictRetry?.response || '');
             if (strictResponse) {
               parsedJson = extractAndParseJSON(strictResponse, null, {
                 source: 'imageAnalysis.strictRetry',
@@ -863,6 +850,35 @@ STRICT OUTPUT REQUIREMENT:
             logger.debug('[IMAGE-ANALYSIS] Strict vision retry failed', {
               fileName: originalFileName,
               error: strictRetryError?.message
+            });
+          }
+        }
+
+        // The text-model steps below take no caller signal; stop here rather
+        // than swap models for an analysis that was cancelled mid-retry.
+        if (!parsedJson && options?.signal?.aborted) {
+          throw createCancellationError();
+        }
+
+        if (!parsedJson && !proseLikeResponse) {
+          // Repair the strict answer when it is JSON-shaped: it was written
+          // under the stricter instruction at temperature 0, so it is the
+          // closer of the two to the schema. Fall back to the original when
+          // the retry was skipped, threw, or came back empty or as prose.
+          const repairSource =
+            strictResponse && !isClearlyProseVisionResponse(strictResponse)
+              ? strictResponse
+              : normalizedResponse;
+          const repairedResponse = await attemptJsonRepairWithLlama(llamaService, repairSource, {
+            schema: IMAGE_ANALYSIS_SCHEMA,
+            maxTokens: AppConfig.ai.imageAnalysis.maxTokens,
+            operation: 'Image analysis'
+          });
+          if (repairedResponse) {
+            parsedJson = extractAndParseJSON(repairedResponse, null, {
+              source: 'imageAnalysis.repair',
+              fileName: originalFileName,
+              model: modelToUse
             });
           }
         }
@@ -910,6 +926,7 @@ STRICT OUTPUT REQUIREMENT:
 
         return normalizeImageModelJson(parsedJson, originalFileName);
       } catch (e) {
+        if (e?.code === 'OPERATION_CANCELLED') throw e;
         logger.error('Error parsing AI JSON response for image', {
           error: e.message
         });
@@ -2425,18 +2442,13 @@ async function runImageAnalysis(filePath, smartFolders, options) {
       }
       // Rich variant captures the raw LLM category as a new-folder suggestion
       // when it fell through to Uncategorized. UI can offer "Create folder for
-      // 'Marketing'?" rather than silently dropping the theme.
-      const categoryMatch =
-        typeof analysis.category === 'string' && analysis.category.trim().length > 0
-          ? FolderMatchingService.matchCategoryToFolderWithSuggestion(
-              analysis.category,
-              smartFolders
-            )
-          : /** @type {{ folder: any, suggestedNewFolder: any, source: string }} */ ({
-              folder: analysis.category,
-              suggestedNewFolder: null,
-              source: 'no-folders'
-            });
+      // 'Marketing'?" rather than silently dropping the theme. An answer with
+      // no category goes through it too: skipping it left the generic
+      // fallback "image" as the category, and that is not a folder.
+      const categoryMatch = FolderMatchingService.matchCategoryToFolderWithSuggestion(
+        typeof analysis.category === 'string' ? analysis.category : '',
+        smartFolders
+      );
       if (categoryMatch.suggestedNewFolder) {
         logger.info('[ImageAnalysis] Surfaced new-folder suggestion', {
           fileName,
@@ -2444,11 +2456,10 @@ async function runImageAnalysis(filePath, smartFolders, options) {
           suggestedNewFolder: categoryMatch.suggestedNewFolder
         });
       }
-      const normalizedCategory = categoryMatch.folder;
       const normalized = normalizeAnalysisResult(
         {
           ...dropPromptEchoes(analysis, smartFolders),
-          category: normalizedCategory || analysis.category,
+          category: categoryMatch.folder,
           suggestedNewFolder:
             categoryMatch.suggestedNewFolder || analysis.suggestedNewFolder || undefined,
           content_type: normalizeImageContentType(analysis.content_type),
@@ -2456,7 +2467,7 @@ async function runImageAnalysis(filePath, smartFolders, options) {
           llmSuggestedName: finalSuggestedName || safeSuggestedName(fileName, fileExtension),
           extractedText: extractedTextForStorage
         },
-        { category: 'image', keywords: [] }
+        { category: UNCATEGORIZED_FOLDER_NAME, keywords: [] }
       );
       // Shape only, never substance: purpose, project, entity, keywords and
       // the suggested name paraphrase the picture, and PRIVACY.md promises

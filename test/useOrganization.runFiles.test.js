@@ -287,7 +287,7 @@ describe('useOrganization: the per-file record of a run', () => {
       'search-performance-2026-09-03.xlsx',
       'search-performance-2026-09-03_2.xlsx'
     ].map((name) => ({
-      path: `/Users/alex/Downloads/${name}`,
+      path: `/Users/example/Downloads/${name}`,
       name,
       analysis: { category: 'GSC exports', suggestedName: 'search-performance-2026-09-03.xlsx' }
     }));
