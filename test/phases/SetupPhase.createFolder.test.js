@@ -135,9 +135,12 @@ jest.mock('../../src/renderer/components/setup', () => ({
 import SetupPhase from '../../src/renderer/phases/SetupPhase';
 
 async function renderAndOpenCreateButton() {
-  render(<SetupPhase />);
+  // Flush both mocked setup reads before looking for the folder card.
+  await act(async () => {
+    render(<SetupPhase />);
+  });
   // Compact cards collapse by default; expanding reveals the footer actions.
-  const card = await screen.findByTestId('folder-item');
+  const card = screen.getByTestId('folder-item');
   await act(async () => {
     fireEvent.click(card);
   });
