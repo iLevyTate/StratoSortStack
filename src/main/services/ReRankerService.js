@@ -24,7 +24,6 @@ const DEFAULT_CONFIG = {
   timeout: TIMEOUTS.API_REQUEST_SLOW, // Timeout per LLM call (ms)
   cacheMaxSize: 100, // Max cached query-result pairs
   cacheTTLMs: 300000, // Cache TTL (5 minutes)
-  fallbackScore: 0.5, // Score to use on LLM error
   batchConcurrency: 5 // Max parallel LLM calls
 };
 
@@ -179,7 +178,7 @@ class ReRankerService {
    * @param {Array<any>} candidates - Array of search result candidates
    * @param {Record<string, any>} options - Re-ranking options
    * @param {number} options.topN - Number of candidates to re-rank (default: 10)
-   * @returns {Promise<Array<any>>} Re-ranked results with llmScore added
+   * @returns {Promise<Array<any>>} Re-ranked prefix with numeric llmScore on success or null on failure, followed by the untouched tail
    */
   /** @param {string} query @param {any} candidates @param {Record<string, any>} [options] */
   async rerank(query, candidates, /** @type {Record<string, any>} */ options = {}) {
@@ -202,7 +201,6 @@ class ReRankerService {
     const rest = candidates.slice(topN);
 
     logger.debug('[ReRankerService] Re-ranking candidates', {
-      query,
       toRerankCount: toRerank.length,
       restCount: rest.length
     });
@@ -216,18 +214,11 @@ class ReRankerService {
         { signal: options.signal }
       );
 
-      // Sort by LLM score (descending)
-      scored.sort((a, b) => (b.llmScore || 0) - (a.llmScore || 0));
-
-      // Log re-ranking results
-      const topMovers = scored.slice(0, 3).map((r) => ({
-        name: r.metadata?.name || r.id,
-        originalScore: r.score?.toFixed(3),
-        llmScore: r.llmScore?.toFixed(2)
-      }));
+      // Array.sort is stable. A missing score sorts below a genuine zero,
+      // with retrieval order breaking ties (including ties between failures).
+      scored.sort((a, b) => (b.llmScore ?? -1) - (a.llmScore ?? -1));
 
       logger.debug('[ReRankerService] Re-ranking complete', {
-        topMovers,
         latencyMs: Date.now() - startTime
       });
 
@@ -294,8 +285,8 @@ class ReRankerService {
           }
           results[currentIndex] = {
             ...candidate,
-            llmScore: this.config.fallbackScore,
-            error: error.message
+            llmScore: null,
+            error: error?.message || 'Re-ranking candidate failed'
           };
         }
       }
@@ -330,20 +321,12 @@ class ReRankerService {
 
     // If another request is already fetching this score, wait for it instead of making duplicate call
     if (this._inFlightRequests.has(cacheKey)) {
-      try {
-        const llmScore = await this._awaitWithSignal(
-          this._inFlightRequests.get(cacheKey),
-          signal,
-          'Re-ranking aborted while waiting for shared score'
-        );
-        return { ...candidate, llmScore, fromInFlight: true };
-      } catch (error) {
-        if (error?.name === 'AbortError') {
-          throw error;
-        }
-        // In-flight request failed, return fallback
-        return { ...candidate, llmScore: this.config.fallbackScore, error: error.message };
-      }
+      const llmScore = await this._awaitWithSignal(
+        this._inFlightRequests.get(cacheKey),
+        signal,
+        'Re-ranking aborted while waiting for shared score'
+      );
+      return { ...candidate, llmScore, fromInFlight: true };
     }
 
     // Create promise for this request and track it
@@ -363,12 +346,9 @@ class ReRankerService {
 
       return { ...candidate, llmScore };
     } catch (error) {
-      if (error?.name === 'AbortError') {
-        throw error;
-      }
-      this.stats.llmErrors++;
-      logger.debug('[ReRankerService] Scoring failed for:', fileId, error.message);
-      return { ...candidate, llmScore: this.config.fallbackScore, error: error.message };
+      // Count the underlying call once, even when several candidates await it.
+      if (error?.name !== 'AbortError') this.stats.llmErrors++;
+      throw error;
     } finally {
       this._inFlightRequests.delete(cacheKey);
     }
@@ -457,7 +437,10 @@ class ReRankerService {
         timeout,
         'ReRanker LLM score'
       );
-      return result?.response || '';
+      if (result?.truncated === true || result?.success === false) {
+        throw new Error('Incomplete or unsuccessful LLM score response');
+      }
+      return result?.response;
     } catch (error) {
       if (signal?.aborted) {
         throw createAbortError('Re-ranking aborted during LLM call');
@@ -504,20 +487,15 @@ class ReRankerService {
    * @returns {number} Score normalized to 0-1
    */
   _parseScoreResponse(response) {
-    if (!response) return this.config.fallbackScore;
-
-    // Extract first number from response
-    const match = response.match(/\b(\d+(?:\.\d+)?)\b/);
-    if (!match) return this.config.fallbackScore;
-
-    const rawScore = parseFloat(match[1]);
-
-    // Validate and normalize to 0-1 range
-    if (isNaN(rawScore)) return this.config.fallbackScore;
-
-    // Clamp to 0-10 range and normalize
-    const clamped = Math.max(0, Math.min(10, rawScore));
-    return clamped / 10;
+    const token = typeof response === 'string' ? response.trim() : '';
+    if (!/^(?:\d*\.)?\d+$/.test(token)) {
+      throw new Error('Expected a numeric LLM score from 0 to 10');
+    }
+    const score = Number(token);
+    if (score > 10) {
+      throw new Error('LLM score outside the range 0 to 10');
+    }
+    return score / 10;
   }
 
   /**

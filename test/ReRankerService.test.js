@@ -239,42 +239,128 @@ describe('ReRankerService', () => {
       expect(service.stats.totalFilesScored).toBe(2);
     });
 
-    test('handles LLM errors with fallback score', async () => {
+    test('places valid low and zero scores before failures within topN', async () => {
+      const candidates = [...sampleResults, { id: 'tail' }];
       mockLlamaService.generateText
-        .mockResolvedValueOnce({ response: '8' })
-        .mockRejectedValueOnce(new Error('LLM unavailable'));
+        .mockRejectedValueOnce(new Error('LLM unavailable'))
+        .mockResolvedValueOnce({ response: '0' })
+        .mockResolvedValueOnce({ response: 'unknown' })
+        .mockResolvedValueOnce({ response: '2' });
 
-      const result = await service.rerank('test', sampleResults.slice(0, 2), { topN: 2 });
+      const result = await service.rerank('test', candidates, { topN: 4 });
 
-      // Should include both results (one with fallback score)
-      expect(result.length).toBe(2);
-      expect(service.stats.llmErrors).toBe(1);
+      expect(result.map((item) => item.id)).toEqual(['doc4', 'doc2', 'doc1', 'doc3', 'tail']);
+      expect(result.slice(0, 4).map((item) => item.llmScore)).toEqual([0.2, 0, null, null]);
+      expect(result[4]).toBe(candidates[4]);
+      expect(service.getStats()).toMatchObject({ llmErrors: 2, totalFilesScored: 2, cacheSize: 2 });
+    });
+
+    test('preserves retrieval order when every call fails', async () => {
+      mockLlamaService.generateText.mockRejectedValue(new Error('LLM unavailable'));
+
+      const result = await service.rerank('test', sampleResults);
+
+      expect(result.map((item) => item.id)).toEqual(sampleResults.map((item) => item.id));
+      expect(result.every((item) => item.llmScore === null)).toBe(true);
+      expect(service.getStats()).toMatchObject({ llmErrors: 4, totalFilesScored: 0, cacheSize: 0 });
+    });
+
+    test('keeps equal valid scores in retrieval order despite a slow first call', async () => {
+      let finishFirst;
+      const slow = new Promise((resolve) => {
+        finishFirst = resolve;
+      });
+      mockLlamaService.generateText
+        .mockResolvedValueOnce(slow)
+        .mockResolvedValueOnce({ response: '0' });
+      const pending = service.rerank('test', sampleResults.slice(0, 2));
+      await jest.advanceTimersByTimeAsync(1);
+      finishFirst({ response: '0' });
+
+      expect((await pending).map((item) => item.id)).toEqual(['doc1', 'doc2']);
+    });
+
+    test('keeps a timed-out candidate behind a valid zero', async () => {
+      service.config.timeout = 20;
+      mockLlamaService.generateText
+        .mockReturnValueOnce(new Promise(() => {}))
+        .mockResolvedValueOnce({ response: '0' });
+      const pending = service.rerank('test', sampleResults.slice(0, 2));
+      await jest.advanceTimersByTimeAsync(20);
+
+      expect((await pending).map((item) => item.id)).toEqual(['doc2', 'doc1']);
+      expect(service.getStats()).toMatchObject({ llmErrors: 1, cacheSize: 1 });
+    });
+
+    test.each([
+      ['empty response', { response: '  ' }],
+      ['missing response', {}],
+      ['non-text response', { response: 8 }],
+      ['truncated numeric prefix', { response: '1', truncated: true }],
+      ['explicit failure with numeric text', { response: '10', success: false }]
+    ])('retries a %s and caches the subsequent valid zero', async (_label, reply) => {
+      mockLlamaService.generateText
+        .mockResolvedValueOnce(reply)
+        .mockResolvedValueOnce({ response: '0' });
+      const candidates = sampleResults.slice(0, 1);
+
+      const [failed] = await service.rerank('test', candidates);
+      expect(failed).toMatchObject({ llmScore: null, error: expect.any(String) });
+      expect(service.getStats()).toMatchObject({ totalFilesScored: 0, llmErrors: 1, cacheSize: 0 });
+      const [retried] = await service.rerank('test', candidates);
+      const [cached] = await service.rerank('test', candidates);
+      expect(retried.llmScore).toBe(0);
+      expect(cached).toMatchObject({ llmScore: 0, fromCache: true });
+      expect(mockLlamaService.generateText).toHaveBeenCalledTimes(2);
+    });
+
+    test('shared failed calls count once and allow a fresh attempt', async () => {
+      mockLlamaService.generateText.mockRejectedValueOnce(new Error('LLM unavailable'));
+      const candidates = sampleResults.slice(0, 1);
+      const results = await Promise.all([
+        service.rerank('test', candidates),
+        service.rerank('test', candidates)
+      ]);
+
+      for (const [candidate] of results) {
+        expect(candidate).toMatchObject({ llmScore: null, error: 'LLM unavailable' });
+      }
+      expect(service.getStats()).toMatchObject({ llmErrors: 1, cacheSize: 0 });
+      const [retried] = await service.rerank('test', candidates);
+      expect(retried.llmScore).toBe(0.8);
+      expect(mockLlamaService.generateText).toHaveBeenCalledTimes(2);
     });
   });
 
   describe('_parseScoreResponse', () => {
-    test('parses valid numeric responses', () => {
-      expect(service._parseScoreResponse('8')).toBe(0.8);
-      expect(service._parseScoreResponse('10')).toBe(1.0);
-      expect(service._parseScoreResponse('0')).toBe(0.0);
-      expect(service._parseScoreResponse('5.5')).toBe(0.55);
+    test.each([
+      ['8', 0.8],
+      ['10', 1],
+      ['0', 0],
+      ['  5.5\n', 0.55],
+      ['.5', 0.05]
+    ])('normalizes a complete numeric score %p', (response, expected) => {
+      expect(service._parseScoreResponse(response)).toBe(expected);
     });
 
-    test('clamps scores outside 0-10 range', () => {
-      expect(service._parseScoreResponse('15')).toBe(1.0);
-      // Note: regex doesn't match negative numbers, so '-5' extracts '5' -> 0.5
-      expect(service._parseScoreResponse('-5')).toBe(0.5);
-    });
-
-    test('returns fallback for invalid responses', () => {
-      expect(service._parseScoreResponse('invalid')).toBe(0.5);
-      expect(service._parseScoreResponse('')).toBe(0.5);
-      expect(service._parseScoreResponse(null)).toBe(0.5);
-    });
-
-    test('extracts number from text response', () => {
-      expect(service._parseScoreResponse('I would rate this 7 out of 10')).toBe(0.7);
-      expect(service._parseScoreResponse('Score: 9')).toBe(0.9);
+    test.each([
+      '',
+      '   ',
+      null,
+      undefined,
+      {},
+      'invalid',
+      '-5',
+      '15',
+      'NaN',
+      'Infinity',
+      '1e1',
+      '7/10',
+      'Score: 9',
+      '2024 report: score 2',
+      '7 or 8'
+    ])('rejects malformed or out-of-range response %p', (response) => {
+      expect(() => service._parseScoreResponse(response)).toThrow();
     });
   });
 
