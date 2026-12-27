@@ -4,11 +4,16 @@
  *
  * The AI picks a folder for a file by reading each folder's name and
  * description. A folder with no description, a few words, a description cut
- * off before the AI sees the end, or one that reads like another folder's
- * leaves it guessing, and similar files end up split between folders. This
- * gives the user a plain warning for each of those. It never blocks a save.
+ * off before the AI sees the end, one that reads like another folder's, or
+ * one that only lists file types leaves it guessing, and similar files end up
+ * split between folders. This gives the user a plain warning for each of
+ * those. It never blocks a save.
  *
- * Shared by the Add Smart Folder dialog and the Smart Folder editor.
+ * Also decides whether the AI description button writes a whole description
+ * or adds to the user's own (isPlaceholderDescription, appendToDescription).
+ *
+ * Shared by the Add Smart Folder dialog, the Smart Folder editor and the
+ * description IPC handler.
  */
 
 const { TRUNCATION } = require('./performanceConstants');
@@ -16,6 +21,25 @@ const { TRUNCATION } = require('./performanceConstants');
 const SHORT_WORD_COUNT = 4;
 const SIMILAR_MIN_WORDS = 3;
 const SIMILAR_THRESHOLD = 0.5;
+const FILE_TYPES_MIN = 2;
+// A dotted extension such as ".stl" or "(.pdf", at the start or after a space,
+// comma, bracket or slash. Not the dot in "v1.2" or "example.com".
+const EXTENSION_PATTERN = /(?:^|[\s,(/])\.[a-z0-9]{1,5}(?![a-z0-9])/gi;
+
+// Words that only describe a file's format, or say nothing about its subject.
+const FORMAT_WORDS = new Set([
+  'any',
+  'all',
+  'type',
+  'types',
+  'format',
+  'formats',
+  'extension',
+  'extensions',
+  'related',
+  'kind',
+  'kinds'
+]);
 
 // Words that say nothing about which files belong in a folder.
 const STOP_WORDS = new Set([
@@ -36,7 +60,7 @@ const STOP_WORDS = new Set([
 ]);
 
 /**
- * @typedef {{ code: 'missing' | 'short' | 'long' | 'similar', message: string }} DescriptionIssue
+ * @typedef {{ code: 'missing' | 'short' | 'long' | 'similar' | 'file_types', message: string }} DescriptionIssue
  * @typedef {{ name?: unknown, description?: unknown }} FolderLike
  */
 
@@ -65,6 +89,25 @@ function isMissing(name, description) {
 function contentWords(description) {
   const words = description.toLowerCase().match(/[\p{L}\p{N}]{3,}/gu) || [];
   return new Set(words.filter((word) => !STOP_WORDS.has(word)));
+}
+
+/**
+ * True when the description is mostly a list of file extensions, such as
+ * "Any .wav, .flac, .mp3 or other audio file type". Files are matched by
+ * what they are about, so a render, photo or PDF of the same subject would not
+ * match it. Needs at least FILE_TYPES_MIN dotted extensions, and more of them
+ * than words about the subject.
+ * @param {string} description
+ */
+function isMostlyFileTypes(description) {
+  const extensions = description.match(EXTENSION_PATTERN) || [];
+  if (extensions.length < FILE_TYPES_MIN) return false;
+  const withoutExtensions = description.replace(EXTENSION_PATTERN, ' ');
+  let subjectWords = 0;
+  for (const word of contentWords(withoutExtensions)) {
+    if (!FORMAT_WORDS.has(word)) subjectWords += 1;
+  }
+  return extensions.length > subjectWords;
 }
 
 /**
@@ -122,6 +165,14 @@ function checkFolderDescription({
     });
   }
 
+  if (isMostlyFileTypes(desc)) {
+    issues.push({
+      code: 'file_types',
+      message:
+        'This mostly lists file types. The AI sorts by what a file is about, so a photo, render or PDF of the same thing will not match. Say what the files are about, then the types.'
+    });
+  }
+
   const words = contentWords(desc);
   if (words.size >= SIMILAR_MIN_WORDS && Array.isArray(otherFolders)) {
     let closest = null;
@@ -149,4 +200,51 @@ function checkFolderDescription({
   return issues;
 }
 
-module.exports = { checkFolderDescription };
+/**
+ * The description used when the AI cannot write one.
+ * @param {unknown} name
+ * @returns {string}
+ */
+function templateDescription(name) {
+  const folderName = text(name) || 'this folder';
+  return `Contains files related to ${folderName}. Store documents and media that belong to this category.`;
+}
+
+/**
+ * True when a description holds nothing of the user's own: empty, the
+ * "Smart folder for <name>" text filled in at save, or templateDescription.
+ * The AI button writes a whole description over these, and adds to anything
+ * else.
+ * @param {unknown} name
+ * @param {unknown} description
+ */
+function isPlaceholderDescription(name, description) {
+  const folderName = text(name);
+  const desc = text(description);
+  return (
+    isMissing(folderName, desc) ||
+    desc.toLowerCase() === templateDescription(folderName).toLowerCase()
+  );
+}
+
+/**
+ * The user's description with the AI's sentence after it. Their words are
+ * kept exactly; a full stop is added first when they did not end with one.
+ * @param {unknown} current
+ * @param {unknown} addition
+ * @returns {string}
+ */
+function appendToDescription(current, addition) {
+  const base = text(current);
+  const extra = text(addition);
+  if (!extra) return base;
+  if (!base) return extra;
+  return `${/[.!?;:]$/.test(base) ? base : `${base}.`} ${extra}`;
+}
+
+module.exports = {
+  checkFolderDescription,
+  templateDescription,
+  isPlaceholderDescription,
+  appendToDescription
+};

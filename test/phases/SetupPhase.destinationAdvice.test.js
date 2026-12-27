@@ -339,7 +339,11 @@ describe('SetupPhase destination advice', () => {
     mockFolders = [UNCATEGORIZED, { ...OUTPUT, description: 'Smart folder for Test Folder' }];
     await renderSetup();
 
-    expect(screen.getByText(/^Add a description\./)).toBeInTheDocument();
+    // The collapsed card carries a marker with the warning as its label, not
+    // a line of text that reads like the description.
+    const marker = screen.getByRole('img', { name: /^Description tip: Add a description\./ });
+    expect(marker).toHaveAttribute('title', expect.stringMatching(/^Add a description\./));
+    expect(screen.queryByText(/^Add a description\./)).not.toBeInTheDocument();
 
     await openEditor('Test Folder');
     expect(screen.getByText(/^Add a description\./)).toBeInTheDocument();

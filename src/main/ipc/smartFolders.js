@@ -5,8 +5,8 @@ const fs = require('fs').promises;
 const { app } = require('electron');
 const { getInstance: getLlamaService } = require('../services/LlamaService');
 const { getTextModel } = require('../llamaUtils');
-const { TIMEOUTS } = require('../../shared/performanceConstants');
-const { withAbortableTimeout, delay } = require('../../shared/promiseUtils');
+const { TIMEOUTS, TRUNCATION } = require('../../shared/performanceConstants');
+const { withAbortableTimeout, withTimeout, delay } = require('../../shared/promiseUtils');
 const { AI_DEFAULTS, IPC_EVENTS } = require('../../shared/constants');
 const { enhanceSmartFolderWithLLM } = require('../services/SmartFoldersLLMService');
 const { createHandler, safeHandle, safeSend, z } = require('./ipcWrappers');
@@ -27,6 +27,10 @@ const { validateFileOperationPath } = require('../../shared/pathSanitization');
 const { renameNoReplace } = require('../../shared/atomicFileOperations');
 const { authorizeSmartFolderRoot } = require('./files/destinationPolicy');
 const { buildFolderRenamePathChanges } = require('../utils/folderRenamePathChanges');
+const {
+  buildFolderDescriptionPrompt,
+  MAX_SAMPLE_FILES
+} = require('../utils/folderDescriptionPrompt');
 
 const { ERROR_CODES } = require('../../shared/errorHandlingUtils');
 
@@ -40,6 +44,11 @@ const {
   namesAreEquivalent
 } = require('../../shared/smartFolderNameValidation');
 const { isUncategorizedFolder } = require('../../shared/uncategorizedFolder');
+const {
+  templateDescription,
+  isPlaceholderDescription,
+  appendToDescription
+} = require('../../shared/smartFolderDescriptionCheck');
 
 /** @typedef {import('./ipcWrappers').LoggerLike} LoggerLike */
 /**
@@ -203,16 +212,6 @@ function broadcastSmartFoldersUpdated(payload, logger) {
   } catch (error) {
     logger?.warn?.('[SMART-FOLDERS] Failed to broadcast smart-folders-updated:', error?.message);
   }
-}
-
-/**
- * @param {string} folderName
- * @returns {string}
- */
-function getDescriptionFallback(folderName) {
-  const cleanedFolderName =
-    typeof folderName === 'string' && folderName.trim() ? folderName.trim() : 'this folder';
-  return `Contains files related to ${cleanedFolderName}. Store documents and media that belong to this category.`;
 }
 
 /**
@@ -1207,11 +1206,78 @@ async function handleSmartFoldersAdd(
 }
 
 /**
+ * Names of up to MAX_SAMPLE_FILES files directly inside a folder, for the
+ * description prompt. Hidden files and subfolders are skipped. Returns [] when
+ * there is no path, the path fails the folder checks, the folder does not
+ * exist yet, or listing it takes more than two seconds (an offline share).
+ *
+ * @param {unknown} folderPath
+ * @param {LoggerLike} logger
+ * @returns {Promise<string[]>}
+ */
+async function sampleFolderFileNames(folderPath, logger) {
+  if (typeof folderPath !== 'string' || !folderPath.trim()) return [];
+  try {
+    const safePath = await sanitizeFolderPath(folderPath.trim());
+    // One timed step, so a listing that outlives the timeout still runs to
+    // its end and closes its handle (for-await closes the Dir on exit).
+    const list = async () => {
+      /** @type {string[]} */
+      const names = [];
+      let seen = 0;
+      for await (const entry of await fs.opendir(safePath)) {
+        // Look at a bounded number of entries so a huge folder stays quick.
+        if (++seen > 500 || names.length >= MAX_SAMPLE_FILES) break;
+        if (entry.isFile() && !entry.name.startsWith('.')) names.push(entry.name);
+      }
+      return names;
+    };
+    return await withTimeout(list(), 2000, 'Folder listing');
+  } catch (error) {
+    if (!isNotFoundError(error)) {
+      logger.debug?.('[SMART-FOLDERS] Could not list folder for description', {
+        error: /** @type {any} */ (error)?.message
+      });
+    }
+    return [];
+  }
+}
+
+// Shortest room worth asking the AI to fill after the user's own words.
+const MIN_ADDITION_CHARS = 40;
+
+/**
+ * Text cut to at most `max` characters, at the end of a sentence when one
+ * ends in the second half, otherwise at a word.
+ * @param {string} value
+ * @param {number} max
+ * @returns {string}
+ */
+function fitDescription(value, max) {
+  if (value.length <= max) return value;
+  const cut = value.slice(0, max);
+  const sentenceEnd = Math.max(cut.lastIndexOf('. '), cut.endsWith('.') ? cut.length - 1 : -1);
+  if (sentenceEnd >= max / 2) return cut.slice(0, sentenceEnd + 1);
+  const wordEnd = cut.lastIndexOf(' ');
+  return (wordEnd > 0 ? cut.slice(0, wordEnd) : cut).replace(/[\s,;:-]+$/, '');
+}
+
+/**
+ * Writes a description for a Smart Folder or, when the user already wrote
+ * one, a sentence to add after it: their words are never replaced.
+ *
  * @param {SmartFoldersHandlerContext} ctx
  * @param {IpcMainInvokeEvent} event
  * @param {string} folderName
+ * @param {{ folderPath?: string, description?: string,
+ *   otherFolders?: Array<{ name?: string, description?: string }> }} [context]
+ *   What to write against: the folder on disk (its file names are sampled),
+ *   the description typed so far, and the user's other Smart Folders.
+ * @returns {Promise<{ success: boolean, description?: string, addition?: string,
+ *   fallback?: boolean, error?: string }>} With `addition`, `description` is the
+ *   user's text with the addition after it.
  */
-async function handleSmartFoldersGenerateDescription({ logger }, event, folderName) {
+async function handleSmartFoldersGenerateDescription({ logger }, event, folderName, context) {
   try {
     if (!folderName || typeof folderName !== 'string') {
       return {
@@ -1220,22 +1286,33 @@ async function handleSmartFoldersGenerateDescription({ logger }, event, folderNa
       };
     }
 
-    // Generate description using LLM
-    const prompt = `You are helping organize files on a computer. Generate a brief, helpful description (1-2 sentences) for a folder called "${folderName}".
-The description should explain what types of files belong in this folder to help an AI system match files to folders.
-Use only the folder name as context and avoid making up company- or project-specific details.
-Return plain text only (no markdown, no quotes, no bullet points).
+    const maxChars = TRUNCATION.PROMPT_FOLDER_DESCRIPTION_MAX;
+    const typed = typeof context?.description === 'string' ? context.description.trim() : '';
+    const existing = isPlaceholderDescription(folderName, typed) ? '' : typed;
+    // Room left after the user's words, a full stop and a space.
+    const room = existing ? maxChars - existing.length - 2 : maxChars;
+    if (existing && room < MIN_ADDITION_CHARS) {
+      return {
+        success: false,
+        error: `Your description already uses most of the ${maxChars} characters the AI reads. Shorten it to leave room, then try again.`
+      };
+    }
 
-Example for "Work Documents": "Contains professional documents, reports, and work-related files such as meeting notes, project plans, and business correspondence."
-
-Now generate a description for "${folderName}":`;
+    const sampleFileNames = await sampleFolderFileNames(context?.folderPath, logger);
+    const prompt = buildFolderDescriptionPrompt({
+      folderName,
+      sampleFileNames,
+      otherFolders: Array.isArray(context?.otherFolders) ? context.otherFolders : [],
+      existingDescription: existing,
+      maxChars: room
+    });
 
     try {
       const model = getTextModel() || AI_DEFAULTS.TEXT.MODEL;
       const llamaService = getLlamaService();
       await llamaService.initialize();
-      // 120 tokens is plenty for a 1-2 sentence description (example output
-      // is ~25 tokens). 45s budget gives cold-load systems room.
+      // 120 tokens covers the 300-character cap (about 75 tokens). 45s
+      // budget gives cold-load systems room.
       const result = await withAbortableTimeout(
         (abortController) =>
           llamaService.generateText({
@@ -1250,22 +1327,28 @@ Now generate a description for "${folderName}":`;
       );
 
       if (result?.response && result.response.trim()) {
-        const description = String(result.response)
+        let reply = String(result.response)
           .replace(/```[\s\S]*?```/g, ' ')
           .replace(/\s+/g, ' ')
-          .replace(/^["'\s]+|["'\s]+$/g, '')
-          .slice(0, 320)
-          .trim();
-        if (!description) {
+          .replace(/^["'\s]+|["'\s]+$/g, '');
+        // A model asked to add a sentence sometimes repeats the user's first.
+        if (existing && reply.toLowerCase().startsWith(existing.toLowerCase())) {
+          reply = reply.slice(existing.length).replace(/^[\s.;:,-]+/, '');
+        }
+        const written = fitDescription(reply.trim(), room).trim();
+        if (!written) {
           return {
             success: false,
             error: 'No usable description from AI'
           };
         }
-        return {
-          success: true,
-          description
-        };
+        return existing
+          ? {
+              success: true,
+              description: appendToDescription(existing, written),
+              addition: written
+            }
+          : { success: true, description: written };
       }
       return {
         success: false,
@@ -1273,9 +1356,16 @@ Now generate a description for "${folderName}":`;
       };
     } catch (llmError) {
       logger.error('[SMART-FOLDERS] LLM description generation failed:', llmError.message);
+      // The template never replaces words the user wrote.
+      if (existing) {
+        return {
+          success: false,
+          error: 'The AI is unavailable, so your description was left as it is.'
+        };
+      }
       return {
         success: true,
-        description: getDescriptionFallback(folderName),
+        description: templateDescription(folderName),
         fallback: true
       };
     }
@@ -2446,6 +2536,7 @@ function registerSmartFoldersIpc(servicesOrParams) {
   const context = 'SmartFolders';
   const schemaVoid = z ? z.void() : null;
   const schemaString = z ? z.string().min(1) : null;
+  const schemaGenerateDescription = validationSchemas?.smartFolderGenerateDescription ?? null;
   const schemaFolder = validationSchemas?.smartFolder ?? null;
   const schemaFolderArray = validationSchemas?.smartFoldersArray ?? null;
   const schemaEditFolder = validationSchemas?.smartFolderEdit ?? null;
@@ -2579,9 +2670,9 @@ function registerSmartFoldersIpc(servicesOrParams) {
     createHandler({
       logger,
       context,
-      schema: schemaString,
-      handler: (event, folderName) =>
-        handleSmartFoldersGenerateDescription({ logger }, event, folderName)
+      schema: schemaGenerateDescription,
+      handler: (event, folderName, descriptionContext) =>
+        handleSmartFoldersGenerateDescription({ logger }, event, folderName, descriptionContext)
     })
   );
 

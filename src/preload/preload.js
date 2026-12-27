@@ -1844,8 +1844,14 @@ contextBridge.exposeInMainWorld('electronAPI', {
     match: (/** @type {any} */ text, /** @type {any} */ folders) =>
       secureIPC.safeInvoke(IPC_CHANNELS.SMART_FOLDERS.MATCH, { text, smartFolders: folders }),
     resetToDefaults: () => secureIPC.safeInvoke(IPC_CHANNELS.SMART_FOLDERS.RESET_TO_DEFAULTS),
-    generateDescription: (/** @type {any} */ folderName) =>
-      secureIPC.safeInvoke(IPC_CHANNELS.SMART_FOLDERS.GENERATE_DESCRIPTION, folderName),
+    generateDescription: (/** @type {any} */ folderName, /** @type {any} */ context) =>
+      context === undefined
+        ? secureIPC.safeInvoke(IPC_CHANNELS.SMART_FOLDERS.GENERATE_DESCRIPTION, folderName)
+        : secureIPC.safeInvoke(
+            IPC_CHANNELS.SMART_FOLDERS.GENERATE_DESCRIPTION,
+            folderName,
+            context
+          ),
     watcherStart: () => secureIPC.safeInvoke(IPC_CHANNELS.SMART_FOLDERS.WATCHER_START),
     watcherStop: () => secureIPC.safeInvoke(IPC_CHANNELS.SMART_FOLDERS.WATCHER_STOP),
     watcherStatus: () => secureIPC.safeInvoke(IPC_CHANNELS.SMART_FOLDERS.WATCHER_STATUS)
