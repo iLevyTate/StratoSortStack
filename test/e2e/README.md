@@ -30,18 +30,18 @@ to skip the model download.
 
 #### `app/` - app shell
 
-| Spec                          | Purpose                                                                               | CI smoke | Needs                                           |
-| ----------------------------- | ------------------------------------------------------------------------------------- | -------- | ----------------------------------------------- |
-| `app-launch.spec.js`          | The app starts, the window opens, the UI renders and the core APIs exist              | yes      |                                                 |
-| `navigation.spec.js`          | Moving between phases, and the rules for when a phase is open                         |          |                                                 |
-| `window-state.spec.js`        | Window size and position, fullscreen, DevTools, the 800x600 minimum                   |          | `--headed` for the fullscreen test (else skips) |
-| `menu-shortcuts.spec.js`      | Menu actions and their keyboard shortcuts (select files, select folder, search)       |          |                                                 |
-| `keyboard-navigation.spec.js` | Tab order, Enter/Space/Escape, global shortcuts, focus rings                          |          |                                                 |
-| `notifications.spec.js`       | Toast notifications: types, auto-dismiss, manual dismiss, stacking, ARIA              |          |                                                 |
-| `error-handling.spec.js`      | Invalid input is rejected and errors do not crash the app                             |          |                                                 |
-| `session-persistence.spec.js` | Smart folders, settings, undo state and history survive an app restart                | yes      |                                                 |
-| `theme-persistence.spec.js`   | The chosen theme is restored on reopen with no flash of the default theme             |          |                                                 |
-| `accessibility.spec.js`       | axe audit of each main screen in the dark and light themes, plus the first-run wizard | yes      | `A11Y_VERBOSE=1` (optional) logs minor findings |
+| Spec                          | Purpose                                                                               | CI smoke | Needs                                            |
+| ----------------------------- | ------------------------------------------------------------------------------------- | -------- | ------------------------------------------------ |
+| `app-launch.spec.js`          | The app starts, the window opens, the UI renders and the core APIs exist              | yes      |                                                  |
+| `navigation.spec.js`          | Moving between phases, and the rules for when a phase is open                         |          |                                                  |
+| `window-state.spec.js`        | Window size and position, maximize, DevTools, the 800x520 minimum                     |          | `--headed` for maximize and restore (else skips) |
+| `menu-shortcuts.spec.js`      | Menu actions and their keyboard shortcuts (select files, select folder, search)       |          |                                                  |
+| `keyboard-navigation.spec.js` | Tab order, Enter/Space/Escape, global shortcuts, focus rings                          |          |                                                  |
+| `notifications.spec.js`       | Toast notifications: types, auto-dismiss, manual dismiss, stacking, ARIA              |          |                                                  |
+| `error-handling.spec.js`      | Invalid input is rejected and errors do not crash the app                             |          |                                                  |
+| `session-persistence.spec.js` | Smart folders, settings, undo state and history survive an app restart                | yes      |                                                  |
+| `theme-persistence.spec.js`   | The chosen theme is restored on reopen with no flash of the default theme             |          |                                                  |
+| `accessibility.spec.js`       | axe audit of each main screen in the dark and light themes, plus the first-run wizard | yes      | `A11Y_VERBOSE=1` (optional) logs minor findings  |
 
 #### `setup/` - smart folders
 

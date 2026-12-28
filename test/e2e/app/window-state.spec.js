@@ -96,7 +96,7 @@ test.describe('Window State', () => {
     console.log('[Test] Initial window bounds:', bounds);
     expect(bounds).toBeDefined();
     expect(bounds.width).toBeGreaterThanOrEqual(800);
-    expect(bounds.height).toBeGreaterThanOrEqual(600);
+    expect(bounds.height).toBeGreaterThanOrEqual(520);
   });
 
   test('should be resizable', async () => {
@@ -304,7 +304,7 @@ test.describe('Window State - Minimum Size Floor', () => {
   // overflow horizontally (InsightDock wraps via flex-wrap, modals cap at
   // max-w-[95vw], the graph canvas pans). If either invariant breaks, narrow
   // windows would clip controls out of reach.
-  test('window clamps to 800x600 and the shell has no horizontal overflow at the floor', async () => {
+  test('window clamps to 800x520 and the shell has no horizontal overflow at the floor', async () => {
     const { app, window } = await launchApp();
     try {
       await waitForAppReady(window);
@@ -330,11 +330,9 @@ test.describe('Window State - Minimum Size Floor', () => {
       });
 
       expect(sizes).not.toBeNull();
-      expect(sizes.minimumSize[0]).toBeGreaterThanOrEqual(800);
-      expect(sizes.minimumSize[1]).toBeGreaterThanOrEqual(600);
+      expect(sizes.minimumSize).toEqual([800, 520]);
       // setSize below the floor must clamp, not shrink.
-      expect(sizes.clamped[0]).toBeGreaterThanOrEqual(800);
-      expect(sizes.clamped[1]).toBeGreaterThanOrEqual(600);
+      expect(sizes.clamped).toEqual(sizes.minimumSize);
 
       // Let the renderer settle at the floor size before measuring overflow.
       await window

@@ -37,7 +37,9 @@ const disableBackgroundThrottling = getEnvBool('STRATOSORT_DISABLE_BACKGROUND_TH
 const DEFAULT_WINDOW_WIDTH = 1400;
 const DEFAULT_WINDOW_HEIGHT = 900;
 const MIN_WINDOW_WIDTH = 800;
-const MIN_WINDOW_HEIGHT = 600;
+// A 1366x768 display at 125% scaling can leave just 566px above the taskbar.
+// Use the same floor for saved bounds and native window resizing.
+const MIN_WINDOW_HEIGHT = 520;
 
 /**
  * Native window background for the theme persisted by the
@@ -563,10 +565,8 @@ function createMainWindow() {
     y: windowY,
     width: windowWidth,
     height: windowHeight,
-    minWidth: 800,
-    // 520, not 600: a 1366x768 screen at 125% scaling leaves about 566px
-    // above the taskbar, so a 600px minimum pushed the window off-screen.
-    minHeight: 520,
+    minWidth: MIN_WINDOW_WIDTH,
+    minHeight: MIN_WINDOW_HEIGHT,
     // Frameless chrome with platform-sensitive styling
     frame: !!isMac,
     titleBarStyle: isMac ? 'hiddenInset' : 'hidden',
