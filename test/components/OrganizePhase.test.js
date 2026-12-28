@@ -995,6 +995,42 @@ describe('OrganizePhase with results made under old Smart Folder definitions', (
     expect(mockReanalyzeFiles).toHaveBeenCalledWith(['/tmp/invoice.pdf']);
   });
 
+  test('a reranked old label still needs confirmation when the file text points elsewhere', async () => {
+    const previous = window.electronAPI;
+    const getBatchSuggestions = jest.fn().mockResolvedValue({
+      success: true,
+      groups: [
+        {
+          files: [staleInvoice, freshNotes].map(({ path }) => ({
+            path,
+            suggestion: { folder: 'Finance', folderId: '1', path: '/dest/finance' },
+            routingDecision: {
+              basis: 'content_match',
+              textBest: { folder: 'Reports', score: 0.66 }
+            }
+          }))
+        }
+      ]
+    });
+    window.electronAPI = { ...previous, suggestions: { getBatchSuggestions } };
+    try {
+      renderWith([staleInvoice, freshNotes]);
+      await waitFor(() => expect(getBatchSuggestions).toHaveBeenCalled());
+      const move = screen.getByRole('button', { name: /Move 2 files/i });
+      await waitFor(() => expect(move).toBeEnabled());
+      fireEvent.click(move);
+      expect(handleOrganizeFiles).not.toHaveBeenCalled();
+      await act(async () => {
+        fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+      });
+      fireEvent.click(screen.getByRole('button', { name: 'Analyze 1 again' }));
+      expect(mockReanalyzeFiles).toHaveBeenCalledWith([staleInvoice.path]);
+      expect(handleOrganizeFiles).not.toHaveBeenCalled();
+    } finally {
+      window.electronAPI = previous;
+    }
+  });
+
   test('Move asks first when a file would go where old definitions sent it', async () => {
     renderWith([staleInvoice, freshNotes]);
 
