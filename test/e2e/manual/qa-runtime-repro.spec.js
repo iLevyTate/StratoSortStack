@@ -63,6 +63,17 @@ let window;
 
 test.describe.configure({ mode: 'serial' });
 
+// The shortcut opens an animated dialog. Wait for its tab instead of
+// checking once before it renders or toggling the dialog twice.
+async function openKnowledgeTab(name) {
+  const dialog = window.getByRole('dialog', { name: 'Knowledge OS' });
+  if (!(await dialog.isVisible())) await pressOpenSearchShortcut(window);
+  const tab = dialog.getByRole('tab', { name, exact: true });
+  await expect(tab).toBeVisible({ timeout: 15_000 });
+  await tab.click();
+  return dialog;
+}
+
 test.describe('QA runtime repro (real models)', () => {
   test.beforeAll(async () => {
     // Conditional guard (same convention as the @live-llm specs): machines
@@ -214,42 +225,7 @@ test.describe('QA runtime repro (real models)', () => {
 
     // Fresh profiles default to Simple mode, which hides the Chat/Relate tabs.
     await ensureAdvancedExperienceMode(window);
-    await pressOpenSearchShortcut(window);
-    // Diagnose the failure mode before any skip: is the search modal open at
-    // all (shortcut swallowed?) vs open-but-tab-missing (product bug — the
-    // Chat tab is unconditional in UnifiedSearchModal's header).
-    let modalState = await window.evaluate(() => {
-      const dialogs = Array.from(document.querySelectorAll('[role="dialog"]'));
-      return {
-        dialogCount: dialogs.length,
-        heads: dialogs.map((d) => (d.innerText || '').slice(0, 80))
-      };
-    });
-    if (modalState.dialogCount === 0) {
-      await window.waitForTimeout(1000);
-      await pressOpenSearchShortcut(window);
-      await window.waitForTimeout(1000);
-      modalState = await window.evaluate(() => {
-        const dialogs = Array.from(document.querySelectorAll('[role="dialog"]'));
-        return {
-          dialogCount: dialogs.length,
-          heads: dialogs.map((d) => (d.innerText || '').slice(0, 80))
-        };
-      });
-    }
-    console.log('[QA][A2] modal state =', JSON.stringify(modalState));
-    const chatTab = window
-      .locator('button:has-text("Chat"), [role="tab"]:has-text("Chat")')
-      .first();
-    if (!(await chatTab.isVisible().catch(() => false))) {
-      test.skip(
-        true,
-        `Chat tab not reachable (dialogs=${modalState.dialogCount}: ${modalState.heads.join(' // ')})`
-      );
-    }
-    await chatTab.click({ force: true });
-    await window.waitForTimeout(500);
-
+    const dialog = await openKnowledgeTab('Chat');
     const chatInput = window
       .locator('textarea, input[placeholder*="Ask"], input[placeholder*="ask"]')
       .last();
@@ -301,6 +277,7 @@ test.describe('QA runtime repro (real models)', () => {
       expect(t !== half + half, `snapshot is a doubled half: ${half.slice(0, 60)}`).toBe(true);
     }
     await window.keyboard.press('Escape');
+    await expect(dialog).toBeHidden();
   });
 
   test('A1+FI-04: analyze corpus, then similarity edges and filename-vs-semantic search', async () => {
@@ -342,20 +319,11 @@ test.describe('QA runtime repro (real models)', () => {
     });
     console.log('[QA][FI-04] byFilename =', searches.byFilename);
     console.log('[QA][FI-04] bySemantic =', searches.bySemantic);
-    expect(
-      /acme_q3_revenue_report/.test(searches.bySemantic) || /acme/.test(searches.bySemantic),
-      `semantic query surfaces the revenue doc (${searches.bySemantic})`
-    ).toBe(true);
+    expect(searches.byFilename).toContain('acme_q3_revenue_report.txt');
+    expect(searches.bySemantic).toContain('acme_q3_revenue_report.txt');
 
     // A1 — open Knowledge OS graph and inspect similarity edge labels.
-    await pressOpenSearchShortcut(window);
-    const relateTab = window
-      .locator('button:has-text("Relate"), [role="tab"]:has-text("Relate")')
-      .first();
-    if (!(await relateTab.isVisible().catch(() => false))) {
-      test.skip(true, 'Relate tab not reachable');
-    }
-    await relateTab.click({ force: true });
+    await openKnowledgeTab('Relate');
     await dismissGraphTour(window);
     await window.waitForTimeout(2000);
 
@@ -420,16 +388,8 @@ test.describe('QA runtime repro (real models)', () => {
     });
     console.log('[QA][A1] graph edges =', JSON.stringify(edgeInfo));
 
-    if (edgeInfo.edgeCount === 0) {
-      // nodeCount distinguishes the two failure modes: 0 nodes = the repro
-      // failed to populate the graph (harness gap); ≥2 nodes with 0 edges =
-      // the similarity-edge defect A1 describes.
-      expect(
-        edgeInfo.nodeCount < 2,
-        `A1 REPRODUCED: ${edgeInfo.nodeCount} nodes rendered with ZERO similarity edges (${JSON.stringify(edgeInfo.nodeLabels)})`
-      ).toBe(true);
-      test.skip(true, `graph not populated (nodes=${edgeInfo.nodeCount}) — harness gap, not A1`);
-    }
+    expect(edgeInfo.nodeCount, 'the synthetic graph has multiple nodes').toBeGreaterThanOrEqual(2);
+    expect(edgeInfo.edgeCount, 'similarity edges connect the documents').toBeGreaterThan(0);
     const percentLabels = edgeInfo.labels.map((l) => parseInt(l, 10)).filter(Number.isFinite);
     if (percentLabels.length > 0) {
       expect(
