@@ -350,8 +350,11 @@ function EmbeddingRebuildSection({ addNotification }) {
           );
         } else if (code === 'VECTOR_DB_UNAVAILABLE' || code === 'VECTOR_DB_PENDING') {
           addNotification('Vector DB is initializing. Wait a moment and try again.', 'error');
-        } else if (errorMsg.includes('WATCHER_NOT_AVAILABLE')) {
-          addNotification('Configure smart folders first before reanalyzing.', 'error');
+        } else if (code === 'WATCHER_NOT_AVAILABLE' || errorMsg.includes('WATCHER_NOT_AVAILABLE')) {
+          addNotification(
+            'The Smart Folder watcher is unavailable. Wait a moment and try again.',
+            'error'
+          );
         } else if (code === 'MODEL_NOT_AVAILABLE') {
           // Reanalysis exercises the text/vision models too — don't label the
           // missing model "Embedding" when the handler reports e.g. a vision

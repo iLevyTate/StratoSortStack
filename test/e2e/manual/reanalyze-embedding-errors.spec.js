@@ -170,24 +170,25 @@ test.describe('Reanalyze all: embedding outcomes (real models)', () => {
 
     const metrics = async () =>
       window.evaluate(async () => (await window.electronAPI.system.getMetrics())?.pipeline);
-    const before = await metrics();
     const watcher = () =>
       window.evaluate(async () => window.electronAPI.smartFolders.watcherStatus());
+    // The UI and text backend can be ready before deferred startup attaches
+    // the watcher. Reanalyze all starts it if needed, so wait for availability
+    // before capturing the baseline and submit the request exactly once.
+    await expect
+      .poll(async () => (await watcher())?.status?.available, {
+        message: 'Smart Folder watcher available for reanalysis',
+        timeout: 60_000,
+        intervals: [250, 500, 1000]
+      })
+      .toBe(true);
+    const before = await metrics();
     const watcherBefore = await watcher();
 
     const started = Date.now();
-    // A profile that already has Smart Folders may not have started the
-    // watcher yet; Reanalyze all needs it.
-    let reanalyze = await window.evaluate(async () =>
+    const reanalyze = await window.evaluate(async () =>
       window.electronAPI.embeddings.reanalyzeAll({})
     );
-    if (reanalyze?.errorCode === 'WATCHER_NOT_AVAILABLE') {
-      const startedWatcher = await window.evaluate(async () =>
-        window.electronAPI.smartFolders.watcherStart()
-      );
-      console.log('[reanalyze] watcher start:', JSON.stringify(startedWatcher).slice(0, 200));
-      reanalyze = await window.evaluate(async () => window.electronAPI.embeddings.reanalyzeAll({}));
-    }
     console.log('[reanalyze] started:', JSON.stringify(reanalyze).slice(0, 300));
 
     // A small batch may finish before the first poll. A rejected request

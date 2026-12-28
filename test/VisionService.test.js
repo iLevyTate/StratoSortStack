@@ -1805,6 +1805,58 @@ describe('VisionService', () => {
   });
 
   describe('pinned runtime digests', () => {
+    describe('GitHub release redirects', () => {
+      const cdn =
+        'https://release-assets.githubusercontent.com/github-production-release-asset/test';
+
+      beforeEach(() => {
+        require('electron').app.isPackaged = true;
+        service._activeConfig = { runtimeBackend: 'cpu' };
+      });
+
+      afterEach(() => {
+        delete require('electron').app.isPackaged;
+        jest.restoreAllMocks();
+      });
+
+      function redirectTo(location) {
+        const { Readable } = require('stream');
+        return jest.spyOn(require('https'), 'get').mockImplementation((url, options, respond) => {
+          const redirect = new URL(url).hostname === 'github.com';
+          const response = Readable.from(redirect ? [] : [Buffer.from('not the pinned archive')]);
+          response.statusCode = redirect ? 302 : 200;
+          response.headers = redirect ? { location } : {};
+          respond(response);
+          return { on: jest.fn(), setTimeout: jest.fn() };
+        });
+      }
+
+      test('follows the release CDN but verifies the original archive pin before extraction', async () => {
+        const asset = await _getAssetConfig(undefined, 'cpu');
+        const pin = _pinnedSha256(asset.tag, asset.assetName);
+        expect(pin).toMatch(/^[a-f0-9]{64}$/);
+        const get = redirectTo(cdn);
+        await expect(service._downloadRuntime()).rejects.toThrow(
+          `SHA-256 mismatch for ${cdn}: expected ${pin}`
+        );
+        expect(get.mock.calls.map(([url]) => url)).toEqual([asset.url, cdn]);
+        expect(service._binaryPath).toBeNull();
+      });
+
+      test.each([
+        ['http://release-assets.githubusercontent.com/file.zip', /must use https/],
+        [
+          'https://release-assets.githubusercontent.com.example.org/file.zip',
+          /not in the allowlist/
+        ],
+        ['https://other.release-assets.githubusercontent.com/file.zip', /not in the allowlist/]
+      ])('refuses a redirect to %s before making a second request', async (url, error) => {
+        const get = redirectTo(url);
+        await expect(service._downloadRuntime()).rejects.toThrow(error);
+        expect(get).toHaveBeenCalledTimes(1);
+      });
+    });
+
     test('a packaged build accepts only digests pinned in code', () => {
       const electron = require('electron');
       const custom = 'a'.repeat(64);
