@@ -27,10 +27,12 @@ const {
 } = require('../helpers/electronApp');
 const { NavigationPage } = require('../helpers/pageObjects');
 const { pressOpenSearchShortcut } = require('../helpers/e2eShortcuts');
-const { ensureAdvancedExperienceMode } = require('../helpers/e2eSettings');
+const { ensureAdvancedExperienceMode, openSettingsCategory } = require('../helpers/e2eSettings');
 const { waitForLoadedTextModel, normalizeAnalysisPayload } = require('../helpers/liveLlm');
 
-const REAL_MODELS_DIR = path.join(process.env.APPDATA || '', 'StratoSort Stack', 'models');
+const REAL_MODELS_DIR =
+  process.env.STRATOSORT_E2E_MODELS_DIR ||
+  path.join(process.env.APPDATA || '', 'StratoSort Stack', 'models');
 
 const DOCS = {
   'acme_q3_revenue_report.txt': [
@@ -53,6 +55,7 @@ const DOCS = {
 };
 
 let profileDir;
+let originalModels;
 let modelsJunction;
 let docsDir;
 let app;
@@ -65,6 +68,8 @@ test.describe('QA runtime repro (real models)', () => {
     // Conditional guard (same convention as the @live-llm specs): machines
     // without the real model profile skip instead of failing the full suite.
     test.skip(!fs.existsSync(REAL_MODELS_DIR), `real models dir missing (${REAL_MODELS_DIR})`);
+    originalModels = fs.readdirSync(REAL_MODELS_DIR).filter((name) => /\.gguf$/i.test(name));
+    test.skip(!originalModels.length, 'No local models installed');
 
     // Seeded like every helper profile (limited-AI choice): if a junctioned
     // model is missing or renamed, background setup must not start a real
@@ -87,15 +92,13 @@ test.describe('QA runtime repro (real models)', () => {
   });
 
   test.afterAll(async () => {
+    // Playwright still calls afterAll when beforeAll skipped for a missing profile.
+    if (!profileDir) return;
     await closeApp(app);
-    try {
-      fs.rmdirSync(modelsJunction);
-    } catch {
-      // junction already gone
-    }
-    expect(fs.existsSync(path.join(REAL_MODELS_DIR, 'nomic-embed-text-v1.5-Q8_0.gguf'))).toBe(true);
+    if (fs.existsSync(modelsJunction)) fs.rmdirSync(modelsJunction);
+    expect(fs.readdirSync(REAL_MODELS_DIR)).toEqual(expect.arrayContaining(originalModels));
     await fsp.rm(profileDir, { recursive: true, force: true });
-    await fsp.rm(docsDir, { recursive: true, force: true });
+    if (docsDir) await fsp.rm(docsDir, { recursive: true, force: true });
   });
 
   test('TX-02: the AI configuration category shows its content', async () => {
@@ -128,31 +131,21 @@ test.describe('QA runtime repro (real models)', () => {
   test('A3: Simple -> Advanced visibly re-enables advanced sections', async () => {
     const nav = new NavigationPage(window);
     expect(await nav.openSettings()).toBe(true);
+    // Settings remembers the category that TX-02 visited.
+    await openSettingsCategory(window, 'General');
 
     const simpleBtn = window.getByRole('button', { name: 'Simple', exact: true }).first();
     const advancedBtn = window.getByRole('button', { name: 'Advanced', exact: true }).first();
     await expect(simpleBtn).toBeVisible({ timeout: 5000 });
 
-    // Baseline: Simple mode
+    const diagnostics = window.getByRole('button', { name: 'Diagnostics', exact: true });
     await simpleBtn.click();
-    await window.waitForTimeout(400);
-    const simpleSections = await window.evaluate(
-      () => (document.querySelector('[role="dialog"]')?.innerText || '').length
-    );
+    await expect(diagnostics).toBeHidden();
 
     await advancedBtn.click();
-    await window.waitForTimeout(600);
-    const advanced = await window.evaluate(() => {
-      const text = document.querySelector('[role="dialog"]')?.innerText || '';
-      return {
-        length: text.length,
-        hasPerformance: /performance/i.test(text),
-        hasEmbeddingOrGraph: /embedding|graph|semantic/i.test(text)
-      };
-    });
-
-    expect(advanced.length, 'Advanced shows more settings surface').toBeGreaterThan(simpleSections);
-    expect(advanced.hasEmbeddingOrGraph, 'embedding/graph sections visible in Advanced').toBe(true);
+    await expect(diagnostics).toBeVisible();
+    await openSettingsCategory(window, 'AI configuration');
+    await expect(window.getByRole('heading', { name: 'Embeddings maintenance' })).toBeVisible();
     await window.keyboard.press('Escape');
   });
 

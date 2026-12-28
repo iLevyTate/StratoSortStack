@@ -142,6 +142,7 @@ const truncationNoticeFor = (stream) =>
 // oracles in test/chat/queryIntent.test.js). The `_is*` methods below stay
 // as thin delegations so behavior oracles keep exercising the facade.
 const queryIntent = require('./chat/queryIntent');
+const { answerSpreadsheetQuestion } = require('./chat/SpreadsheetAnswer');
 
 const RESPONSE_MODES = {
   fast: {
@@ -430,6 +431,9 @@ Now respond as JSON:`;
         meta: { ...retrieval.meta, strictScopeAbstention: true }
       };
     }
+
+    const workbook = await this._workbookTurn(cleanQuery, retrieval, memory, forcedResponseMode);
+    if (workbook) return workbook;
 
     const llamaResult = await this.llamaService.analyzeText(prompt, {
       format: 'json'
@@ -831,6 +835,22 @@ Now respond as JSON:`;
             sources: [],
             meta: { ...retrieval.meta, strictScopeAbstention: true }
           });
+        }
+        return;
+      }
+
+      const workbook = await this._workbookTurn(cleanQuery, retrieval, memory, forcedResponseMode, {
+        signal: streamController.signal,
+        skipUserMessage: skipSaveUserTurn
+      });
+      if (workbook) {
+        if (onEvent && !streamController.signal.aborted) {
+          const { response, sources, meta } = workbook;
+          const text = [...response.documentAnswer, ...response.modelAnswer]
+            .map((item) => item.text)
+            .join('\n\n');
+          onEvent({ type: 'chunk', text });
+          onEvent({ type: 'done', response, sources, meta });
         }
         return;
       }
@@ -1390,6 +1410,35 @@ Now respond as JSON:`;
       forcedResponseMode,
       memory
     };
+  }
+
+  /**
+   * Only the desktop chat may read the local workbooks. Never send their
+   * cells to a generator or extend the MCP client's indexed-text scope.
+   * @param {string} query
+   * @param {any} retrieval
+   * @param {any} memory
+   * @param {string} responseMode
+   * @param {{ signal?: AbortSignal, skipUserMessage?: boolean }} [options]
+   */
+  async _workbookTurn(query, retrieval, memory, responseMode, options = {}) {
+    const sources = retrieval.sources || [];
+    const response = await answerSpreadsheetQuestion(query, sources, options.signal);
+    if (!response) return null;
+    options.signal?.throwIfAborted();
+    const meta = { ...retrieval.meta, responseMode, spreadsheetCalculation: true };
+    await this._saveMemoryTurn(
+      memory,
+      query,
+      {
+        text: this._formatForMemory(response, sources),
+        ...response,
+        sources,
+        meta
+      },
+      { skipUserMessage: options.skipUserMessage }
+    );
+    return { success: true, response, sources, meta };
   }
 
   async _getSessionMemory(/** @type {any} */ sessionId) {

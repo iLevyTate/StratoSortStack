@@ -221,6 +221,36 @@ describe('createWindow', () => {
       );
     });
 
+    test.each([
+      [900, 566],
+      [540, 540],
+      [400, 520]
+    ])('restores height %i as %i on a scaled laptop display', (savedHeight, expectedHeight) => {
+      const { screen } = require('electron');
+      const display = {
+        workArea: { x: 0, y: 0, width: 1093, height: 566 },
+        bounds: { x: 0, y: 0, width: 1093, height: 614 },
+        scaleFactor: 1.25
+      };
+      screen.getPrimaryDisplay.mockReturnValue(display);
+      screen.getDisplayMatching.mockReturnValue(display);
+      windowStateKeeper.mockReturnValue({
+        x: 0,
+        y: 100,
+        width: 900,
+        height: savedHeight,
+        manage: jest.fn(),
+        unmanage: jest.fn()
+      });
+
+      createMainWindow();
+
+      const { y, height, minHeight } = BrowserWindow.mock.calls[0][0];
+      expect(minHeight).toBe(520);
+      expect(height).toBe(expectedHeight);
+      expect(y).toBe(display.workArea.height - expectedHeight);
+    });
+
     test('clamps oversized restored bounds before applying maximized state', () => {
       const electron = require('electron');
       electron.screen.getPrimaryDisplay.mockReturnValue({

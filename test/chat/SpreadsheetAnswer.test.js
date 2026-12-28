@@ -1,0 +1,279 @@
+/** @jest-environment node */
+jest.unmock('fs');
+jest.unmock('fs/promises');
+jest.unmock('os');
+jest.unmock('path');
+// Use the same parser as the desktop app instead of the global workbook stub.
+jest.mock('xlsx-populate', () => jest.requireActual('xlsx-populate/lib/XlsxPopulate'));
+const fs = require('fs/promises');
+const os = require('os');
+const path = require('path');
+const XLSX = require('xlsx-populate');
+
+const { getCanonicalFileId } = require('../../src/shared/pathSanitization');
+const { answerSpreadsheetQuestion } = require('../../src/main/services/chat/SpreadsheetAnswer');
+const ChatService = require('../../src/main/services/ChatService');
+
+const QUERY = 'Which search queries got the most clicks in the Search Console exports?';
+let directory;
+let source;
+
+async function workbook(filename, rows, extra = () => {}) {
+  const book = await XLSX.fromBlankAsync();
+  const sheet = book.sheet(0).name('Queries');
+  sheet.cell('A1').value(rows);
+  extra(book, sheet);
+  const file = path.join(directory, filename);
+  await book.toFileAsync(file);
+  return { id: 'doc-7', fileId: getCanonicalFileId(file), path: file, name: filename };
+}
+
+beforeAll(async () => {
+  directory = await fs.realpath(await fs.mkdtemp(path.join(os.tmpdir(), 'stack-workbooks-')));
+  source = await workbook(
+    'export.xlsx',
+    [
+      ['Top queries', 'Clicks', 'Impressions'],
+      ['prompt quorum voting', 15, 733],
+      ['how to write system prompts', 44, 627],
+      ['prompt engineering examples', 2, 362]
+    ],
+    (book) =>
+      book
+        .addSheet('Pages')
+        .cell('A1')
+        .value([
+          ['Top pages', 'Clicks', 'Impressions'],
+          ['/pricing', 500, 998]
+        ])
+  );
+});
+afterAll(async () => {
+  if (directory) await fs.rm(directory, { recursive: true, force: true });
+});
+
+test('the query worksheet wins on clicks and excludes unrelated page totals', async () => {
+  const result = await answerSpreadsheetQuestion(QUERY, [source]);
+  expect(result.documentAnswer).toEqual([
+    {
+      text: 'how to write system prompts — 44 clicks (export.xlsx, Queries!B3) [doc-7]',
+      citations: ['doc-7']
+    }
+  ]);
+});
+test.each([
+  ['How many clicks did prompt quorum voting get?', '15 clicks', 'B2'],
+  ['How many impressions did prompt quorum voting get?', '733 impressions', 'C2'],
+  ['Which search query got the fewest clicks?', '2 clicks', 'B4'],
+  ['Total clicks across search queries', '61 clicks', 'B2:B4'],
+  ['Average impressions across search queries', '574 impressions', 'C2:C4']
+])('%s', async (question, amount, reference) => {
+  const response = await answerSpreadsheetQuestion(question, [source]);
+  const answer = response.documentAnswer.find((x) => x.text.includes('Queries!'));
+  expect(answer.text).toContain(amount);
+  expect(answer.text).toContain('Queries!' + reference + ')');
+  expect(answer.citations).toEqual(['doc-7']);
+});
+test('preserves offset coordinates, reordered headings, zero counts, ties and stable citations', async () => {
+  const book = await XLSX.fromBlankAsync();
+  book
+    .sheet(0)
+    .name('By label')
+    .cell('AA9')
+    .value([
+      ['Item', 'Views', 'Units'],
+      ['First', 12, 0],
+      ['Second', 1, 0]
+    ]);
+  const file = path.join(directory, 'offset.xlsx');
+  await book.toFileAsync(file);
+  const result = await answerSpreadsheetQuestion('Which item sold the most units?', [
+    { ...source, path: file, name: 'offset.xlsx', fileId: getCanonicalFileId(file) }
+  ]);
+  expect(result.documentAnswer.map((x) => x.text)).toEqual([
+    'First — 0 units (offset.xlsx, By label!AC10) [doc-7]',
+    'Second — 0 units (offset.xlsx, By label!AC11) [doc-7]'
+  ]);
+});
+test.each([
+  [
+    'duplicate headers',
+    [
+      ['Top queries', 'Clicks', 'Clicks'],
+      ['A', 23, 4]
+    ]
+  ],
+  [
+    'partially missing data',
+    [
+      ['Top queries', 'Clicks'],
+      ['A', 20],
+      ['B', null]
+    ]
+  ],
+  [
+    'mixed units',
+    [
+      ['Top queries', 'Clicks'],
+      ['A', 20],
+      ['B', 'unknown']
+    ]
+  ],
+  [
+    'total row',
+    [
+      ['Top queries', 'Clicks'],
+      ['A', 4],
+      ['Total', 4]
+    ]
+  ],
+  [
+    'missing metric',
+    [
+      ['Top queries', 'Impressions'],
+      ['A', 733]
+    ]
+  ]
+])('abstains on %s instead of ranking an incomplete column', async (name, rows) => {
+  const file = await workbook(name + '.xlsx', rows);
+  const result = await answerSpreadsheetQuestion(QUERY, [file]);
+  expect(result.documentAnswer).toEqual([]);
+  expect(result.modelAnswer[0].text).toContain('could not verify');
+});
+test.each([
+  ['header row', (sheet) => sheet.row(1).hidden(true)],
+  ['winning row', (sheet) => sheet.row(3).hidden(true)],
+  ['zero-height row', (sheet) => sheet.row(3).height(0)],
+  ['label column', (sheet) => sheet.column('A').hidden(true)],
+  ['metric column', (sheet) => sheet.column('B').hidden(true)],
+  ['zero-width column', (sheet) => sheet.column('B').width(0)],
+  [
+    'worksheet',
+    (sheet, book) => {
+      book.addSheet('Cover');
+      sheet.hidden(true);
+    }
+  ],
+  ['incomplete record', (sheet) => sheet.cell('C4').value(900)]
+])('declines a ranking when data is hidden or incomplete (%s)', async (name, edit) => {
+  const file = await workbook(
+    name + '.xlsx',
+    [
+      ['Top queries', 'Clicks', 'Impressions'],
+      ['visible', 15, 733],
+      ['private', 44, 627]
+    ],
+    (book, sheet) => edit(sheet, book)
+  );
+  const result = await answerSpreadsheetQuestion(QUERY, [file]);
+  expect(result.documentAnswer).toEqual([]);
+  expect(result.modelAnswer[0].text).toContain('could not verify');
+});
+test('does not trust a formula, a mismatched source id or a missing file', async () => {
+  const formula = await workbook(
+    'formula.xlsx',
+    [
+      ['Top queries', 'Clicks'],
+      ['A', 22],
+      ['B', 0]
+    ],
+    (_, s) => s.cell('B3').formula('B2*2')
+  );
+  for (const s of [
+    formula,
+    { ...source, fileId: 'file:other' },
+    { ...source, path: path.join(directory, 'missing.xlsx') }
+  ]) {
+    expect((await answerSpreadsheetQuestion(QUERY, [s])).documentAnswer).toEqual([]);
+  }
+});
+test('lookup resolves the row heading even when numeric columns come first', async () => {
+  const book = await workbook('reordered.xlsx', [
+    ['Clicks', 'Impressions', 'Top queries'],
+    [15, 733, 'prompt quorum voting']
+  ]);
+  const result = await answerSpreadsheetQuestion('How many clicks did prompt quorum voting get?', [
+    book
+  ]);
+  expect(result.documentAnswer[0].text).toBe(
+    'prompt quorum voting — 15 clicks (reordered.xlsx, Queries!A2) [doc-7]'
+  );
+});
+test.each([
+  'What are the total clicks for Canada?',
+  'Total clicks by query',
+  'Which search queries got the highest clicks in May?',
+  'Most clicks and impressions?',
+  'How many clicks did prompt quorum voting get in July?',
+  'Which query received the most clicks last week?'
+])('declines an ambiguous metric or unsupported filter: %s', async (query) => {
+  const result = await answerSpreadsheetQuestion(query, [source]);
+  expect(result.documentAnswer).toEqual([]);
+  expect(result.modelAnswer[0].text).toContain('could not verify');
+});
+test.each([
+  'Summarize the sales reports',
+  'Which sales reports are most relevant?',
+  'How many files mention clicks?'
+])('keeps narrative and file questions on the regular chat path: %s', async (query) => {
+  expect(await answerSpreadsheetQuestion(query, [source])).toBeNull();
+});
+test('unrelated chat stays on the normal model path', async () => {
+  expect(
+    await answerSpreadsheetQuestion('Which documents are the most relevant?', [source])
+  ).toBeNull();
+  expect(await answerSpreadsheetQuestion('Summarize these files', [source])).toBeNull();
+  expect(await answerSpreadsheetQuestion(QUERY, [{ ...source, path: 'report.txt' }])).toBeNull();
+});
+test('the live search, prompt selection and streaming interface use verified cells without generating text', async () => {
+  const llamaService = { analyzeText: jest.fn(), generateTextStreaming: jest.fn() };
+  const searchService = {
+    hybridSearch: jest.fn().mockResolvedValue({
+      success: true,
+      results: [
+        {
+          id: source.fileId,
+          score: 0.96,
+          metadata: {
+            name: source.name,
+            path: source.path,
+            summary: 'search queries',
+            extractedText: 'prompt quorum voting 15 733'
+          },
+          matchDetails: { hybrid: { vectorRawScore: 0.92 } }
+        }
+      ],
+      meta: { mode: 'hybrid' }
+    }),
+    chunkSearch: jest.fn().mockResolvedValue([])
+  };
+  const service = new ChatService({ llamaService, searchService, settingsService: {} });
+  try {
+    const events = [];
+    await service.queryStreaming({
+      query: QUERY,
+      onEvent: (e) => events.push(e),
+      responseMode: 'fast',
+      sessionId: 'book'
+    });
+    const text = events
+      .filter((e) => e.type === 'chunk')
+      .map((e) => e.text)
+      .join('');
+    expect(text).toContain('44 clicks');
+    expect(text).not.toContain('733 clicks');
+    const done = events.find((e) => e.type === 'done');
+    expect(done.meta.spreadsheetCalculation).toBe(true);
+    expect(done.response.documentAnswer[0].citations).toEqual([done.sources[0].id]);
+    const result = await service.query({
+      sessionId: 'book',
+      query: 'How many clicks did prompt quorum voting get?',
+      responseMode: 'deep'
+    });
+    expect(result.response.documentAnswer[0].text).toContain('15 clicks');
+    expect(llamaService.generateTextStreaming).not.toHaveBeenCalled();
+    expect(llamaService.analyzeText).not.toHaveBeenCalled();
+  } finally {
+    service.dispose();
+  }
+});

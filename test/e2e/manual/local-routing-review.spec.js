@@ -9,8 +9,8 @@
  * (what the uncategorized bar now offers in one click). It ends with a Chat
  * question about the exports, timed.
  *
- * It asserts only that the pipeline ran; the numbers are the point. The
- * report goes to test-results/local-routing-review/.
+ * Check real inference, fresh placements and a scoped spreadsheet answer.
+ * Keep the other model scores in test-results/local-routing-review/ for comparison.
  *
  * Read the small files' scores with care: their names start with "gsc", which
  * matches the folder name and lifts them. Search Console names its exports
@@ -321,9 +321,9 @@ async function rank(window, files) {
   return { ok: Boolean(response?.success), byPath, error: response?.error || null };
 }
 
-async function askChat(window, query, timeoutMs = 240_000) {
+async function askChat(window, query, contextFileIds = []) {
   return window.evaluate(
-    async ({ query, timeoutMs }) => {
+    async ({ query, contextFileIds }) => {
       const chat = window.electronAPI?.chat;
       if (!chat?.queryStream) return { ok: false, reason: 'chat streaming API unavailable' };
       const requestId = `routing-review-${Date.now()}`;
@@ -346,13 +346,15 @@ async function askChat(window, query, timeoutMs = 240_000) {
         const res = await chat.queryStream({
           query,
           requestId,
-          sessionId: 'routing-review',
+          sessionId: contextFileIds.length ? 'routing-workbook' : 'routing-review',
+          contextFileIds,
+          strictScope: contextFileIds.length > 0,
           mode: 'hybrid',
           topK: 6,
           responseMode: 'fast'
         });
         if (!res?.success) return { ok: false, reason: res?.error || 'queryStream did not start' };
-        const deadline = Date.now() + timeoutMs;
+        const deadline = Date.now() + 240_000;
         while (Date.now() < deadline && !end && !streamError) {
           await new Promise((r) => setTimeout(r, 250));
         }
@@ -381,7 +383,7 @@ async function askChat(window, query, timeoutMs = 240_000) {
         offEnd?.();
       }
     },
-    { query, timeoutMs }
+    { query, contextFileIds }
   );
 }
 
@@ -435,11 +437,11 @@ function renderMarkdown(report) {
     );
     lines.push(`Bar offer: ${c.barOffer || 'none'}.`);
   }
-  if (report.chat) {
-    lines.push('', '## Chat', '', `Q: ${report.chat.query}`, '');
-    lines.push(`Seconds: ${((report.chat.ms || 0) / 1000).toFixed(1)}. OK: ${report.chat.ok}.`);
-    if (report.chat.sources?.length) lines.push(`Sources: ${report.chat.sources.join(', ')}`);
-    lines.push('', report.chat.text || report.chat.reason || '(no answer)');
+  for (const chat of [report.chat, report.scopedChat].filter(Boolean)) {
+    lines.push('', chat === report.chat ? '## Chat' : '## Selected workbook', '', chat.query, '');
+    lines.push(`Seconds: ${((chat.ms || 0) / 1000).toFixed(1)}. OK: ${chat.ok}.`);
+    if (chat.sources?.length) lines.push(`Sources: ${chat.sources.join(', ')}`);
+    lines.push('', chat.text || chat.reason || '(no answer)');
   }
   return lines.join('\n') + '\n';
 }
@@ -455,6 +457,9 @@ async function analyzeAll(window, corpus, log) {
       }
     }, file.path);
     file.analysis = res.ok ? normalizeAnalysisPayload(res.res) : null;
+    expect(file.analysis?.model, res.reason || file.name).toBeTruthy();
+    expect(file.analysis.error, file.name).toBeFalsy();
+    expect(file.analysis.isFallback || file.analysis._isFallback, file.name).toBeFalsy();
     log.push({
       name: file.name,
       ms: Date.now() - started,
@@ -569,9 +574,11 @@ test.describe('Local routing review (real models)', () => {
   let window;
   let workDir;
 
-  test.afterAll(async () => {
+  test.afterEach(async () => {
     if (app) await closeApp(app);
     if (workDir) await cleanupTempDir(workDir);
+    app = null;
+    workDir = null;
   });
 
   test('search console exports with the local model', async () => {
@@ -592,10 +599,10 @@ test.describe('Local routing review (real models)', () => {
       );
     }
     const modelReady = await waitForLoadedTextModel(window);
-    test.skip(
-      !modelReady,
-      'No text model: set STRATOSORT_E2E_MODELS_DIR to a folder of .gguf models.'
-    );
+    expect(
+      modelReady,
+      'The requested routing review requires a loaded local text model'
+    ).toBeTruthy();
     report.textModel = await window.evaluate(
       async () => (await window.electronAPI.settings.get())?.textModel || null
     );
@@ -674,6 +681,19 @@ test.describe('Local routing review (real models)', () => {
       ? { query, ...(await askChat(window, query)) }
       : { query, ok: false, reason: 'exports did not reach the search index in 120 s' };
 
+    // The two inboxes have identically named exports with different winners.
+    // Select the second by path through the same index lookup as the Chat UI.
+    const workbook = corpus2.find((file) => file.name === 'gsc-queries-week44.xlsx');
+    const lookup = () =>
+      window.evaluate(async (p) => {
+        const result = await window.electronAPI.embeddings.findFilesByPaths([p]);
+        return result?.results?.[0]?.id;
+      }, workbook.path);
+    await expect.poll(lookup, { timeout: 120_000 }).toBeTruthy();
+    const workbookId = await lookup();
+    expect(workbookId).toBeTruthy();
+    report.scopedChat = { query, ...(await askChat(window, query, [workbookId])) };
+
     // The embedding pipeline's outcomes over the run, with reasons for errors.
     report.embeddingPipeline = await window.evaluate(async () => {
       const metrics = await window.electronAPI?.system?.getMetrics?.();
@@ -684,6 +704,21 @@ test.describe('Local routing review (real models)', () => {
     await fs.writeFile(path.join(REPORT_DIR, 'report.json'), JSON.stringify(report, null, 2));
     await fs.writeFile(path.join(REPORT_DIR, 'report.md'), renderMarkdown(report));
     console.log(`[routing-review] report: ${path.join(REPORT_DIR, 'report.md')}`);
+    expect(report.chat.ok, report.chat.reason).toBe(true);
+    expect(report.chat.text).not.toMatch(/\b733\s+clicks\b/i);
+    expect(report.scopedChat.ok, report.scopedChat.reason).toBe(true);
+    expect(report.scopedChat.text).toMatch(/how to write system prompts[^\n]*\b44\s+clicks\b/i);
+    expect(report.scopedChat.text).toContain(workbook.name);
+    expect(report.scopedChat.text).toContain('Queries!B7');
+    expect(report.scopedChat.text).not.toMatch(/\b733\s+clicks\b/i);
+    expect(report.scopedChat.sources).toContain(workbook.name);
+    expect(analyzed2).toHaveLength(corpus2.length);
+    expect(after.ranked.ok).toBe(true);
+    expect(after.ranked.byPath.size).toBe(corpus2.length);
+    // Review is acceptable when uncertain. A wrong destination is not.
+    const fresh = report.conditions.at(-1);
+    expect(fresh.correct + fresh.held).toBe(corpus2.length);
+    expect(fresh.correct).toBeGreaterThan(0);
   });
 
   test('tour documents with the local model', async () => {
@@ -701,10 +736,10 @@ test.describe('Local routing review (real models)', () => {
       );
     }
     const modelReady = await waitForLoadedTextModel(window);
-    test.skip(
-      !modelReady,
-      'No text model: set STRATOSORT_E2E_MODELS_DIR to a folder of .gguf models.'
-    );
+    expect(
+      modelReady,
+      'The requested routing review requires a loaded local text model'
+    ).toBeTruthy();
     report.textModel = await window.evaluate(
       async () => (await window.electronAPI.settings.get())?.textModel || null
     );

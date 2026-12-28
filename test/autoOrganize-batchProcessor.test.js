@@ -73,6 +73,28 @@ describe('AutoOrganize Batch Processor', () => {
   });
 
   describe('processBatchResults', () => {
+    test.each([0.65, NaN, 1.2, null])(
+      'holds nested confidence %j despite a high group score',
+      (score) => {
+        const folder = { name: 'Documents', path: '/docs/Documents' };
+        const file = { name: 'review.txt', path: '/src/review.txt' };
+        const entry = {
+          ...file,
+          suggestion: { ...folder, folder: folder.name, confidence: score }
+        };
+        const results = { organized: [], operations: [], needsReview: [], failed: [] };
+        processBatchResults(
+          { groups: [{ confidence: 0.95, files: [entry] }] },
+          [file],
+          { confidenceThreshold: 0.75 },
+          results,
+          [folder]
+        );
+        expect(results.operations).toEqual([]);
+        expect(results.needsReview).toHaveLength(1);
+      }
+    );
+
     test('processes files with high confidence', async () => {
       const batchSuggestions = {
         groups: [
@@ -346,6 +368,35 @@ describe('AutoOrganize Batch Processor', () => {
   });
 
   describe('batchOrganize', () => {
+    test.each([
+      { confidence: 0.65 },
+      { suggestion: { confidence: 0.65 } },
+      { confidence: NaN },
+      { confidence: 1.2 }
+    ])('does not approve %j using the group average', async (score) => {
+      const files = [
+        { name: 'high.txt', path: '/src/high.txt', confidence: 0.95 },
+        { name: 'border.txt', path: '/src/border.txt', confidence: 0.75 },
+        { name: 'review.txt', path: '/src/review.txt', ...score }
+      ];
+      const folder = { name: 'Documents', path: '/docs/Documents' };
+      mockSuggestionService.getBatchSuggestions.mockResolvedValueOnce({
+        success: true,
+        groups: [{ folder: folder.name, path: folder.path, confidence: 0.78, files }]
+      });
+      const result = await batchOrganize(
+        files,
+        [folder],
+        { confidenceThreshold: 0.75 },
+        mockSuggestionService
+      );
+      expect(result.operations.map((op) => op.source)).toEqual([files[0].path, files[1].path]);
+      expect(result.groups[0].files).toEqual(files.slice(0, 2));
+      expect(result.skipped).toEqual([
+        expect.objectContaining({ reason: 'Needs review', files: [files[2]] })
+      ]);
+    });
+
     test('processes batch with auto-approve threshold', async () => {
       mockSuggestionService.getBatchSuggestions.mockResolvedValueOnce({
         success: true,
