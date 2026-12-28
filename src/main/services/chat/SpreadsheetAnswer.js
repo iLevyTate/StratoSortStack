@@ -169,9 +169,17 @@ function calculate(sheet, source, question, operation, budget) {
   budget.remaining -= (height + 1) * width;
   if (height < 1 || height > MAX_ROWS || width > 100 || budget.remaining < 0) return [];
 
+  // A filtered table can contain hidden winners. Never expose those cells
+  // or claim a whole-table result from just the remaining visible rows.
+  for (let row = header; row <= end; row++) {
+    const record = sheet.row(row);
+    if (record.hidden() || record.height() === 0) return [];
+  }
   /** @type {Column[]} */
   const columns = [];
   for (let index = first.columnNumber(); index <= last.columnNumber(); index++) {
+    const column = sheet.column(index);
+    if (column.hidden() || column.width() === 0) return [];
     const cell = sheet.cell(header, index);
     const value = cell.value();
     if (cell.formula() || typeof value !== 'string' || value.length > 160) return [];
@@ -205,7 +213,18 @@ function calculate(sheet, source, question, operation, budget) {
     const value = cell.value();
     const key = group ? sheet.cell(row, group.index) : null;
     const heading = key?.value();
-    if (value == null && heading == null && !cell.formula() && !key?.formula()) continue;
+    if (value == null && heading == null && !cell.formula() && !key?.formula()) {
+      // A blank spacer is harmless. Data in another column is a record
+      // with missing information and cannot be silently left out.
+      if (
+        columns.some(({ index }) => {
+          const other = sheet.cell(row, index);
+          return other.value() != null || other.formula();
+        })
+      )
+        return [];
+      continue;
+    }
     if (
       typeof value !== 'number' ||
       !Number.isFinite(value) ||

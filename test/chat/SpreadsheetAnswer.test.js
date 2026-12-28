@@ -140,6 +140,35 @@ test.each([
   expect(result.documentAnswer).toEqual([]);
   expect(result.modelAnswer[0].text).toContain('could not verify');
 });
+test.each([
+  ['header row', (sheet) => sheet.row(1).hidden(true)],
+  ['winning row', (sheet) => sheet.row(3).hidden(true)],
+  ['zero-height row', (sheet) => sheet.row(3).height(0)],
+  ['label column', (sheet) => sheet.column('A').hidden(true)],
+  ['metric column', (sheet) => sheet.column('B').hidden(true)],
+  ['zero-width column', (sheet) => sheet.column('B').width(0)],
+  [
+    'worksheet',
+    (sheet, book) => {
+      book.addSheet('Cover');
+      sheet.hidden(true);
+    }
+  ],
+  ['incomplete record', (sheet) => sheet.cell('C4').value(900)]
+])('declines a ranking when data is hidden or incomplete (%s)', async (name, edit) => {
+  const file = await workbook(
+    name + '.xlsx',
+    [
+      ['Top queries', 'Clicks', 'Impressions'],
+      ['visible', 15, 733],
+      ['private', 44, 627]
+    ],
+    (book, sheet) => edit(sheet, book)
+  );
+  const result = await answerSpreadsheetQuestion(QUERY, [file]);
+  expect(result.documentAnswer).toEqual([]);
+  expect(result.modelAnswer[0].text).toContain('could not verify');
+});
 test('does not trust a formula, a mismatched source id or a missing file', async () => {
   const formula = await workbook(
     'formula.xlsx',
