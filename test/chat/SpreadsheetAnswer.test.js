@@ -6,11 +6,13 @@ jest.unmock('path');
 // Use the same parser as the desktop app instead of the global workbook stub.
 jest.mock('xlsx-populate', () => jest.requireActual('xlsx-populate/lib/XlsxPopulate'));
 const fs = require('fs/promises');
-const os = require('os');
 const path = require('path');
 const XLSX = require('xlsx-populate');
 
-const { getCanonicalFileId } = require('../../src/shared/pathSanitization');
+const {
+  getCanonicalFileId,
+  validateFileOperationPath
+} = require('../../src/shared/pathSanitization');
 const { answerSpreadsheetQuestion } = require('../../src/main/services/chat/SpreadsheetAnswer');
 const ChatService = require('../../src/main/services/ChatService');
 
@@ -29,7 +31,10 @@ async function workbook(filename, rows, extra = () => {}) {
 }
 
 beforeAll(async () => {
-  directory = await fs.realpath(await fs.mkdtemp(path.join(os.tmpdir(), 'stack-workbooks-')));
+  // On macOS the canonical OS temp path is under /private/var, a protected
+  // system directory. Exercise the same access checks as a regular document.
+  const parent = await fs.realpath(__dirname);
+  directory = await fs.mkdtemp(path.join(parent, 'stack-workbooks-'));
   source = await workbook(
     'export.xlsx',
     [
@@ -47,6 +52,12 @@ beforeAll(async () => {
           ['/pricing', 500, 998]
         ])
   );
+  const access = await validateFileOperationPath(source.path, {
+    requireExists: true,
+    checkSymlinks: true,
+    requireAbsolute: true
+  });
+  if (!access.valid) throw new Error(`Workbook fixture is inaccessible: ${access.error}`);
 });
 afterAll(async () => {
   if (directory) await fs.rm(directory, { recursive: true, force: true });
@@ -186,6 +197,18 @@ test('does not trust a formula, a mismatched source id or a missing file', async
   ]) {
     expect((await answerSpreadsheetQuestion(QUERY, [s])).documentAnswer).toEqual([]);
   }
+});
+test('does not open a workbook redirected by a linked parent directory', async () => {
+  const target = path.join(directory, 'target');
+  const alias = path.join(directory, 'alias');
+  await fs.mkdir(target);
+  await fs.copyFile(source.path, path.join(target, source.name));
+  await fs.symlink(target, alias, process.platform === 'win32' ? 'junction' : 'dir');
+  const file = path.join(alias, source.name);
+  const redirected = { ...source, path: file, fileId: getCanonicalFileId(file) };
+  const result = await answerSpreadsheetQuestion(QUERY, [redirected]);
+  expect(result.documentAnswer).toEqual([]);
+  expect(result.modelAnswer[0].text).toContain('could not verify');
 });
 test('lookup resolves the row heading even when numeric columns come first', async () => {
   const book = await workbook('reordered.xlsx', [
