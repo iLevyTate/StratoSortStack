@@ -158,8 +158,21 @@ test('does not trust a formula, a mismatched source id or a missing file', async
     expect((await answerSpreadsheetQuestion(QUERY, [s])).documentAnswer).toEqual([]);
   }
 });
+test('lookup resolves the row heading even when numeric columns come first', async () => {
+  const book = await workbook('reordered.xlsx', [
+    ['Clicks', 'Impressions', 'Top queries'],
+    [15, 733, 'prompt quorum voting']
+  ]);
+  const result = await answerSpreadsheetQuestion('How many clicks did prompt quorum voting get?', [
+    book
+  ]);
+  expect(result.documentAnswer[0].text).toBe(
+    'prompt quorum voting — 15 clicks (reordered.xlsx, Queries!A2) [doc-7]'
+  );
+});
 test.each([
   'What are the total clicks for Canada?',
+  'Total clicks by query',
   'Which search queries got the highest clicks in May?',
   'Most clicks and impressions?',
   'How many clicks did prompt quorum voting get in July?',
@@ -168,6 +181,13 @@ test.each([
   const result = await answerSpreadsheetQuestion(query, [source]);
   expect(result.documentAnswer).toEqual([]);
   expect(result.modelAnswer[0].text).toContain('could not verify');
+});
+test.each([
+  'Summarize the sales reports',
+  'Which sales reports are most relevant?',
+  'How many files mention clicks?'
+])('keeps narrative and file questions on the regular chat path: %s', async (query) => {
+  expect(await answerSpreadsheetQuestion(query, [source])).toBeNull();
 });
 test('unrelated chat stays on the normal model path', async () => {
   expect(

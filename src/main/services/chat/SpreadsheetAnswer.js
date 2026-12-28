@@ -187,7 +187,9 @@ function calculate(sheet, source, question, operation, budget) {
   const metric = numeric[0];
   const dimensions = columns.filter((c) => c !== metric && matchesGrouping(question, c.key));
   if (dimensions.length > 1) return [];
-  const group = dimensions[0] || columns.find((c) => c !== metric);
+  const labels = columns.filter((c) => typeof sheet.cell(header + 1, c.index).value() === 'string');
+  if (!dimensions.length && labels.length > 1 && operation === 'lookup') return [];
+  const group = dimensions[0] || labels[0] || columns.find((c) => c !== metric);
   if (!group && operation === 'lookup') return [];
 
   if (operation !== 'lookup' && !fullyUnderstood(question, metric, group)) return [];
@@ -281,6 +283,15 @@ async function answerSpreadsheetQuestion(query, sources, signal) {
   if (!files.length) return null;
   const question = words(query);
   const op = operationFor(question);
+  // Retrieving a workbook for a narrative request is common. A metric in a
+  // document title is insufficient evidence that the user wants arithmetic.
+  if (
+    /\b(most|least) (relevant|important|recent|useful|interesting)\b/.test(question) ||
+    /\b(how many|number of|count) (documents?|files?|workbooks?|spreadsheets?)\b/.test(question) ||
+    (op === 'lookup' &&
+      /\b(summari[sz]e|summary|describe|explain|overview|trends?)\b/.test(question))
+  )
+    return null;
   const numeric =
     /\b(how many|how much|value|number of|clicks?|impressions?|revenue|sales|count|amount|price|amounts?|profit|costs?|units|balance|score|quantity)\b/.test(
       question
@@ -304,7 +315,7 @@ async function answerSpreadsheetQuestion(query, sources, signal) {
   if (
     files.length > MAX_FILES ||
     op === 'ambiguous' ||
-    /\b(except|excluding|between|where|before|after|during|last|by month|grouped|top \d+)\b/.test(
+    /\b(except|excluding|between|where|before|after|during|last|by|per|grouped|top \d+)\b/.test(
       question
     )
   )
