@@ -122,11 +122,27 @@ All four skip themselves in a plain `npm run test:e2e` run when their requiremen
 
 ## Prerequisites
 
-1. **Node.js 24.11+** - Required (`package.json` engines; `.nvmrc` pins `24.22.1`)
-2. **Build the renderer** - Run `npm run build:dev` before testing. Global setup rebuilds the main
-   and preload bundles (`npm run build:main:dev`) itself when they are missing or stale.
-3. **Models (optional)** - Only the `live-llm/` specs, one `analysis-flow` test and
-   `manual/qa-runtime-repro.spec.js` use real models. They skip when the models are missing.
+1. Use the Node.js version pinned in `.nvmrc`.
+2. Run `npm run build:main:dev` and then `npm run build:dev`. The renderer's asset step checks
+   that the main bundle exists.
+3. Set `STRATOSORT_E2E_MODELS_DIR` to a directory containing local GGUF files for real-model runs.
+   The default smoke suite needs no models. An explicit routing review fails if the text model
+   cannot load or analysis falls back.
+
+### Compare routing with a stable release
+
+Use the same local text and embedding models on both checkouts. Build each checkout as above,
+set `STRATOSORT_E2E_ROUTING_REVIEW=1`, and run
+`npx playwright test test/e2e/manual/local-routing-review.spec.js --retries=0`.
+The test creates synthetic workbooks and a temporary profile. Compare the JSON reports under
+`test-results/local-routing-review/` by filename and description. Count files held for review
+separately from incorrect destinations. A changed model suggestion alone does not establish a
+regression in the matcher.
+
+Two workbooks share a name and contain different values. Chat must use the selected copy,
+identify the winning query with 44 clicks and cite Queries!B7. Another row has 15 clicks and
+733 impressions. The automated workbook tests exercise both columns and ambiguous requests
+without loading a model.
 
 ## Running Tests
 
