@@ -76,7 +76,7 @@ function AutoOrganizeSection({ settings, setSettings }) {
 
       <SettingRow
         label="Smart Folder routing"
-        description="How a file chooses a destination. Auto and Embedding-first compare the file's meaning to each folder's description (vectors). Hybrid lets the language model propose and vectors override when they are more sure. LLM-only matches the model's category to folder names and keywords."
+        description="How a file chooses a destination. Auto uses the folder the AI chose for a document when your text model can also say that none fits, and otherwise compares the file's meaning to each folder's description (vectors). Embedding-first always compares meaning. Hybrid lets the language model propose and vectors override when they are more sure. LLM-only matches the model's category to folder names and keywords."
       >
         <Select
           id="settings-smart-folder-routing"
@@ -86,7 +86,7 @@ function AutoOrganizeSection({ settings, setSettings }) {
           className="w-full"
         >
           <option value="auto">
-            Auto (recommended): meaning first when folder vectors are ready
+            Auto (recommended): the AI&apos;s choice for documents, meaning for the rest
           </option>
           <option value="embedding">Embedding-first: closest folder by meaning</option>
           <option value="hybrid">Hybrid: language model first, vectors can override</option>

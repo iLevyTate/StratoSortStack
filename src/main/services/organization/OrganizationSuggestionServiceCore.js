@@ -68,6 +68,7 @@ const {
   explainReview
 } = require('./suggestionRanker');
 const {
+  NAME_ONLY_MAX_CONFIDENCE,
   decideRouting,
   needsTextCheck,
   CONFIDENT_CONTENT_SCORE,
@@ -994,6 +995,10 @@ class OrganizationSuggestionServiceCore {
         semanticMatches.some((match) => needsTextCheck(match.score))
           ? await this.getTextFolderMatches(normalizedFile, smartFolders, smartFolderIndex)
           : [];
+      // Embedding-first is the user's choice to go by meaning alone. A batch
+      // passes the resolved mode, which is "embedding" for Auto too, so ask the
+      // setting itself.
+      const labelFirst = (await this._getRoutingModeSetting()) !== ROUTING_MODES.EMBEDDING;
       const decide = () =>
         decideRouting({
           file: normalizedFile,
@@ -1002,13 +1007,22 @@ class OrganizationSuggestionServiceCore {
           smartFolders,
           textMatches,
           // The label names a folder only in the modes that rank by it.
-          useLabels: shouldIncludeLlmCategory
+          useLabels: shouldIncludeLlmCategory,
+          labelFirst
         });
       // Repeated corrections away from the folder about to be suggested
       // (item 16). Runs in every routing mode and needs no embeddings. That
       // folder comes from the decision, not the ranking: a learned pattern can
       // rank the corrected folder first without being able to route to it.
       const uncorrected = decide();
+      if (
+        uncorrected.basis === ROUTING_BASIS.LABEL &&
+        !rankedSuggestions.includes(uncorrected.candidate)
+      ) {
+        // Nothing else ranked the folder the AI chose. Add it, so corrections
+        // away from it are found.
+        rankedSuggestions = [...rankedSuggestions, uncorrected.candidate];
+      }
       rankedSuggestions = await this._applyLearnedCorrectionOverride(
         normalizedFile,
         rankedSuggestions,
@@ -1024,6 +1038,16 @@ class OrganizationSuggestionServiceCore {
         // The label path in LLM routing keeps its own explanation.
         if (decision.nameMatch && primary.method !== 'llm_category') {
           primary = { ...primary, nameMatch: decision.nameMatch };
+        }
+        if (decision.basis === ROUTING_BASIS.LABEL) {
+          // The content did not confirm this folder, so Organize files it but
+          // auto-organize leaves it for a look (its default bar is 0.75).
+          primary = {
+            ...primary,
+            score: Math.min(Number(primary.score) || 0, NAME_ONLY_MAX_CONFIDENCE),
+            confidence: Math.min(Number(primary.confidence) || 0, NAME_ONLY_MAX_CONFIDENCE),
+            labelPick: true
+          };
         }
         if (decision.basis === ROUTING_BASIS.AGREEMENT) {
           primary = { ...primary, labelAgreement: true };
