@@ -983,15 +983,6 @@ class OrganizationSuggestionServiceCore {
         rankedSuggestions
       );
 
-      // Repeated corrections away from the folder about to be suggested
-      // (item 16). Runs in every routing mode and needs no embeddings.
-      rankedSuggestions = await this._applyLearnedCorrectionOverride(
-        normalizedFile,
-        rankedSuggestions,
-        smartFolders,
-        patternMatches
-      );
-
       // Route only to a confident match (routingDecision.js). A folder that
       // "could be enhanced" for this file is an idea, never a destination, and
       // a file no folder fits confidently needs review: it goes to the default
@@ -1003,16 +994,29 @@ class OrganizationSuggestionServiceCore {
         semanticMatches.some((match) => needsTextCheck(match.score))
           ? await this.getTextFolderMatches(normalizedFile, smartFolders, smartFolderIndex)
           : [];
-      const decision = decideRouting({
-        file: normalizedFile,
-        ranked: rankedSuggestions,
-        sourceSuggestions: normalizedSuggestions,
-        patternMatches,
+      const decide = () =>
+        decideRouting({
+          file: normalizedFile,
+          ranked: rankedSuggestions,
+          sourceSuggestions: normalizedSuggestions,
+          smartFolders,
+          textMatches,
+          // The label names a folder only in the modes that rank by it.
+          useLabels: shouldIncludeLlmCategory
+        });
+      // Repeated corrections away from the folder about to be suggested
+      // (item 16). Runs in every routing mode and needs no embeddings. That
+      // folder comes from the decision, not the ranking: a learned pattern can
+      // rank the corrected folder first without being able to route to it.
+      const uncorrected = decide();
+      rankedSuggestions = await this._applyLearnedCorrectionOverride(
+        normalizedFile,
+        rankedSuggestions,
         smartFolders,
-        textMatches,
-        // The label names a folder only in the modes that rank by it.
-        useLabels: shouldIncludeLlmCategory
-      });
+        patternMatches,
+        uncorrected.candidate?.folder || uncorrected.best?.folder || null
+      );
+      const decision = decide();
       /** @type {any} */
       let primary = null;
       if (!decision.needsReview) {
@@ -2268,21 +2272,29 @@ class OrganizationSuggestionServiceCore {
    * @param {any[]} rankedSuggestions - ranked, adjusted suggestions
    * @param {any[]} smartFolders
    * @param {any[]} [patternMatches] - the pattern suggestions, before merging
+   * @param {string|null} [aboutToSuggest] - the folder routing picks without corrections
    * @returns {Promise<any[]>} the same list, or a re-ranked copy with the override first
    */
   async _applyLearnedCorrectionOverride(
     file,
     rankedSuggestions,
     smartFolders,
-    patternMatches = []
+    patternMatches = [],
+    aboutToSuggest = null
   ) {
     if (!Array.isArray(rankedSuggestions) || rankedSuggestions.length === 0) {
       return rankedSuggestions;
     }
-    const current = rankedSuggestions.find(
+    const destinations = rankedSuggestions.filter(
       (suggestion) =>
         suggestion?.isSmartFolder && suggestion.source !== 'improvement' && suggestion.folder
     );
+    const picked = aboutToSuggest
+      ? destinations.find(
+          (suggestion) => suggestion.folder.toLowerCase() === aboutToSuggest.toLowerCase()
+        )
+      : null;
+    let current = picked || destinations[0];
     const category = file?.analysis?.category;
     if (!current || typeof category !== 'string' || !category.trim()) {
       return rankedSuggestions;
@@ -2298,13 +2310,20 @@ class OrganizationSuggestionServiceCore {
       return rankedSuggestions;
     }
 
-    const learned = findLearnedCorrection({
-      memories,
-      extension: file.extension,
-      category,
-      fromFolder: current.folder,
-      smartFolders
-    });
+    /** @param {any} from */
+    const correctionFrom = (from) =>
+      findLearnedCorrection({
+        memories,
+        extension: file.extension,
+        category,
+        fromFolder: from.folder,
+        smartFolders
+      });
+    let learned = correctionFrom(current);
+    if (!learned && current !== destinations[0]) {
+      current = destinations[0];
+      learned = correctionFrom(current);
+    }
     if (!learned) return rankedSuggestions;
 
     const target = learned.folder;

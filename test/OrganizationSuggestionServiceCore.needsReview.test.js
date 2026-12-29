@@ -303,7 +303,7 @@ describe('confident matches route as before', () => {
     expect(result.explanation).toBe('This file\'s meaning matches "Invoices"');
   });
 
-  test('a learned pattern routes a file whose content match is weak', async () => {
+  test('a learned pattern alone does not route a file whose content match is weak', async () => {
     const service = makeService({ folderMatches: [match(SEO_DATA, 0.42)] });
     const file = localAiReport();
     const suggestion = { folder: SEO_DATA.name, path: SEO_DATA.path };
@@ -315,9 +315,8 @@ describe('confident matches route as before', () => {
     });
     const result = await suggest(service, file);
 
-    expect(result.needsReview).toBe(false);
-    expect(result.routingDecision.basis).toBe('learned');
-    expect(result.primary.folder).toBe('SEO data');
+    expect(result.needsReview).toBe(true);
+    expect(result.routingDecision.reason).toBe('weak_match');
   });
 
   test('LLM routing still sends a label that names a folder there', async () => {
