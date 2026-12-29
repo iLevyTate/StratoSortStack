@@ -300,3 +300,133 @@ test('the live search, prompt selection and streaming interface use verified cel
     service.dispose();
   }
 });
+
+describe('when no cell can be verified and other files were found', () => {
+  const QUESTION = 'How much was my electric bill in November?';
+  const BILL_TEXT = 'City Power statement for November. Amount due 142.18';
+  const SHEET_TEXT = 'Rent 1500 Electric 97';
+  const REFUSAL = 'could not verify a single numeric column';
+  const NOTICE = 'Spreadsheets were left out of this answer';
+  const REPLY = JSON.stringify({
+    documentAnswer: [{ text: 'The November bill was 142.18', citations: ['doc-1'] }],
+    modelAnswer: [],
+    followUps: []
+  });
+
+  function hit(name, extractedText) {
+    const file = path.join(directory, name);
+    return {
+      id: getCanonicalFileId(file),
+      score: 0.96,
+      metadata: { name, path: file, summary: extractedText, extractedText },
+      matchDetails: { hybrid: { vectorRawScore: 0.92 } }
+    };
+  }
+
+  function chat(results) {
+    const llamaService = {
+      analyzeText: jest.fn(async () => ({ success: true, response: REPLY })),
+      generateTextStreaming: jest.fn(async ({ onToken }) => {
+        onToken?.(REPLY);
+        return { response: REPLY };
+      })
+    };
+    const searchService = {
+      hybridSearch: jest.fn(async () => ({ success: true, results, meta: { mode: 'hybrid' } })),
+      chunkSearch: jest.fn(async () => [])
+    };
+    const service = new ChatService({ llamaService, searchService, settingsService: {} });
+    jest.spyOn(service, '_resolveGenerateBackend').mockReturnValue(null);
+    return { service, llamaService };
+  }
+
+  const answerText = ({ documentAnswer, modelAnswer }) =>
+    [...documentAnswer, ...modelAnswer].map((item) => item.text).join('\n');
+
+  // .xlsx is opened and holds no matching table. The others are never opened.
+  test.each(['budget.xlsx', 'budget.xls', 'budget.xlsm', 'budget.ods', 'budget.csv', 'budget.tsv'])(
+    'reads the bill in a PDF found next to %s',
+    async (name) => {
+      if (name === 'budget.xlsx') {
+        await workbook(name, [
+          ['Item', 'Monthly'],
+          ['Rent', 1500],
+          ['Electric', 97]
+        ]);
+      }
+      const { service, llamaService } = chat([
+        hit(name, SHEET_TEXT),
+        hit('electric bill.pdf', BILL_TEXT)
+      ]);
+      try {
+        const result = await service.query({ sessionId: name, query: QUESTION });
+        const [prompt] = llamaService.analyzeText.mock.calls[0];
+        expect(prompt).toContain('Amount due 142.18');
+        // The model must not see spreadsheet text it could guess a number from.
+        expect(prompt).not.toContain(SHEET_TEXT);
+        expect(prompt).not.toContain(name);
+        const text = answerText(result.response);
+        expect(text).toContain('142.18');
+        expect(text).not.toContain(REFUSAL);
+        expect(text).toContain(NOTICE);
+        expect(result.sources.map((s) => s.name)).toEqual(['electric bill.pdf']);
+        expect(result.meta.spreadsheetCalculation).toBeUndefined();
+      } finally {
+        service.dispose();
+      }
+    }
+  );
+
+  test('streams the same answer', async () => {
+    const { service, llamaService } = chat([
+      hit('electric bill.pdf', BILL_TEXT),
+      hit('budget.csv', SHEET_TEXT)
+    ]);
+    try {
+      const events = [];
+      await service.queryStreaming({
+        sessionId: 'stream',
+        query: QUESTION,
+        onEvent: (e) => events.push(e)
+      });
+      const [{ prompt }] = llamaService.generateTextStreaming.mock.calls[0];
+      expect(prompt).toContain('Amount due 142.18');
+      expect(prompt).not.toContain(SHEET_TEXT);
+      const done = events.find((e) => e.type === 'done');
+      expect(answerText(done.response)).toContain('142.18');
+      expect(answerText(done.response)).toContain(NOTICE);
+      expect(done.sources.map((s) => s.name)).toEqual(['electric bill.pdf']);
+    } finally {
+      service.dispose();
+    }
+  });
+
+  test('still declines when only spreadsheets were found', async () => {
+    const { service, llamaService } = chat([hit('budget.csv', SHEET_TEXT)]);
+    try {
+      const result = await service.query({ sessionId: 'only', query: QUESTION });
+      expect(answerText(result.response)).toContain(REFUSAL);
+      expect(llamaService.analyzeText).not.toHaveBeenCalled();
+    } finally {
+      service.dispose();
+    }
+  });
+
+  test('a verified cell still answers without the model when a PDF is found too', async () => {
+    const { service, llamaService } = chat([
+      hit('electric bill.pdf', BILL_TEXT),
+      hit('export.xlsx', 'prompt quorum voting 15 733')
+    ]);
+    try {
+      const result = await service.query({
+        sessionId: 'cells',
+        query: 'How many clicks did prompt quorum voting get?'
+      });
+      expect(answerText(result.response)).toContain('15 clicks');
+      expect(answerText(result.response)).not.toContain(NOTICE);
+      expect(llamaService.analyzeText).not.toHaveBeenCalled();
+    } finally {
+      service.dispose();
+    }
+  });
+});
