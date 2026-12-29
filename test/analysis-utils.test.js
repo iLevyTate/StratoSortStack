@@ -408,4 +408,88 @@ describe('dropPromptEchoes', () => {
       expect(result.summary).toBeNull();
     });
   });
+
+  describe('mayCopyFolderText', () => {
+    const folders = [
+      {
+        name: 'Household',
+        description:
+          'Household and home life: relative, neighbor and garden photos, holiday pictures, handwritten notes, recipes, warranty cards, appliance manuals, school forms and club newsletters.'
+      },
+      { name: 'Brand', description: 'Logo files and wordmarks, such as the Northpeak logo.' }
+    ];
+    const check = (result, evidence) =>
+      require('../src/main/analysis/utils').mayCopyFolderText(result, folders, evidence);
+
+    test.each([
+      [
+        'a short phrase and a word list',
+        'Household and home life',
+        ['relative', 'garden', 'recipes']
+      ],
+      [
+        'a word list under an invented summary',
+        'People at a party',
+        ['relative', 'garden', 'recipes']
+      ],
+      ['a singular form of a listed word', 'Garden photo', ['garden', 'photo']]
+    ])('flags %s', (_name, summary, keywords) => {
+      expect(check({ summary, keywords })).toBe(true);
+    });
+
+    test.each([
+      ['an honest photo', 'Four people on a beach', ['beach', 'sunset', 'people'], ''],
+      ['one shared word', 'A garden hose diagram', ['garden', 'hose', 'valve'], ''],
+      [
+        'words the file itself contains',
+        'Northpeak logo',
+        ['northpeak', 'logo'],
+        'northpeak-logo.png'
+      ],
+      ['no keywords', 'Household and home life', [], '']
+    ])('leaves %s alone', (_name, summary, keywords, evidence) => {
+      expect(check({ summary, keywords }, evidence)).toBe(false);
+    });
+
+    test('tolerates missing input', () => {
+      const { mayCopyFolderText } = require('../src/main/analysis/utils');
+      expect(mayCopyFolderText(null)).toBe(false);
+      expect(mayCopyFolderText({ summary: 'x', keywords: ['a'] }, [null, { name: 'A' }])).toBe(
+        false
+      );
+    });
+  });
+
+  describe('describesSameSubject', () => {
+    test('compares the subject, not the kind of picture', () => {
+      const { describesSameSubject } = require('../src/main/analysis/utils');
+      const second = { summary: 'A photo of a flowchart', keywords: ['flowchart'] };
+      expect(describesSameSubject({ summary: 'Garden photo' }, second)).toBe(false);
+      expect(describesSameSubject({ summary: 'Photo' }, second)).toBe(false);
+      expect(describesSameSubject({ summary: 'Photo of flowcharts' }, second)).toBe(true);
+    });
+
+    test('a copied word list under a matching summary is not confirmed', () => {
+      const { describesSameSubject } = require('../src/main/analysis/utils');
+      const second = { summary: 'A photo of a flowchart', keywords: ['flowchart'] };
+      const first = { summary: 'A flowchart', keywords: ['garden', 'recipes', 'holiday'] };
+      expect(describesSameSubject(first, second)).toBe(false);
+    });
+  });
+
+  describe('isReadableText', () => {
+    test.each([
+      ['a slide', 'FIELD NOTE - No. 12 - TIDES What the harbor keeps 70 to 95%', true],
+      [
+        'letters found in a photo',
+        'ay TA LA RiP nal NT yc nT BITRE a Aras) nd fe TE Renee YEE adie STB CoE Re Cd a SER Re To EEL 4 CRT ee) PA Ae gi BE 5 oy oi ge LLL',
+        false
+      ],
+      ['one word', 'NORTHPEAK', false],
+      ['nothing', '', false],
+      ['no value', null, false]
+    ])('%s', (_name, text, expected) => {
+      expect(require('../src/main/analysis/utils').isReadableText(text)).toBe(expected);
+    });
+  });
 });
