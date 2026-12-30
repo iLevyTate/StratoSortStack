@@ -1409,6 +1409,7 @@ Now respond as JSON:`;
           gapAnalysisIntent
         },
         strictScope,
+        spreadsheetsLeftOut: run.spreadsheetsLeftOut,
         contradictions: run.contradictions,
         effectiveContext
       });
@@ -1452,8 +1453,8 @@ Now respond as JSON:`;
       response.documentAnswer.length === 0 &&
       sources.some((/** @type {any} */ s) => !isSpreadsheet(s))
     ) {
-      run.useSources((/** @type {any} */ s) => !isSpreadsheet(s));
       run.spreadsheetsLeftOut = true;
+      run.useSources((/** @type {any} */ s) => !isSpreadsheet(s));
       return null;
     }
     const meta = { ...retrieval.meta, responseMode, spreadsheetCalculation: true };

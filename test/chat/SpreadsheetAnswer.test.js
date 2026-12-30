@@ -365,6 +365,7 @@ describe('when no cell can be verified and other files were found', () => {
         // The model must not see spreadsheet text it could guess a number from.
         expect(prompt).not.toContain(SHEET_TEXT);
         expect(prompt).not.toContain(name);
+        expect(prompt).toContain('NUMBER CHECK');
         const text = answerText(result.response);
         expect(text).toContain('142.18');
         expect(text).not.toContain(REFUSAL);
