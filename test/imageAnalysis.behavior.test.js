@@ -2,6 +2,7 @@
  * @jest-environment node
  */
 const { analyzeImageFile, resetSingletons } = require('../src/main/analysis/imageAnalysis');
+const { isCapabilityFallback } = require('../src/shared/analysisProvenance');
 
 // Mock dependencies
 jest.mock('fs', () => ({
@@ -1432,6 +1433,376 @@ describe('Image Analysis Behavior', () => {
 
       expect(analysisQueue.enqueue).toHaveBeenCalledTimes(1);
       expect(result._embeddingForPersistence?.wasEnqueued).toBeFalsy();
+    });
+  });
+
+  describe('an answer copied from a folder description', () => {
+    const folders = [
+      {
+        name: 'Household',
+        path: '/sorted/Household',
+        description:
+          'Household and home life: relative, neighbor and garden photos, holiday pictures, handwritten notes, recipes, warranty cards, appliance manuals, school forms and club newsletters.'
+      },
+      {
+        name: 'Astronomy',
+        path: '/sorted/Astronomy',
+        description:
+          'Astronomy research: telescope observations, star catalogs, orbital diagrams, papers and survey results.'
+      }
+    ];
+    const copied = {
+      category: 'Household',
+      summary: 'Household and home life',
+      purpose: 'Household and home life',
+      keywords: ['relative', 'neighbor', 'garden', 'holiday', 'recipes'],
+      suggestedName: 'garden_photos',
+      content_type: 'photograph',
+      confidence: 95
+    };
+    const honest = {
+      summary: 'A flowchart of a telescope calibration pipeline.',
+      keywords: ['telescope', 'calibration', 'flowchart'],
+      suggestedName: 'calibration_pipeline',
+      content_type: 'other',
+      has_text: true,
+      confidence: 80
+    };
+    const chartText = 'Telescope calibration pipeline orbital survey results';
+    const reply = (answer) => ({ response: JSON.stringify(answer) });
+    const matching = () =>
+      require('../src/main/analysis/semanticFolderMatcher').applySemanticFolderMatching;
+    const ocr = (text) =>
+      require('../src/main/utils/tesseractUtils').recognizeIfAvailable.mockResolvedValueOnce({
+        success: Boolean(text),
+        text
+      });
+
+    test('is replaced by a second look that never sees the folders, before a folder is matched', async () => {
+      mockGetOrganizationGuidance.mockResolvedValue('File garden things under Household.');
+      mockLlamaService.analyzeImage
+        .mockResolvedValueOnce(reply(copied))
+        .mockResolvedValueOnce(reply(honest));
+      ocr(chartText);
+      let matched = null;
+      matching().mockImplementationOnce(async ({ analysis }) => {
+        matched = JSON.stringify(analysis);
+      });
+
+      const result = await analyzeImageFile('/inbox/chart-01.png', folders);
+
+      expect(mockLlamaService.analyzeImage).toHaveBeenCalledTimes(2);
+      const { prompt } = mockLlamaService.analyzeImage.mock.calls[1][0];
+      expect(prompt).toContain(chartText);
+      expect(prompt).not.toMatch(/Household|garden|Astronomy|smart folders/i);
+      expect(matched).toContain('telescope');
+      expect(matched).not.toMatch(/Household|garden|recipes/);
+      expect(result.summary).toBe(honest.summary);
+      expect(result.suggestedName).toBe('calibration_pipeline.png');
+      expect(result.llmSuggestedName).toBe('calibration_pipeline.png');
+      expect(result.confidence).toBe(60);
+    });
+
+    test('is kept when the second look describes the same subject', async () => {
+      mockLlamaService.analyzeImage
+        .mockResolvedValueOnce(
+          reply({
+            ...copied,
+            summary: 'Garden photo',
+            purpose: null,
+            keywords: ['garden', 'photo']
+          })
+        )
+        .mockResolvedValueOnce(
+          reply({ ...honest, summary: 'A garden with roses in bloom.', keywords: ['roses'] })
+        );
+
+      const result = await analyzeImageFile('/inbox/IMG_1.jpg', folders);
+
+      expect(result.category).toBe('Household');
+      expect(result.summary).toBe('Garden photo');
+    });
+
+    test('is accepted without a second look when the text in the image contains its words', async () => {
+      mockLlamaService.analyzeImage.mockResolvedValueOnce(
+        reply({
+          ...copied,
+          summary: 'Recipes for soup and stew',
+          purpose: null,
+          keywords: ['recipes']
+        })
+      );
+      ocr('Family recipes: soup, bread, stew and apple cake');
+
+      const result = await analyzeImageFile('/inbox/card.png', folders);
+
+      expect(mockLlamaService.analyzeImage).toHaveBeenCalledTimes(1);
+      expect(result.category).toBe('Household');
+    });
+
+    test('falls back to the text in the image when the second look fails', async () => {
+      const { analyzeTextWithLlama } = require('../src/main/analysis/documentLlm');
+      mockLlamaService.analyzeImage
+        .mockResolvedValueOnce(reply(copied))
+        .mockResolvedValue({ response: '' });
+      ocr(chartText);
+
+      await analyzeImageFile('/inbox/chart-02.png', folders);
+
+      expect(analyzeTextWithLlama).toHaveBeenCalledTimes(1);
+      expect(analyzeTextWithLlama.mock.calls[0][5]).toMatchObject({ forceLocal: true });
+      expect(mockCacheInstance.set).not.toHaveBeenCalled();
+    });
+
+    test('is dropped, not matched to a folder or cached, when nothing honest is left', async () => {
+      mockLlamaService.analyzeImage
+        .mockResolvedValueOnce(reply(copied))
+        .mockResolvedValue({ response: '' });
+
+      const result = await analyzeImageFile('/inbox/blob-03.png', folders);
+
+      expect(matching()).not.toHaveBeenCalled();
+      expect(mockCacheInstance.set).not.toHaveBeenCalled();
+      expect(result.summary ?? '').not.toMatch(/home life/);
+      expect(result.category).toBe('Uncategorized');
+      expect(result.suggestedName).not.toMatch(/garden/);
+    });
+
+    test('text in an image with an ordinary name grounds the first look', async () => {
+      mockLlamaService.analyzeImage.mockResolvedValueOnce(
+        reply({ ...honest, category: 'Astronomy' })
+      );
+      ocr(chartText);
+
+      const result = await analyzeImageFile('/inbox/IMG_3.png', folders);
+
+      expect(mockLlamaService.analyzeImage).toHaveBeenCalledTimes(1);
+      expect(mockLlamaService.analyzeImage.mock.calls[0][0].prompt).toContain(chartText);
+      expect(result.extractedText).toContain('Telescope calibration');
+    });
+
+    test.each([
+      ['ocean_plastic', 'Ocean plastic by the numbers: total amount entering the sea'],
+      ['signature_page', 'The total amount is due when both parties have signed below']
+    ])('keeps the name %s although the text mentions amounts', async (suggestedName, text) => {
+      mockLlamaService.analyzeImage.mockResolvedValueOnce(
+        reply({ ...honest, suggestedName, confidence: 90 })
+      );
+      ocr(text);
+
+      const result = await analyzeImageFile('/inbox/IMG_5.png', folders);
+
+      expect(result.suggestedName).toBe(`${suggestedName}.png`);
+      expect(result.confidence).toBe(90);
+    });
+
+    test('a table of figures keeps its text once the model reports text', async () => {
+      const table = 'Q1 Q2 Q3 Q4 1204550 2300000 1870120 1634430 8620110 5500000 2000000';
+      mockLlamaService.analyzeImage.mockResolvedValueOnce(
+        reply({ ...honest, summary: 'A table of quarterly figures', has_text: true })
+      );
+      ocr(table);
+
+      const result = await analyzeImageFile('/inbox/IMG_6.png', folders);
+
+      expect(result.extractedText).toContain('2300000');
+    });
+
+    test('an indexed image keeps its vector when no new one will be written', async () => {
+      const deleteFileEmbedding = jest.fn();
+      const matcherModule = require('../src/main/analysis/semanticFolderMatcher');
+      matcherModule.getServices.mockReturnValue({
+        matcher: mockMatcherInstance,
+        vectorDb: { deleteFileEmbedding }
+      });
+      const { shouldEmbed } = require('../src/main/services/embedding/embeddingGate');
+      const run = (name) => {
+        mockLlamaService.analyzeImage
+          .mockResolvedValueOnce(reply(copied))
+          .mockResolvedValueOnce(reply(honest));
+        return analyzeImageFile(name, folders);
+      };
+      try {
+        shouldEmbed.mockResolvedValue({ shouldEmbed: false });
+        await run('/inbox/IMG_7.png');
+        expect(deleteFileEmbedding).not.toHaveBeenCalled();
+        shouldEmbed.mockResolvedValue({ shouldEmbed: true });
+        await run('/inbox/IMG_8.png');
+        expect(deleteFileEmbedding).toHaveBeenCalledTimes(1);
+      } finally {
+        matcherModule.getServices.mockReturnValue({ matcher: mockMatcherInstance });
+      }
+    });
+
+    test('an empty description of an image with text is asked for again, and keeps its folder', async () => {
+      const blank = { category: 'Astronomy', summary: 'N/A', keywords: [], confidence: 85 };
+      mockLlamaService.analyzeImage
+        .mockResolvedValueOnce(reply(blank))
+        .mockResolvedValueOnce(reply(honest));
+      ocr(chartText);
+
+      const result = await analyzeImageFile('/inbox/IMG_9.png', folders);
+
+      expect(result.category).toBe('Astronomy');
+      expect(result.summary).toBe(honest.summary);
+    });
+
+    test('an empty description is kept as it was when asking again adds nothing', async () => {
+      const { analyzeTextWithLlama } = require('../src/main/analysis/documentLlm');
+      const blank = { category: 'Astronomy', summary: 'N/A', keywords: [], confidence: 85 };
+      mockLlamaService.analyzeImage
+        .mockResolvedValueOnce(reply(blank))
+        .mockResolvedValue({ response: '' });
+      ocr(chartText);
+
+      const result = await analyzeImageFile('/inbox/IMG_10.png', folders);
+
+      expect(analyzeTextWithLlama).not.toHaveBeenCalled();
+      expect(result.category).toBe('Astronomy');
+    });
+
+    describe('when the second look gives nothing', () => {
+      let deleteFileEmbedding;
+      let matcherModule;
+      beforeEach(() => {
+        deleteFileEmbedding = jest.fn();
+        matcherModule = require('../src/main/analysis/semanticFolderMatcher');
+        matcherModule.getServices.mockReturnValue({
+          matcher: mockMatcherInstance,
+          vectorDb: { deleteFileEmbedding }
+        });
+      });
+      afterEach(() => {
+        matcherModule.getServices.mockReturnValue({ matcher: mockMatcherInstance });
+        jest.restoreAllMocks();
+      });
+
+      test('a failed request can be retried and leaves the search entry alone', async () => {
+        mockLlamaService.analyzeImage
+          .mockResolvedValueOnce(reply(copied))
+          .mockRejectedValueOnce(new Error('vision runtime exited'));
+
+        const result = await analyzeImageFile('/inbox/IMG_11.png', folders);
+
+        expect(result.category).toBe('Uncategorized');
+        expect(isCapabilityFallback(result)).toBe(true);
+        expect(deleteFileEmbedding).not.toHaveBeenCalled();
+      });
+
+      test('a model with nothing to say is not asked again', async () => {
+        mockLlamaService.analyzeImage
+          .mockResolvedValueOnce(reply(copied))
+          .mockResolvedValueOnce(reply({ summary: '', keywords: [] }));
+
+        const result = await analyzeImageFile('/inbox/IMG_12.png', folders);
+
+        expect(result.extractionMethod).toBe('vision_no_description');
+        expect(isCapabilityFallback(result)).toBe(false);
+        expect(deleteFileEmbedding).toHaveBeenCalledTimes(1);
+      });
+
+      test('a slow PC holds the image instead of running past its time limit', async () => {
+        let now = 1_000_000;
+        jest.spyOn(Date, 'now').mockImplementation(() => now);
+        mockLlamaService.analyzeImage.mockImplementationOnce(async () => {
+          now += 160_000;
+          return reply(copied);
+        });
+
+        const result = await analyzeImageFile('/inbox/IMG_13.png', folders);
+
+        expect(mockLlamaService.analyzeImage).toHaveBeenCalledTimes(1);
+        expect(result.category).toBe('Uncategorized');
+        expect(isCapabilityFallback(result)).toBe(false);
+        expect(deleteFileEmbedding).not.toHaveBeenCalled();
+      });
+
+      test('a second look that used up its time does not start another request', async () => {
+        const { analyzeTextWithLlama } = require('../src/main/analysis/documentLlm');
+        analyzeTextWithLlama.mockClear();
+        let now = 1_000_000;
+        jest.spyOn(Date, 'now').mockImplementation(() => now);
+        ocr('Quarterly telescope survey results for distant galaxies and nebulae');
+        mockLlamaService.analyzeImage
+          .mockResolvedValueOnce(reply(copied))
+          .mockImplementationOnce(async () => {
+            now += 240_000;
+            throw new Error('timed out');
+          });
+
+        const result = await analyzeImageFile('/inbox/IMG_17.png', folders);
+
+        expect(mockLlamaService.analyzeImage).toHaveBeenCalledTimes(2);
+        expect(analyzeTextWithLlama).not.toHaveBeenCalled();
+        expect(result.category).toBe('Uncategorized');
+      });
+
+      test('a second look gets only the time that is left', async () => {
+        let now = 1_000_000;
+        jest.spyOn(Date, 'now').mockImplementation(() => now);
+        mockLlamaService.analyzeImage
+          .mockImplementationOnce(async () => {
+            now += 100_000;
+            return reply(copied);
+          })
+          .mockResolvedValueOnce(reply(honest));
+
+        await analyzeImageFile('/inbox/IMG_14.png', folders);
+
+        expect(mockLlamaService.analyzeImage.mock.calls[1][0].timeoutMs).toBe(140_000);
+      });
+    });
+
+    test('an image is read once when the vision model is unavailable', async () => {
+      const { recognizeIfAvailable } = require('../src/main/utils/tesseractUtils');
+      recognizeIfAvailable.mockClear();
+      mockLlamaService.supportsVisionInput.mockResolvedValue(false);
+
+      await analyzeImageFile('/inbox/IMG_15.png', folders);
+
+      expect(recognizeIfAvailable).toHaveBeenCalledTimes(1);
+    });
+
+    test('a landscape name for a page of bills is still caught', async () => {
+      mockLlamaService.analyzeImage.mockResolvedValueOnce(
+        reply({ ...honest, suggestedName: 'sunset_beach', confidence: 90 })
+      );
+      ocr('Invoices and payments: taxes 40.00 expenses 12.00 subtotal 52.00');
+
+      const result = await analyzeImageFile('/inbox/IMG_16.png', folders);
+
+      expect(result.suggestedName).not.toMatch(/sunset/);
+      expect(result.confidence).toBeLessThanOrEqual(20);
+    });
+
+    test('letters found in a photo are not passed on as text', async () => {
+      const noise =
+        'ay TA LA RiP nal NT yc nT BITRE a Aras) nd fe TE Renee YEE adie STB CoE Re Cd a SER Re To EEL 4 CRT ee) PA Ae gi BE 5 oy oi ge LLL';
+      mockLlamaService.analyzeImage.mockResolvedValueOnce(
+        reply({ ...honest, summary: 'A forest path', keywords: ['trees'], has_text: false })
+      );
+      ocr(noise);
+
+      const result = await analyzeImageFile('/inbox/IMG_4.png', folders);
+
+      expect(mockLlamaService.analyzeImage.mock.calls[0][0].prompt).not.toContain('BITRE');
+      expect(result.extractedText).toBeNull();
+    });
+
+    test('an answer naming what is in the picture is not looked at twice', async () => {
+      mockLlamaService.analyzeImage.mockResolvedValueOnce(
+        reply({
+          ...copied,
+          summary: 'Four people smiling on a beach at sunset',
+          purpose: null,
+          keywords: ['beach', 'sunset', 'people']
+        })
+      );
+
+      const result = await analyzeImageFile('/inbox/IMG_2.jpg', folders);
+
+      expect(mockLlamaService.analyzeImage).toHaveBeenCalledTimes(1);
+      expect(result.category).toBe('Household');
     });
   });
 });

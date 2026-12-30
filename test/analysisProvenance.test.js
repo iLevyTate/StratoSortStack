@@ -39,6 +39,7 @@ describe('analysisProvenance', () => {
     ['media skipped (no whisper)', { extractionMethod: 'media-skipped-no-whisper' }, true],
     ['extension short-circuit', { extractionMethod: 'extension_short_circuit' }, true],
     ['no reader for the format in this build', { extractionMethod: 'format_unsupported' }, true],
+    ['nothing the model could describe', { extractionMethod: 'vision_no_description' }, true],
     ['real content analysis', { extractionMethod: 'content', category: 'Finance' }, false],
     ['no method at all', { category: 'Finance' }, false],
     ['nothing', null, false]

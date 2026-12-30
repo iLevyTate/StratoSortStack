@@ -317,6 +317,47 @@ describe('the analysis label agrees with the content', () => {
     expect(decision.candidate.folder).toBe('Documents');
   });
 
+  describe('breaks a tie between two folders the content fits', () => {
+    const tie = (a = 0.6, b = 0.59) => [s(A, a, 'semantic'), s(B, b, 'semantic')];
+    const image = (analysis, sources = tie()) =>
+      decideRouting({
+        file: file(analysis, 'photo.jpg'),
+        ranked: sources,
+        sourceSuggestions: sources,
+        smartFolders: FOLDERS,
+        useLabels: false
+      });
+
+    test('when a trusted label or a vision label names the one in front', () => {
+      expect(decide({ category: 'Alpha', model: ABSTAINS }, tie(), []).basis).toBe(
+        'label_agreement'
+      );
+      expect(image({ category: 'Alpha' }).basis).toBe('label_agreement');
+      expect(image({ category: 'Alpha', model: 'cloud', provider: 'cloud' }).basis).toBe(
+        'label_agreement'
+      );
+    });
+
+    test('not when the label names the other folder, is a guess, or is untrusted', () => {
+      for (const analysis of [
+        { category: 'Beta' },
+        { category: 'Uncategorized' },
+        { category: 'Alpha', _isFallback: true },
+        { category: 'Alpha', model: NEVER_ABSTAINS }
+      ]) {
+        expect(image(analysis).needsReview).toBe(true);
+      }
+      expect(decide({ category: 'Alpha' }, tie(), []).needsReview).toBe(true);
+    });
+
+    test('not when the content is under the bar or the catch-all contradicts it', () => {
+      expect(image({ category: 'Alpha' }, tie(0.54, 0.53)).needsReview).toBe(true);
+      expect(decide({ category: 'Alpha', model: ABSTAINS }, tie(), catchAllFirst).needsReview).toBe(
+        true
+      );
+    });
+  });
+
   test('needs review when the label is a filename guess', () => {
     const decision = decide({ category: 'Alpha', model: ABSTAINS, _isFallback: true });
     expect(decision.needsReview).toBe(true);

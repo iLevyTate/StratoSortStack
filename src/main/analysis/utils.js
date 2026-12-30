@@ -209,6 +209,101 @@ function dropPromptEchoes(result, smartFolders = [], documentText = null) {
   return cleaned;
 }
 
+// Share of the characters that must sit in normally written words. Measured on
+// 28 pictures: text ones scored 0.40 and up, photos (stray OCR letters) 0.27
+// and below.
+const READABLE_TEXT_DENSITY = 0.35;
+const READABLE_TEXT_MIN_WORDS = 3;
+
+/**
+ * Whether OCR output is text that was in the image, not the letters Tesseract
+ * finds in leaves, faces and shadows ("ay TA LA RiP nal NT yc").
+ * @param {unknown} text
+ * @returns {boolean}
+ */
+function isReadableText(text) {
+  const value = String(text ?? '');
+  const words = (value.match(/\p{L}+/gu) || []).filter((w) =>
+    /^(\p{Lu}?\p{Ll}{3,}|\p{Lu}{4,}|\p{Lo}{2,})$/u.test(w)
+  );
+  if (new Set(words.map((w) => w.toLowerCase())).size < READABLE_TEXT_MIN_WORDS) return false;
+  return words.join('').length / value.replace(/\s/g, '').length >= READABLE_TEXT_DENSITY;
+}
+
+// Words that say what kind of picture it is, not what it shows.
+const PICTURE_WORDS = new Set(
+  'photo photograph image picture screenshot diagram graphic illustration'.split(' ')
+);
+
+/** @param {unknown} text @returns {string[]} echoWords with a plural "s" removed */
+function subjectWords(text) {
+  return echoWords(text).map((w) => (w.length > 3 ? w.replace(/([^s])s$/, '$1') : w));
+}
+
+/**
+ * Whether an image answer may have been copied from one smart folder's
+ * description instead of read from the picture.
+ *
+ * dropPromptEchoes looks at one field at a time and needs a long copy, so
+ * "Household papers" with a list of the description's words as keywords
+ * passes it. Keywords are the telling part: an honest answer names something
+ * the description does not. Honest short answers ("Acme logo") match too, so
+ * a hit only means "look again without the folder list" (see
+ * describesSameSubject), never that the answer is wrong.
+ *
+ * @param {Record<string, any> | null | undefined} result
+ * @param {Array<{ name?: string, description?: string }>} [smartFolders]
+ * @param {string} [evidence] - The file name and any text read from the image
+ * @returns {boolean}
+ */
+function mayCopyFolderText(result, smartFolders = [], evidence = '') {
+  if (!result || typeof result !== 'object') return false;
+  const own = new Set(subjectWords(evidence));
+  const keywords = (Array.isArray(result.keywords) ? result.keywords : [])
+    .map(subjectWords)
+    .filter((words) => words.length > 0);
+  const text = subjectWords(result.summary || result.purpose);
+
+  for (const folder of Array.isArray(smartFolders) ? smartFolders : []) {
+    if (typeof folder?.description !== 'string' || !folder.description.trim()) continue;
+    const known = new Set(subjectWords(`${folder.name || ''} ${folder.description}`));
+    const copied = keywords.filter((words) => words.every((w) => known.has(w)));
+    if (keywords.length === 0 || copied.length / keywords.length < ECHO_CONTAINMENT) continue;
+    // Words the file itself contains were read from it.
+    const unexplained = copied.filter((words) => words.some((w) => !own.has(w))).length;
+    if (unexplained >= 3) return true;
+    const copiedText = text.filter((w) => known.has(w)).length;
+    if (unexplained >= 1 && text.length > 0 && copiedText / text.length >= ECHO_CONTAINMENT) {
+      return true;
+    }
+  }
+
+  const cleaned = dropPromptEchoes(result, smartFolders, evidence);
+  return cleaned !== result && !cleaned.summary && !cleaned.purpose;
+}
+
+/**
+ * Whether a second description, written without seeing the folders, names the
+ * subject the first answer claimed, in its keywords as well as its text: a
+ * copied word list can sit under an honest summary.
+ * @param {Record<string, any>} first
+ * @param {Record<string, any>} second
+ * @returns {boolean}
+ */
+function describesSameSubject(first, second) {
+  const seen = new Set(
+    subjectWords([second?.summary, ...(second?.keywords || []), second?.entity].join(' '))
+  );
+  /** @param {unknown} text @returns {number | null} share seen, null for no subject words */
+  const shareSeen = (text) => {
+    const claimed = [...new Set(subjectWords(text))].filter((w) => !PICTURE_WORDS.has(w));
+    return claimed.length > 0 ? claimed.filter((w) => seen.has(w)).length / claimed.length : null;
+  };
+  const text = shareSeen(first?.summary || first?.purpose);
+  const keywords = shareSeen((first?.keywords || []).join(' '));
+  return text !== null && text >= 0.5 && (keywords === null || keywords >= 0.5);
+}
+
 /**
  * Read the STRATOSORT_ANALYSIS_EMBEDDING_QUEUE_WAIT env flag in a single
  * canonical way. Three analysis modules (image, media, semanticFolderMatcher)
@@ -230,5 +325,8 @@ function isPipelineEmbeddingQueueWaitEnabled() {
 module.exports = {
   normalizeAnalysisResult,
   dropPromptEchoes,
+  mayCopyFolderText,
+  describesSameSubject,
+  isReadableText,
   isPipelineEmbeddingQueueWaitEnabled
 };

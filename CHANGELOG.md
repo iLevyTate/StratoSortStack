@@ -31,6 +31,18 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- **Images are filed by what they show, not by your folder descriptions.** The local image model
+  sometimes repeated a Smart Folder's description instead of describing the picture, so a diagram
+  could be renamed as a family photo and moved to that folder with high confidence. StratoSort now
+  reads the text in an image before analyzing it, spots a repeated description, and looks at the
+  picture again without the folder list. If it still cannot describe the image, it holds it for
+  review.
+- **Past moves no longer decide where a file goes.** StratoSort remembered every move into a Smart
+  Folder, including its own, and sent later files with the same type and label there without
+  checking what they contain, so one wrong move could repeat itself. Past moves still help order the
+  suggestions, but a file is now routed by its content or by corrections you made on Organize.
+- **Fewer files are held when two folders score about the same.** If the AI's own label names the
+  folder in front, the file goes there.
 - **Cloud image analysis no longer stops partway through its answer.** Cloud requests now allow a
   longer reply. About 40% of images had been falling back to the local vision model.
 - **Confidence from a cloud model is no longer cut to 60% when two folders look alike.** That check
