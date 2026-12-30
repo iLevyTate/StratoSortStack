@@ -216,4 +216,36 @@ describe('a correction survives a restart', () => {
     expect(r.primary.folder).toBe('GSC');
     expect(r.primary.source).toBe('user_pattern');
   });
+
+  /** Bing files the user left in Bing, saved like any other organize. */
+  async function keepInBing(names) {
+    const s1 = makeService([]);
+    const learning = new LearningFeedbackService({
+      suggestionService: s1,
+      getSmartFolders: () => folders
+    });
+    for (const name of names) {
+      await learning.recordFileMove(
+        path.join(tmp, 'in', name),
+        path.join(folders[1].path, name),
+        { category: 'Bing' },
+        FEEDBACK_SOURCES.AUTO_ORGANIZE_CONFIRMED
+      );
+    }
+    await s1.shutdown();
+  }
+
+  test('files left in place outweigh fewer corrections', async () => {
+    await keepInBing(['k0.xlsx', 'k1.xlsx', 'k2.xlsx']);
+    await correctIntoGsc(2);
+    const r = await suggestNext([bingMatch()]);
+    expect(r.primary.folder).toBe('Bing');
+  });
+
+  test('files of another type left in place do not weigh against corrections', async () => {
+    await keepInBing(['k0.csv', 'k1.csv', 'k2.csv']);
+    await correctIntoGsc(2);
+    const r = await suggestNext([bingMatch()]);
+    expect(r.primary.folder).toBe('GSC');
+  });
 });

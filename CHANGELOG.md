@@ -31,6 +31,11 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- **A few corrections no longer outvote the files you leave in place.** Moving two files of the same
+  type and label out of a Smart Folder made StratoSort suggest the other folder for every later file
+  like them, even when you kept most such files where they were. It now compares both across your
+  ten most recent choices for that type, label and folder, and learns the correction only when more
+  files moved than stayed.
 - **Images are filed by what they show, not by your folder descriptions.** The local image model
   sometimes repeated a Smart Folder's description instead of describing the picture, so a diagram
   could be renamed as a family photo and moved to that folder with high confidence. StratoSort now
