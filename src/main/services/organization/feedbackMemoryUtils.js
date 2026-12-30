@@ -5,6 +5,7 @@
  * Parse natural-language feedback into structured rules.
  */
 
+const path = require('path');
 const { randomUUID } = require('crypto');
 const { normalizePathForIndex } = require('../../../shared/pathSanitization');
 const { ALL_SUPPORTED_EXTENSIONS } = require('../../../shared/constants');
@@ -240,17 +241,54 @@ const GENERIC_LABELS = new Set([
 ]);
 
 /**
+ * How many of the latest decisions about one type, label and folder are
+ * weighed. Bounded so a long habit can still be unlearned.
+ */
+const RECENT_DECISIONS = 10;
+
+/**
+ * Whether files left in the folder match or outnumber the files moved out of
+ * it, among the latest RECENT_DECISIONS. Each file counts once, at its latest
+ * time; a file that was placed and then corrected is a moved file.
+ * @param {Map<string, number>} movedFiles - file key to time
+ * @param {any} keptFiles - `{ name, timestamp }` rows
+ * @returns {boolean}
+ */
+function keptOutweighMoved(movedFiles, keptFiles) {
+  if (!Array.isArray(keptFiles) || keptFiles.length === 0) return false;
+  const movedNames = new Set([...movedFiles.keys()].map((key) => path.basename(key).toLowerCase()));
+  /** @type {Map<string, number>} */
+  const kept = new Map();
+  for (const file of keptFiles) {
+    const name = typeof file?.name === 'string' ? file.name.toLowerCase() : '';
+    if (!name || movedNames.has(name)) continue;
+    kept.set(name, Math.max(kept.get(name) || 0, Number(file.timestamp) || 0));
+  }
+  const recent = [
+    ...[...kept.values()].map((time) => ({ time, moved: false })),
+    ...[...movedFiles.values()].map((time) => ({ time, moved: true }))
+  ]
+    .sort((a, b) => b.time - a.time)
+    .slice(0, RECENT_DECISIONS);
+  const movedCount = recent.filter((decision) => decision.moved).length;
+  return movedCount <= recent.length - movedCount;
+}
+
+/**
  * A correction the user has made often enough to act on (item 16): at least
  * `minFiles` different files with this type and this (non-generic) label were
  * moved away from `fromFolder` into the same other folder, and that folder is
  * strictly ahead of every other folder they went to, and of the files with
- * this type and label later corrected away from it. The folder must still be
- * a smart folder and not the catch-all. Memories without a structured
- * `correction` (recorded before it existed) are ignored.
+ * this type and label later corrected away from it. They must also outnumber
+ * the files like it left in `fromFolder` (`keptFiles`), among the latest
+ * decisions: a few files moved out say little about a folder that keeps most
+ * of them. The folder must still be a smart folder and not the catch-all.
+ * Memories without a structured `correction` (recorded before it existed) are
+ * ignored.
  *
  * Pure: reads only what it is given, needs no embeddings.
  *
- * @param {{ memories?: any, extension?: any, category?: any, fromFolder?: any, smartFolders?: any, minFiles?: number }} [params]
+ * @param {{ memories?: any, extension?: any, category?: any, fromFolder?: any, smartFolders?: any, keptFiles?: any, minFiles?: number }} [params]
  * @returns {{ folder: any, files: number } | null} the smart folder and how many files taught it
  */
 function findLearnedCorrection({
@@ -259,6 +297,7 @@ function findLearnedCorrection({
   category,
   fromFolder,
   smartFolders,
+  keptFiles = [],
   minFiles = 2
 } = {}) {
   if (!Array.isArray(memories) || !Array.isArray(smartFolders)) return null;
@@ -267,7 +306,7 @@ function findLearnedCorrection({
   const from = normalizeLabel(fromFolder);
   if (!ext || !label || GENERIC_LABELS.has(label) || !from) return null;
 
-  /** @type {Array<{ targetFolder: string, correction: MemoryCorrection, fileKey: string }>} */
+  /** @type {Array<{ targetFolder: string, correction: MemoryCorrection, fileKey: string, time: number }>} */
   const relevant = [];
   for (const entry of memories) {
     if (!entry || typeof entry !== 'object' || entry.source !== 'feedback_reject') continue;
@@ -277,38 +316,44 @@ function findLearnedCorrection({
     relevant.push({
       targetFolder: normalizeLabel(entry.targetFolder),
       correction,
-      fileKey: normalizePathForIndex(entry.filePath) || entry.filePath
+      fileKey: normalizePathForIndex(entry.filePath) || entry.filePath,
+      time: Date.parse(entry.createdAt) || 0
     });
   }
 
   // Grouped by the smart folder each went to (by id, then path, then name),
   // so two folders with the same name are counted apart. A folder that is no
   // longer a smart folder still competes, under its name.
-  /** @type {Map<any, { folder: any, files: Set<string> }>} */
+  /** @type {Map<any, { folder: any, files: Map<string, number> }>} */
   const groups = new Map();
-  for (const { targetFolder, correction, fileKey } of relevant) {
+  for (const { targetFolder, correction, fileKey, time } of relevant) {
     if (targetFolder !== from) continue;
     if (correction.correctFolder.toLowerCase() === from) continue;
     const folder = resolveCorrectionFolder(correction, smartFolders);
     const key = folder || `name:${correction.correctFolder.toLowerCase()}`;
-    if (!groups.has(key)) groups.set(key, { folder, files: new Set() });
-    /** @type {{ files: Set<string> }} */ (groups.get(key)).files.add(fileKey);
+    if (!groups.has(key)) groups.set(key, { folder, files: new Map() });
+    const { files } = /** @type {{ files: Map<string, number> }} */ (groups.get(key));
+    files.set(fileKey, Math.max(files.get(fileKey) || 0, time));
   }
 
   let best = null;
   let bestFiles = 0;
+  /** @type {Map<string, number>} */
+  let movedFiles = new Map();
   let runnerUp = 0;
   for (const group of groups.values()) {
     if (group.files.size > bestFiles) {
       runnerUp = bestFiles;
       best = group.folder;
       bestFiles = group.files.size;
+      movedFiles = group.files;
     } else if (group.files.size > runnerUp) {
       runnerUp = group.files.size;
     }
   }
   if (!best || bestFiles < Math.max(1, minFiles) || bestFiles <= runnerUp) return null;
   if (isUncategorizedFolder(best)) return null;
+  if (keptOutweighMoved(movedFiles, keptFiles)) return null;
 
   // Corrections away from that folder, for the same type and label, count
   // against it: the user changed their mind (moved overridden files back, or

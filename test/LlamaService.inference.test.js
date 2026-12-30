@@ -325,6 +325,7 @@ describe('LlamaService – inference methods', () => {
         maxMemoryMB: 7168,
         currentUsageMB: 4096
       });
+      service._batchTextDrainWaitMs = 40;
       mockVisionService.analyzeImage.mockClear();
 
       try {
@@ -398,6 +399,41 @@ describe('LlamaService – inference methods', () => {
         expect(mockVisionService.analyzeImage).not.toHaveBeenCalled();
       } finally {
         delete mockVisionService.assertRuntimeUsable;
+      }
+    });
+
+    test('an image outside a batch waits for the text request in progress to end', async () => {
+      // A chat answer holds the text model for longer than one unload waits.
+      const service = createTestService();
+      service._coordinator = { withModel: jest.fn((_, fn) => fn()) };
+      service._visionProjectorStatus = { required: false, available: true, projectorPath: null };
+      service._resolveGpuLayersForVisionServer = jest.fn().mockResolvedValue(999);
+      service._batchTextDrainWaitMs = 40;
+      service._batchTextDrainSliceMs = 10;
+      service._releaseMemoryForVisionRuntime = jest
+        .fn()
+        .mockRejectedValueOnce(
+          Object.assign(new Error('Cannot start the vision runtime (single)'), {
+            code: 'MODEL_MEMORY_BUDGET_EXCEEDED'
+          })
+        )
+        .mockResolvedValue(undefined);
+      const { withLlamaResilience } = require('../src/main/services/LlamaResilience');
+      withLlamaResilience.mockImplementation(async (fn) => fn({}));
+      jest.spyOn(fs, 'access').mockResolvedValue(undefined);
+      mockVisionService.analyzeImage.mockResolvedValue({ response: 'a cat' });
+      mockModelMemoryManager.unloadModel = jest
+        .fn()
+        .mockResolvedValueOnce(false)
+        .mockResolvedValue(true);
+
+      try {
+        await expect(
+          service.analyzeImage({ imagePath: '/test.jpg', prompt: 'describe' })
+        ).resolves.toEqual({ response: 'a cat' });
+        expect(service._releaseMemoryForVisionRuntime.mock.calls).toEqual([['single'], ['single']]);
+      } finally {
+        mockModelMemoryManager.unloadModel = jest.fn().mockResolvedValue(undefined);
       }
     });
 
@@ -510,6 +546,20 @@ describe('LlamaService – inference methods', () => {
         expect(service._releaseMemoryForVisionRuntime).toHaveBeenCalledTimes(1);
       });
 
+      test('pauses between tries when the unload fails at once', async () => {
+        // A dispose that fails returns false without waiting for anything.
+        const service = batchImageService({ textResident: true, visionAlive: false });
+        service._batchTextDrainWaitMs = 250;
+        service._batchTextDrainSliceMs = 100;
+        service._releaseMemoryForVisionRuntime.mockRejectedValue(budgetRefusal());
+        mockModelMemoryManager.unloadModel = jest.fn().mockResolvedValue(false);
+
+        await expect(service._makeRoomForVisionRuntime('single')).rejects.toMatchObject({
+          code: 'MODEL_MEMORY_BUDGET_EXCEEDED'
+        });
+        expect(mockModelMemoryManager.unloadModel.mock.calls.length).toBeLessThanOrEqual(4);
+      });
+
       test('does not wait for a request that was cancelled', async () => {
         const service = batchImageService({ textResident: true, visionAlive: false });
         service._releaseMemoryForVisionRuntime.mockRejectedValue(budgetRefusal());
@@ -518,7 +568,7 @@ describe('LlamaService – inference methods', () => {
         cancelled.abort();
 
         await expect(
-          service._releaseMemoryForBatchVisionRespawn(cancelled.signal)
+          service._makeRoomForVisionRuntime('batch', cancelled.signal)
         ).rejects.toMatchObject({ code: 'MODEL_MEMORY_BUDGET_EXCEEDED' });
         expect(mockModelMemoryManager.unloadModel).not.toHaveBeenCalled();
       });
@@ -528,9 +578,7 @@ describe('LlamaService – inference methods', () => {
         service._releaseMemoryForVisionRuntime.mockRejectedValue(new Error('manager broke'));
         mockModelMemoryManager.unloadModel = jest.fn().mockResolvedValue(true);
 
-        await expect(service._releaseMemoryForBatchVisionRespawn()).rejects.toThrow(
-          'manager broke'
-        );
+        await expect(service._makeRoomForVisionRuntime('batch')).rejects.toThrow('manager broke');
         expect(mockModelMemoryManager.unloadModel).not.toHaveBeenCalled();
       });
 
