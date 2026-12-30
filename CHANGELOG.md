@@ -63,6 +63,11 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - A reported confidence of exactly 1 now shows as 1% instead of 100%.
 - The Knowledge Graph shows the React Flow credit again, at the bottom center.
 
+### Security
+
+- Updated `tar` and `minimatch`, which StratoSort uses to read archives and match file names, to
+  versions that fix newly published security warnings.
+
 ## [5.6.0] - 2026-12-22
 
 ### Added
