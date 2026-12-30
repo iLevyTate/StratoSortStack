@@ -21,6 +21,15 @@ const MAX_ANSWERS = 12;
 /** @typedef {{documentAnswer: Answer[],modelAnswer: {text:string}[],followUps:string[]}} Result */
 /** @typedef {{index: number, name: string, key: string}} Column */
 
+/**
+ * Includes formats this module cannot open, such as CSV and older Excel: their
+ * indexed text has the same column and row problem.
+ * @param {{ name?: string, path?: string }} source
+ */
+function isSpreadsheet(source) {
+  return /\.(xlsx|xls|xlsm|ods|csv|tsv)$/i.test(source.path || source.name || '');
+}
+
 // Workbook content is untrusted. It cannot supply citation markers, links or
 // multiple lines in an answer. Keep the actual stable source id separate.
 /** @param {unknown} value */
@@ -292,13 +301,15 @@ function calculate(sheet, source, question, operation, budget) {
 /**
  * null leaves regular chat alone. Once a workbook calculation is requested,
  * inability to establish the cell references must never lead to model guesses.
+ * An empty `documentAnswer` says so; the caller may still answer from the
+ * other files, without the spreadsheets.
  * @param {string} query
  * @param {Source[]} sources
  * @param {AbortSignal} [signal]
  * @returns {Promise<Result | null>}
  */
 async function answerSpreadsheetQuestion(query, sources, signal) {
-  const files = sources.filter((s) => /\.(xlsx|xls|xlsm|ods|csv|tsv)$/i.test(s.path || s.name));
+  const files = sources.filter(isSpreadsheet);
   if (!files.length) return null;
   const question = words(query);
   const op = operationFor(question);
@@ -370,4 +381,4 @@ async function answerSpreadsheetQuestion(query, sources, signal) {
   };
 }
 
-module.exports = { answerSpreadsheetQuestion };
+module.exports = { answerSpreadsheetQuestion, isSpreadsheet };
