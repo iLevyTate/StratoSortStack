@@ -305,7 +305,7 @@ describe('when no cell can be verified and other files were found', () => {
   const QUESTION = 'How much was my electric bill in November?';
   const BILL_TEXT = 'City Power statement for November. Amount due 142.18';
   const SHEET_TEXT = 'Rent 1500 Electric 97';
-  const REFUSAL = 'could not verify a single numeric column';
+  const REFUSAL = 'could not verify that figure';
   const NOTICE = 'Spreadsheets were left out of this answer';
   const REPLY = JSON.stringify({
     documentAnswer: [{ text: 'The November bill was 142.18', citations: ['doc-1'] }],
@@ -343,7 +343,6 @@ describe('when no cell can be verified and other files were found', () => {
   const answerText = ({ documentAnswer, modelAnswer }) =>
     [...documentAnswer, ...modelAnswer].map((item) => item.text).join('\n');
 
-  // .xlsx is opened and holds no matching table. The others are never opened.
   test.each(['budget.xlsx', 'budget.xls', 'budget.xlsm', 'budget.ods', 'budget.csv', 'budget.tsv'])(
     'reads the bill in a PDF found next to %s',
     async (name) => {
@@ -426,6 +425,130 @@ describe('when no cell can be verified and other files were found', () => {
       expect(answerText(result.response)).toContain('15 clicks');
       expect(answerText(result.response)).not.toContain(NOTICE);
       expect(llamaService.analyzeText).not.toHaveBeenCalled();
+    } finally {
+      service.dispose();
+    }
+  });
+
+  const UTILITIES = 'Month,Electric bill\nOctober,125.75\nNovember,97.00\n';
+  const NOVEMBER_BILL =
+    'Electric bill\nStatement for November 2026\nYour November electric bill is $142.18.';
+  async function onDisk(name) {
+    await fs.writeFile(path.join(directory, name), UTILITIES);
+    return hit(name, UTILITIES);
+  }
+
+  test('a CSV cell answers October, and the bill is quoted beside November', async () => {
+    const { service, llamaService } = chat([
+      await onDisk('utilities.csv'),
+      hit('electric bill.pdf', NOVEMBER_BILL)
+    ]);
+    try {
+      const october = await service.query({
+        sessionId: 'csv',
+        query: 'How much was my electric bill in October?'
+      });
+      expect(answerText(october.response)).toContain('October — 125.75 electric bill');
+      expect(answerText(october.response)).not.toContain('142.18');
+      const events = [];
+      await service.queryStreaming({
+        sessionId: 'csv',
+        query: QUESTION,
+        onEvent: (e) => events.push(e)
+      });
+      const { response, sources } = events.find((e) => e.type === 'done');
+      expect(answerText(response)).toContain('97.00 electric bill');
+      expect(answerText(response)).toContain('says: "Your November electric bill is $142.18."');
+      expect(answerText(response)).toContain('These files show different amounts.');
+      expect(sources).toHaveLength(2);
+      expect(llamaService.analyzeText).not.toHaveBeenCalled();
+      expect(llamaService.generateTextStreaming).not.toHaveBeenCalled();
+      // The next prompt may go to a cloud provider: no cell value in it.
+      const memory = await service._getSessionMemory('csv');
+      const history = await service._getHistoryText(memory);
+      expect(history).toContain('Answered from spreadsheet cells');
+      expect(history).not.toMatch(/125\.75|97\.00|142\.18/);
+    } finally {
+      service.dispose();
+    }
+  });
+
+  test('a wrong amount from the model is never shown, streamed or remembered', async () => {
+    const wrong = JSON.stringify({
+      documentAnswer: [
+        { text: 'Your electric bill in October was $142.18.', citations: ['doc-1'] }
+      ],
+      modelAnswer: [],
+      followUps: []
+    });
+    const { service, llamaService } = chat([
+      hit('utilities.xls', UTILITIES),
+      hit('electric bill.pdf', NOVEMBER_BILL)
+    ]);
+    llamaService.analyzeText.mockResolvedValue({ success: true, response: wrong });
+    llamaService.generateTextStreaming.mockImplementation(async ({ onToken }) => {
+      onToken?.(wrong);
+      return { response: wrong };
+    });
+    try {
+      const query = 'How much was my electric bill in October?';
+      const events = [];
+      await service.queryStreaming({
+        sessionId: 'wrong',
+        query,
+        onEvent: (e) => events.push(e)
+      });
+      expect(JSON.stringify(events.filter((e) => e.type === 'chunk'))).not.toContain('142.18');
+      const plain = await service.query({ sessionId: 'wrong', query });
+      for (const response of [events.find((e) => e.type === 'done').response, plain.response]) {
+        expect(answerText(response)).not.toContain('142.18');
+        expect(answerText(response)).toContain('I could not find an amount for October');
+        expect(answerText(response)).toContain('utilities.xls mentions October.');
+        expect(answerText(response)).toContain(NOTICE);
+      }
+      const history = await service._getHistoryText(await service._getSessionMemory('wrong'));
+      expect(history).not.toContain('142.18');
+    } finally {
+      service.dispose();
+    }
+  });
+
+  test('finds the cell in a spreadsheet the prompt had no room for', async () => {
+    const { service, llamaService } = chat([
+      hit('policy.pdf', 'Policy text'),
+      await onDisk('u.csv')
+    ]);
+    const build = service._buildPrompt.bind(service);
+    jest.spyOn(service, '_buildPrompt').mockImplementation((options) => {
+      const built = build(options);
+      return { ...built, keptSourceIds: built.keptSourceIds.slice(0, 1) };
+    });
+    try {
+      const result = await service.query({
+        sessionId: 'budget',
+        query: 'What was my electric bill in October?'
+      });
+      expect(answerText(result.response)).toContain('125.75');
+      expect(result.sources.map((s) => s.name)).toContain('u.csv');
+      expect(llamaService.analyzeText).not.toHaveBeenCalled();
+    } finally {
+      service.dispose();
+    }
+  });
+
+  test('earlier answers about a spreadsheet stay out of a prompt that leaves it out', async () => {
+    const { service, llamaService } = chat([
+      hit('utilities.xls', UTILITIES),
+      hit('electric bill.pdf', NOVEMBER_BILL)
+    ]);
+    llamaService.analyzeText.mockResolvedValueOnce({
+      success: true,
+      response: JSON.stringify({ documentAnswer: [{ text: 'October was 125.75', citations: [] }] })
+    });
+    try {
+      await service.query({ sessionId: 'past', query: 'Describe the utilities file' });
+      await service.query({ sessionId: 'past', query: 'How much was my electric bill in August?' });
+      expect(llamaService.analyzeText.mock.calls[1][0]).not.toContain('125.75');
     } finally {
       service.dispose();
     }

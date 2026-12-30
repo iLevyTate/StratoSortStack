@@ -1,69 +1,105 @@
 // @ts-check
 /**
- * Answer numerical questions from the cells of retrieved workbooks. The index
- * contains abbreviated, whitespace-joined text. It cannot establish which
- * number belongs to which column, or whether all rows were included.
+ * Answer numerical questions from the cells of retrieved spreadsheets. Code
+ * finds the cell, so the figure does not depend on which model is installed.
  */
-const fs = require('fs/promises');
 const path = require('path');
-const {
-  getCanonicalFileId,
-  validateFileOperationPath
-} = require('../../../shared/pathSanitization');
+const { readTables } = require('./SpreadsheetTables');
+const { fold, itemWords, monthNumber, plainText, tokens, words } = require('./figureTerms');
 
 const MAX_FILES = 8;
-const MAX_ROWS = 20000;
 const MAX_CELLS = 150000;
 const MAX_ANSWERS = 12;
 
-/** @typedef {{id: string, fileId: string, name: string, path: string}} Source */
+/** @typedef {import('./SpreadsheetTables').Source} Source */
+/** @typedef {import('./SpreadsheetTables').Table} Table */
+/** @typedef {import('./SpreadsheetTables').Cell} Cell */
 /** @typedef {{text: string, citations: string[]}} Answer */
-/** @typedef {{documentAnswer: Answer[],modelAnswer: {text:string}[],followUps:string[]}} Result */
-/** @typedef {{index: number, name: string, key: string}} Column */
+/** @typedef {{documentAnswer: Answer[], modelAnswer: {text: string, notice?: boolean, displayOnly?: boolean}[], followUps: string[], hint?: string}} Result */
+/** @typedef {{index: number, name: string, key: string[], numeric: boolean, implied?: boolean}} Column */
 
 /**
- * Includes formats this module cannot open, such as CSV and older Excel: their
- * indexed text has the same column and row problem.
+ * Includes formats that cannot be opened, such as older Excel: their indexed
+ * text has the same column and row problem.
  * @param {{ name?: string, path?: string }} source
  */
 function isSpreadsheet(source) {
   return /\.(xlsx|xls|xlsm|ods|csv|tsv)$/i.test(source.path || source.name || '');
 }
 
-// Workbook content is untrusted. It cannot supply citation markers, links or
-// multiple lines in an answer. Keep the actual stable source id separate.
-/** @param {unknown} value */
-function label(value) {
-  return String(value ?? '')
-    .replace(/[\p{Cc}\p{Cf}[\]<>]/gu, ' ')
-    .replace(/\s+/g, ' ')
-    .trim()
-    .slice(0, 160);
+/** @type {Array<[string, RegExp]>} */
+const OPERATIONS = [
+  ['maximum', /\b(most|highest|largest|biggest|greatest|top|max(?:imum)?)\b/],
+  ['minimum', /\b(fewest|lowest|smallest|least|min(?:imum)?)\b/],
+  ['sum', /\b(sum|total|combined|altogether)\b/],
+  ['average', /\b(mean|average|avg)\b/]
+];
+
+/** @param {string} text */
+function operationFor(text) {
+  const found = OPERATIONS.filter(([, pattern]) => pattern.test(text));
+  if (found.length > 1) return 'ambiguous';
+  return found.length ? found[0][0] : 'lookup';
 }
 
-/** @param {string} value */
-function words(value) {
-  return value
-    .toLowerCase()
-    .replace(/[^\p{L}\p{N}]+/gu, ' ')
-    .trim();
-}
+const MONEY_NOUN =
+  /^(bill|rent|salary|fee|payment|tax|taxe|cost|price|balance|income|expense|premium|deposit|spend|pay|owe|total)$/;
+const FIGURE_NOUN =
+  /\b(value|number of|clicks?|impressions?|revenue|sales|count|amounts?|price|profit|costs?|units|balance|score|quantity)\b/;
+// "What is my gas bill?" asks for a figure. "What is the due date of my gas
+// bill?" does not.
+const MY_FIGURE =
+  /^(whats?|what (is|was|were|are)|is|was|were|are)? ?(my|our)\b(?!.*\b(date|day|number|name|address|terms|status|about)\b)/;
 
-/** @param {string} text @param {string} term */
-function mentions(text, term) {
-  return term.length > 0 && (' ' + text + ' ').includes(' ' + term + ' ');
-}
-
-/** @param {string} query */
-function operationFor(query) {
-  const operations = [
-    ['maximum', /\b(most|highest|largest|greatest|top|max(?:imum)?)\b/.test(query)],
-    ['minimum', /\b(fewest|lowest|smallest|least|min(?:imum)?)\b/.test(query)],
-    ['sum', /\b(sum|total|combined|altogether)\b/.test(query)],
-    ['average', /\b(mean|average|avg)\b/.test(query)]
-  ].filter(([, ok]) => ok);
-  if (operations.length > 1) return 'ambiguous';
-  return operations.length ? String(operations[0][0]) : 'lookup';
+/**
+ * Whether a question wants a figure that a spreadsheet may hold.
+ * - `strict`: yes. Without a verified cell the model must not see the cells.
+ * - `try`: perhaps ("What is the rent?"). The model may read the cells.
+ * - `chat`: no. Finding a workbook during a narrative question is common.
+ * @param {string} query
+ * @param {Source[]} files
+ * @returns {'strict' | 'try' | 'chat'}
+ */
+function questionKind(query, files) {
+  const question = words(query).replace(
+    /^((please|can you|could you|would you|will you|tell me|show me|give me|what is|what was) )+(?=.*\b(my|our)\b)/,
+    ''
+  );
+  const operation = operationFor(question);
+  if (
+    /\b(most|least) (relevant|important|recent|useful|interesting|common)\b/.test(question) ||
+    /\b(how many|number of|count) (documents?|files?|workbooks?|spreadsheets?)\b/.test(question) ||
+    (operation === 'lookup' &&
+      /\b(summari[sz]e|summary|describe|explain|overview|trends?)\b/.test(question))
+  ) {
+    return 'chat';
+  }
+  if (/\bhow (much|many)\b/.test(question)) return 'strict';
+  const asked = tokens(query);
+  const money = asked.some((t) => MONEY_NOUN.test(t));
+  const mine = money && MY_FIGURE.test(question);
+  if (
+    !mine &&
+    (/^(who|whose|where|when|why|how|find|compare|explain|describe|do|does|did|is|are|can|could|should)\b/.test(
+      question
+    ) ||
+      /\b(say|says|said|means|at least|at most)\b/.test(question) ||
+      /^what (do|does|did) .*\bmean$/.test(question))
+  ) {
+    return 'chat';
+  }
+  const subjects = new Set([
+    ...itemWords(asked),
+    ...asked.filter((t) => MONEY_NOUN.test(t) || /^m\d+$/.test(t))
+  ]);
+  const shares = files.some(
+    (file) =>
+      !file.extractedText ||
+      tokens(file.name + ' ' + file.extractedText).some((t) => subjects.has(t))
+  );
+  if (!shares) return 'chat';
+  if (operation !== 'lookup' || FIGURE_NOUN.test(question) || mine) return 'strict';
+  return /^whats?\b/.test(question) && money ? 'try' : 'chat';
 }
 
 /** @param {number} n */
@@ -75,234 +111,309 @@ function columnLetter(n) {
 }
 
 /**
- * Only reopen a local workbook matching a retrieved index identity. Paths
- * never come from the question, a citation, or a model response. Do not
- * follow a link to a different file after indexing.
- * @param {Source} source
+ * Remove one contiguous phrase, or null when it is not there.
+ * @param {string[]} list
+ * @param {string[]} phrase
  */
-async function openWorkbook(source) {
-  const file = source.path;
-  if (
-    !file ||
-    !/\.xlsx$/i.test(file) ||
-    source.fileId !== getCanonicalFileId(file) ||
-    !/^doc-\d+$/.test(source.id)
-  )
-    return null;
-  const checked = await validateFileOperationPath(file, {
-    requireExists: true,
-    checkSymlinks: true,
-    requireAbsolute: true,
-    disallowUNC: true,
-    disallowUrlSchemes: true,
-    allowFileUrl: false
-  });
-  if (!checked.valid || getCanonicalFileId(await fs.realpath(file)) !== source.fileId) return null;
-  const before = await fs.lstat(file);
-  if (!before.isFile() || before.size > 4 * 1024 * 1024) return null;
-  const { assertZipUncompressedCap } = require('../../analysis/documentExtractors');
-  await assertZipUncompressedCap(file, 'XLSX', { maxUncompressedBytes: 16 * 1024 * 1024 });
-  const book = await require('xlsx-populate').fromFileAsync(file);
-  const after = await fs.lstat(file);
-  if (before.ino !== after.ino || before.size !== after.size || before.mtimeMs !== after.mtimeMs)
-    return null;
-  return book;
+function take(list, phrase) {
+  if (!phrase.length) return null;
+  const at = list.findIndex((_, i) => phrase.every((word, j) => list[i + j] === word));
+  return at < 0 ? null : [...list.slice(0, at), ...list.slice(at + phrase.length)];
 }
 
 /**
- * A label such as "Top queries" can be requested as "search queries".
- * Match the grouping heading separately from the requested numeric column.
- * @param {string} question
- * @param {string} heading
+ * The month a row stands for: October, Oct 2026, Oct-26, 2026-10, 2026-10-01.
+ * @param {string} text
  */
-function matchesGrouping(question, heading) {
-  const group = heading.replace(/^top /, '');
-  const singular = (/** @type {string} */ word) => word.replace(/ies$/, 'y').replace(/s$/, '');
-  return group && question.split(' ').some((token) => singular(token) === singular(group));
-}
-
-// Only consume terms we can account for. Silently dropping a date, country
-// or other filter would turn a scoped calculation into a whole-sheet total.
-const CONNECTIVES = new Set(
-  (
-    'a all an across and are as at by calculate can did do does each find for from get gets give ' +
-    'got had has have how in is many me much my of on please received search sheet sheets show ' +
-    'spreadsheet spreadsheets the these this to value values was were what which with workbook ' +
-    'workbooks you exports export console earned sold number tell'
-  ).split(' ')
-);
-
-/**
- * @param {string} question
- * @param {Column} metric
- * @param {Column | undefined} group
- * @param {string} [rowTitle]
- */
-function fullyUnderstood(question, metric, group, rowTitle = '') {
-  let remaining = ' ' + question + ' ';
-  if (rowTitle) remaining = remaining.replace(' ' + words(rowTitle) + ' ', ' ');
-  remaining = remaining.replace(' ' + metric.key + ' ', ' ');
-  return remaining
-    .trim()
-    .split(' ')
-    .every(
-      (token) =>
-        !token ||
-        CONNECTIVES.has(token) ||
-        operationFor(token) !== 'lookup' ||
-        (group && matchesGrouping(token, group.key))
-    );
-}
-
-/**
- * Only complete, rectangular tables with unambiguous headers qualify.
- * Read the real cells rather than parsing a whitespace-delimited snippet.
- * Return each sheet separately: exports can overlap in date range.
- * @param {any} sheet
- * @param {Source} source
- * @param {string} question
- * @param {string} operation
- * @param {{remaining: number}} budget
- * @returns {Answer[]}
- */
-function calculate(sheet, source, question, operation, budget) {
-  if (sheet.hidden()) return [];
-  const range = sheet.usedRange();
-  if (!range) return [];
-  const first = range.startCell();
-  const last = range.endCell();
-  const header = first.rowNumber();
-  const end = last.rowNumber();
-  const width = last.columnNumber() - first.columnNumber() + 1;
-  const height = end - header;
-  budget.remaining -= (height + 1) * width;
-  if (height < 1 || height > MAX_ROWS || width > 100 || budget.remaining < 0) return [];
-
-  // A filtered table can contain hidden winners. Never expose those cells
-  // or claim a whole-table result from just the remaining visible rows.
-  for (let row = header; row <= end; row++) {
-    const record = sheet.row(row);
-    if (record.hidden() || record.height() === 0) return [];
+function monthLabel(text) {
+  const value = text.trim().toLowerCase();
+  const named = /^([a-z]{3,9})\.?(?:[\s\-/,']+(\d{4}|\d{2}))?$/.exec(value);
+  if (named && monthNumber(named[1])) {
+    const year = named[2]?.length === 2 ? '20' + named[2] : named[2] || '';
+    return { month: monthNumber(named[1]), year, day: false };
   }
+  const iso = /^((?:19|20)\d\d)-(0[1-9]|1[0-2])(-\d\d)?$/.exec(value);
+  return iso ? { month: Number(iso[2]), year: iso[1], day: Boolean(iso[3]) } : null;
+}
+
+// Every word of the question must be accounted for. Silently dropping a date,
+// a country or "last" would turn a scoped question into a different figure.
+const NEUTRAL = new Set(
+  (
+    'a all an across and are as at calculate can did do does find for from get gets give got ' +
+    'had has have how i in is it many me much my of on our please received s search sheet sheets ' +
+    'show spreadsheet spreadsheets the these to value values was we were what whats which with ' +
+    'workbook workbooks you your exports export console earned sold number tell csv excel'
+  )
+    .split(' ')
+    .map(fold)
+);
+const SPECIFIC = new Set(['received', 'earned', 'sold', 'pay', 'spend'].map(fold));
+const PAYMENT = new Set(['pay', 'spend', 'cost', 'amount']);
+const MONEY_STATUS =
+  /^(pay|spend|cost|amount|budget|plan|planned|estimate|estimated|forecast|target|actual|due|owed)$/;
+// Numbers that name something, or that are a level at a moment in time, mean
+// nothing when added up.
+const IDENTIFIER =
+  /(#|\b(no|nos|number|id|code)\.?)\s*$|^(order|invoice|receipt|transaction|account|check|cheque|year)s?$/i;
+const LEVEL =
+  /\b(balance|price|rate|score|position|rank|average|avg|percent|percentage|age|year)\b/;
+const TOTAL_ROW = /\b(grand|sub)?-?totals?\b|^(sum|overall)\b/i;
+const PAYMENT_STATE = /^(paid|unpaid|due|overdue|pending|open|closed)$/i;
+
+const TIME_WORDS = new Set(['month', 'year', 'week', 'day', 'per', 'each', 'every', 'date']);
+
+/** @param {Cell | undefined | null} cell */
+const isTotal = (cell) =>
+  cell?.kind === 'text' && /^(grand )?(sub)?totals?$/i.test(cell.shown.trim());
+
+/** @param {Column} column @param {string} word */
+function namesGroup(column, word) {
+  const key = column.key[0] === 'top' ? column.key.slice(1) : column.key;
+  return key.length === 1 && key[0] === word;
+}
+
+/**
+ * Only complete tables with unambiguous headings qualify.
+ * @param {Table} table
+ * @returns {Column[] | null}
+ */
+function readColumns(table) {
+  const [head, ...data] = table.rows;
   /** @type {Column[]} */
   const columns = [];
-  for (let index = first.columnNumber(); index <= last.columnNumber(); index++) {
-    const column = sheet.column(index);
-    if (column.hidden() || column.width() === 0) return [];
-    const cell = sheet.cell(header, index);
-    const value = cell.value();
-    if (cell.formula() || typeof value !== 'string' || value.length > 160) return [];
-    const key = words(value);
-    if (!key || columns.some((col) => col.key === key)) return [];
-    columns.push({ index, name: label(value), key });
+  for (const [index, cell] of head.entries()) {
+    if (cell.kind !== 'text' || cell.shown.length > 160) return null;
+    const key = tokens(cell.shown);
+    if (!key.length || columns.some((c) => c.key.join(' ') === key.join(' '))) return null;
+    const first = data.map((row) => row[index]).find((c) => c.kind !== 'blank');
+    columns.push({ index, name: plainText(cell.shown), key, numeric: first?.kind === 'number' });
   }
-  const fields = columns.filter((col) => mentions(question, col.key));
-  const numeric = fields.filter(
-    (col) => typeof sheet.cell(header + 1, col.index).value() === 'number'
-  );
-  if (numeric.length !== 1) return [];
-  const metric = numeric[0];
-  const dimensions = columns.filter((c) => c !== metric && matchesGrouping(question, c.key));
-  if (dimensions.length > 1) return [];
-  const labels = columns.filter((c) => typeof sheet.cell(header + 1, c.index).value() === 'string');
-  if (!dimensions.length && labels.length > 1 && operation === 'lookup') return [];
-  const group = dimensions[0] || labels[0] || columns.find((c) => c !== metric);
-  if (!group && operation === 'lookup') return [];
-
-  if (operation !== 'lookup' && !fullyUnderstood(question, metric, group)) return [];
-
-  const { xlsxCellNumberFormat, xlsxFormatKind } = require('../../analysis/documentExtractors');
-  const formats = new Map();
-  /** @type {Array<{row:number, title:string, value:number}>} */
-  const rows = [];
-  /** @type {boolean | undefined} */
-  let percent;
-  for (let row = header + 1; row <= end; row++) {
-    const cell = sheet.cell(row, metric.index);
-    const value = cell.value();
-    const key = group ? sheet.cell(row, group.index) : null;
-    const heading = key?.value();
-    if (value == null && heading == null && !cell.formula() && !key?.formula()) {
-      // A blank spacer is harmless. Data in another column is a record
-      // with missing information and cannot be silently left out.
-      if (
-        columns.some(({ index }) => {
-          const other = sheet.cell(row, index);
-          return other.value() != null || other.formula();
-        })
-      )
-        return [];
-      continue;
-    }
-    if (
-      typeof value !== 'number' ||
-      !Number.isFinite(value) ||
-      Math.abs(value) > Number.MAX_SAFE_INTEGER ||
-      cell.formula() ||
-      key?.formula()
-    )
-      return [];
-    if (group && typeof heading !== 'string' && typeof heading !== 'number') return [];
-    const title = group ? label(heading) : 'Row ' + row;
-    if (!title || String(heading).length > 160 || /^(grand )?(sub)?totals?$/i.test(title))
-      return [];
-    const format = xlsxCellNumberFormat(cell, formats);
-    if (xlsxFormatKind(format)) return [];
-    const isPercent = Boolean(format?.includes('%'));
-    if (percent !== undefined && isPercent !== percent) return [];
-    percent = isPercent;
-    rows.push({ row, title, value });
-  }
-  if (!rows.length) return [];
-
-  const column = columnLetter(metric.index);
-  const location = label(path.basename(source.path)) + ', ' + label(sheet.name()) + '!' + column;
-  /** @param {string} text @param {string} address */
-  const cite = (text, address) => ({
-    text: text + ' (' + location + address + ') [' + source.id + ']',
-    citations: [source.id]
-  });
-  /** @param {number} value */
-  const display = (value) =>
-    String(Number((value * (percent ? 100 : 1)).toPrecision(15))) +
-    (percent ? '%' : '') +
-    ' ' +
-    metric.name.toLowerCase();
-  if (operation === 'sum' || operation === 'average') {
-    const total = rows.reduce((t, x) => t + x.value, 0);
-    if (
-      !Number.isFinite(total) ||
-      Math.abs(total) > Number.MAX_SAFE_INTEGER ||
-      (percent && operation === 'sum')
-    )
-      return [];
-    const amount = operation === 'sum' ? total : total / rows.length;
-    return [
-      cite(
-        (operation === 'sum' ? 'Total' : 'Average') + ' — ' + display(amount),
-        rows[0].row + ':' + column + rows[rows.length - 1].row
-      )
-    ];
-  }
-  let matches;
-  if (operation === 'lookup') {
-    matches = rows.filter((x) => mentions(question, words(x.title)));
-    if (matches.length !== 1 || !fullyUnderstood(question, metric, group, matches[0].title))
-      return [];
-  } else {
-    const compare = operation === 'maximum' ? Math.max : Math.min;
-    const best = rows.reduce((v, r) => compare(v, r.value), rows[0].value);
-    matches = rows.filter((r) => r.value === best);
-  }
-  if (matches.length > MAX_ANSWERS) return [];
-  return matches.map((r) => cite(r.title + ' — ' + display(r.value), String(r.row)));
+  return columns;
 }
 
 /**
- * null leaves regular chat alone. Once a workbook calculation is requested,
- * inability to establish the cell references must never lead to model guesses.
- * An empty `documentAnswer` says so; the caller may still answer from the
- * other files, without the spreadsheets.
+ * @param {Table} table
+ * @param {Source} source
+ * @param {string} query
+ * @returns {{ answers: Answer[], hint?: string, skipped?: boolean }} `skipped`: the table has
+ *   the column asked for, but it cannot be totalled or ranked safely.
+ */
+function answerFromTable(table, source, query) {
+  /** @type {{ answers: Answer[], hint?: string }} */
+  const none = { answers: [] };
+  const columns = readColumns(table);
+  if (!columns) return none;
+  const data = table.rows.slice(1);
+  const said = words(query);
+  const operation = operationFor(said);
+  const asked = tokens(query.replace(/\bthis (?=(spread)?sheet|workbook|file|export)/gi, ''));
+  const file = plainText(path.basename(source.path));
+  const fileWords = words(file).split(' ');
+  const texts = columns.filter((c) => !c.numeric);
+  const numbers = columns.filter((c) => c.numeric);
+  const twoColumns = numbers.length === 1 && texts.length === 1;
+
+  /** @type {Column | undefined} */
+  let metric;
+  const named = numbers.filter((c) => take(asked, c.key));
+  if (named.length > 1) {
+    // "Electric bill paid" also contains "Electric bill".
+    const widest = named.filter((c) => named.every((other) => take(c.key, other.key)));
+    if (widest.length !== 1) return none;
+    metric = widest[0];
+  } else if (named.length) {
+    metric = named[0];
+  } else if (operation === 'lookup' && twoColumns) {
+    const own = numbers[0].key.filter((w) => !TIME_WORDS.has(w) && !NEUTRAL.has(w));
+    if (own.some((w) => asked.includes(w))) metric = { ...numbers[0], implied: true };
+    else {
+      // A row the question names under a heading it does not: say where it
+      // is, never the figure. "Rent" may be the plan rather than the rent.
+      const row = data.filter((r) => {
+        const rest = take(asked, tokens(r[texts[0].index].shown));
+        return rest?.every((w) => NEUTRAL.has(w));
+      });
+      if (row.length !== 1) return none;
+      const label = plainText(row[0][texts[0].index].shown);
+      return {
+        answers: [],
+        hint: `${file} lists ${label} under "${numbers[0].name}". Ask for that heading if it is what you want.`
+      };
+    }
+  }
+  if (!metric) return none;
+  const chosen = metric;
+
+  const rest = chosen.implied ? asked : take(asked, chosen.key) || asked;
+  const groups = columns.filter(
+    (c) => c.index !== chosen.index && rest.some((word) => namesGroup(c, word))
+  );
+  if (groups.length > 1) return none;
+  if (!groups.length && texts.length > 1 && operation === 'lookup') return none;
+  const group = groups[0] || texts[0] || columns.find((c) => c.index !== chosen.index);
+  if (!group && operation === 'lookup') return none;
+
+  const statusHeading =
+    columns.some((c) => c.key.some((w) => MONEY_STATUS.test(w))) ||
+    data.some((row) => row.some((c) => c.kind === 'text' && PAYMENT_STATE.test(c.shown.trim())));
+  // "Units sold" fits "how many units were sold" better than "Units" does.
+  if (
+    columns.some(
+      (c) => c.index !== chosen.index && c.key.some((w) => SPECIFIC.has(w) && rest.includes(w))
+    )
+  ) {
+    return none;
+  }
+  // The file name can say which year it covers only if the rows do not.
+  const fileYears = new Set(fileWords.filter((w) => /^(19|20)\d\d$/.test(w)));
+  const rowsHaveYears = table.rows.some(
+    (row) =>
+      row.some(
+        (c) => c.kind !== 'blank' && /(^|\D)(19|20)\d\d(\D|$)/.test(c.shown) && c.kind === 'text'
+      ) || row.some((c, i) => c.kind === 'number' && columns[i].key.includes('year'))
+  );
+  const saidWords = said.split(' ');
+  /** @param {string} word */
+  const accounted = (word) =>
+    NEUTRAL.has(word) ||
+    operationFor(word) !== 'lookup' ||
+    (PAYMENT.has(word) && !statusHeading) ||
+    (fileYears.size === 1 && fileYears.has(word) && !rowsHaveYears) ||
+    Boolean(
+      chosen.implied &&
+      (chosen.key.includes(word) || (word === 'per' && chosen.key.includes('month')))
+    ) ||
+    // "Total clicks per query" is not "total clicks across queries".
+    Boolean(
+      group &&
+      namesGroup(group, word) &&
+      (!/sum|average/.test(operation) || saidWords.some((w) => w !== word && fold(w) === word))
+    );
+
+  /** @type {{ answers: Answer[], skipped?: boolean }} */
+  const declined = { answers: [], skipped: operation !== 'lookup' };
+  if (operation !== 'lookup') {
+    if (!rest.every(accounted)) return none;
+    if (IDENTIFIER.test(table.rows[0][chosen.index].shown.trim())) return none;
+    if (operation === 'sum' && LEVEL.test(words(chosen.name))) return none;
+  }
+
+  const labels = data.map((row) => (group ? row[group.index] : null));
+  if (labels.some((label) => label && !['text', 'number', 'blank'].includes(label.kind))) {
+    return declined;
+  }
+  if (labels.some((label) => label && label.shown.length > 160)) return declined;
+  // A value without a label is a continuation or a missing record.
+  if (data.some((row, i) => labels[i]?.kind === 'blank' && row.some((c) => c.kind !== 'blank'))) {
+    return declined;
+  }
+
+  const column = columnLetter(table.left + chosen.index);
+  const place = file + ', ' + (table.sheet ? plainText(table.sheet) + '!' : '') + column;
+  /** @param {number} i */
+  const rowNumber = (i) => table.top + 1 + i;
+  /** @param {string} title @param {string} figure @param {string} cells @returns {Answer} */
+  const cite = (title, figure, cells) => ({
+    text: `${title} — ${figure} (${place}${cells}) [${source.id}]`,
+    citations: [source.id]
+  });
+  /** @param {number} i @param {Cell} cell */
+  const citeRow = (i, cell) =>
+    cite(
+      group ? plainText(labels[i]?.shown) : 'Row ' + rowNumber(i),
+      plainText(cell.shown) + ' ' + chosen.name.toLowerCase(),
+      String(rowNumber(i))
+    );
+
+  if (operation === 'lookup') {
+    const lastLabel = labels.reduce((at, label, i) => (label?.kind === 'blank' ? at : i), -1);
+    if (labels.some((label, i) => isTotal(label) && i !== lastLabel)) return none;
+    const months = labels
+      .filter((label) => label && label.kind !== 'blank' && !isTotal(label))
+      .map((label) => monthLabel(label?.shown || ''));
+    const monthly = months.length > 0 && months.every(Boolean);
+    if (monthly) {
+      const keys = new Set(months.map((m) => m?.year + '-' + m?.month));
+      if (keys.size !== months.length) return none;
+      if (months.some((m) => m?.day) && texts.length > 1) return none;
+    } else if (
+      data.some((row, i) => row[chosen.index].kind === 'blank' && labels[i]?.kind !== 'blank')
+    ) {
+      return none;
+    }
+    const askedMonths = rest.filter((w) => /^m\d+$/.test(w));
+    const hits = [];
+    for (const [i, label] of labels.entries()) {
+      if (!label || label.kind === 'blank' || isTotal(label)) continue;
+      const month = monthly ? monthLabel(label.shown) : null;
+      let left;
+      if (month) {
+        const same = askedMonths.length === 1 && askedMonths[0] === 'm' + month.month;
+        left = same ? take(rest, askedMonths) : null;
+        if (left && month.year) left = take(left, [month.year]) || left;
+      } else {
+        left = take(rest, tokens(label.shown));
+      }
+      if (left?.every(accounted)) hits.push(i);
+    }
+    const cell = hits.length === 1 ? data[hits[0]][chosen.index] : null;
+    return cell?.kind === 'number' ? { answers: [citeRow(hits[0], cell)] } : none;
+  }
+
+  // "Which region had the most sales?" needs a sum per region first.
+  const titles = labels.filter((l) => l && l.kind !== 'blank').map((l) => words(l?.shown));
+  if (groups.length && new Set(titles).size !== titles.length) return declined;
+  const mixedCurrency = columns.some((c) => {
+    const codes = new Set(data.map((row) => row[c.index].shown.trim()).filter(Boolean));
+    return codes.size > 1 && [...codes].every((code) => /^[A-Z]{3}$/.test(code));
+  });
+  if (mixedCurrency) return declined;
+  /** @type {Array<{ i: number, cell: Cell }>} */
+  const rows = [];
+  for (const [i, row] of data.entries()) {
+    if (row.every((c) => c.kind === 'blank')) continue;
+    const cell = row[chosen.index];
+    if (cell.kind !== 'number' || !Number.isFinite(cell.value)) return declined;
+    if (row.some((c) => c.kind === 'text' && TOTAL_ROW.test(c.shown.trim()))) return declined;
+    rows.push({ i, cell });
+  }
+  if (!rows.length || new Set(rows.map((r) => r.cell.unit)).size > 1) return declined;
+
+  if (operation === 'sum' || operation === 'average') {
+    const { unit, unitFirst } = rows[0].cell;
+    const total = rows.reduce((sum, r) => sum + r.cell.value, 0);
+    if (Math.abs(total) > Number.MAX_SAFE_INTEGER || (unit === '%' && operation === 'sum')) {
+      return none;
+    }
+    const places = Math.min(15, Math.max(...rows.map((r) => r.cell.places)));
+    const amount =
+      operation === 'sum'
+        ? total.toFixed(places)
+        : String(Number((total / rows.length).toFixed(Math.max(2, places))));
+    return {
+      answers: [
+        cite(
+          operation === 'sum' ? 'Total' : 'Average',
+          `${unitFirst ? unit : ''}${amount}${unitFirst ? '' : unit} ${chosen.name.toLowerCase()}, ` +
+            `${rows.length} ${rows.length === 1 ? 'row' : 'rows'}`,
+          rowNumber(rows[0].i) + ':' + column + rowNumber(rows[rows.length - 1].i)
+        )
+      ]
+    };
+  }
+  // The largest expense in a list of outflows is the most negative number.
+  if (rows.some((r) => r.cell.value < 0)) return declined;
+  const compare = operation === 'maximum' ? Math.max : Math.min;
+  const best = rows.reduce((value, r) => compare(value, r.cell.value), rows[0].cell.value);
+  return { answers: rows.filter((r) => r.cell.value === best).map((r) => citeRow(r.i, r.cell)) };
+}
+
+/**
+ * null leaves regular chat alone. Once a figure is requested, inability to
+ * establish the cell must never lead to model guesses. An empty
+ * `documentAnswer` says so; the caller may still answer from the other files,
+ * without the spreadsheets.
  * @param {string} query
  * @param {Source[]} sources
  * @param {AbortSignal} [signal]
@@ -311,72 +422,76 @@ function calculate(sheet, source, question, operation, budget) {
 async function answerSpreadsheetQuestion(query, sources, signal) {
   const files = sources.filter(isSpreadsheet);
   if (!files.length) return null;
-  const question = words(query);
-  const op = operationFor(question);
-  // Retrieving a workbook for a narrative request is common. A metric in a
-  // document title is insufficient evidence that the user wants arithmetic.
-  if (
-    /\b(most|least) (relevant|important|recent|useful|interesting)\b/.test(question) ||
-    /\b(how many|number of|count) (documents?|files?|workbooks?|spreadsheets?)\b/.test(question) ||
-    (op === 'lookup' &&
-      /\b(summari[sz]e|summary|describe|explain|overview|trends?)\b/.test(question))
-  )
-    return null;
-  const numeric =
-    /\b(how many|how much|value|number of|clicks?|impressions?|revenue|sales|count|amount|price|amounts?|profit|costs?|units|balance|score|quantity)\b/.test(
-      question
-    );
-  if (
-    !numeric &&
-    (op === 'lookup' ||
-      /\b(relevant|important|recent|useful|interesting|documents?|files?)\b/.test(question))
-  )
-    return null;
-  /** @type {Result} */
-  const unavailable = {
-    documentAnswer: [],
-    modelAnswer: [
-      {
-        text: 'I could not verify a single numeric column and the matching rows. Select an Excel workbook and specify the column and row label, or ask for a total, average, highest or lowest value.'
-      }
-    ],
-    followUps: []
-  };
-  if (
-    files.length > MAX_FILES ||
-    op === 'ambiguous' ||
-    /\b(except|excluding|between|where|before|after|during|last|by|per|grouped|top \d+)\b/.test(
-      question
-    )
-  )
-    return unavailable;
+  const kind = questionKind(query, files);
+  if (kind === 'chat') return null;
+
   /** @type {Answer[]} */
   const answers = [];
+  /** @type {Set<string>} */
+  const hints = new Set();
   let incomplete = false;
+  let skipped = false;
+  let textOnly = false;
+  /** @returns {Result | null} */
+  const unavailable = () => {
+    const namesMonth = tokens(query).some((t) => /^m\d+$/.test(t));
+    if (kind === 'try' && !namesMonth) return null;
+    // "What are the top risks?" about a list without a single number.
+    if (textOnly && !/\bhow (much|many)\b/.test(words(query))) return null;
+    const hint = hints.size === 1 ? [...hints][0] : '';
+    return {
+      documentAnswer: [],
+      modelAnswer: [
+        {
+          text:
+            'I could not verify that figure in a spreadsheet cell. Name the column heading and ' +
+            'the row, for example "electric bill in October". I can read .xlsx, .csv and .tsv files.'
+        },
+        ...(hint ? [{ text: hint, notice: true, displayOnly: true }] : [])
+      ],
+      followUps: [],
+      ...(hint ? { hint } : {})
+    };
+  };
+
+  if (files.length > MAX_FILES || operationFor(words(query)) === 'ambiguous') return unavailable();
   const budget = { remaining: MAX_CELLS };
+  let numbers = false;
   for (const file of files) {
     signal?.throwIfAborted();
     try {
-      const workbook = await openWorkbook(file);
-      if (!workbook || workbook.sheets().length > 30) {
-        incomplete = true;
-        continue;
-      }
-      for (const sheet of workbook.sheets()) {
-        answers.push(...calculate(sheet, file, question, op, budget));
-        if (answers.length > MAX_ANSWERS || budget.remaining < 0) return unavailable;
+      const read = await readTables(file, budget);
+      if (!read?.complete) incomplete = true;
+      for (const table of read?.tables || []) {
+        numbers ||= table.rows
+          .slice(1)
+          .some((row) => row.some((c) => c.kind !== 'text' && c.kind !== 'blank'));
+        const found = answerFromTable(table, file, query);
+        skipped ||= Boolean(found.skipped);
+        answers.push(...found.answers);
+        if (found.hint) hints.add(found.hint);
       }
     } catch {
       incomplete = true;
     }
+    if (answers.length > MAX_ANSWERS || budget.remaining < 0) return unavailable();
   }
   signal?.throwIfAborted();
-  if (!answers.length) return unavailable;
+  textOnly = !incomplete && !numbers;
+  // The highest of what could be read is not the highest.
+  const ranking = /imum$/.test(operationFor(words(query)));
+  if (!answers.length || (ranking && skipped)) return unavailable();
   return {
     documentAnswer: answers,
-    modelAnswer: incomplete
-      ? [{ text: 'Only verified sheets are shown. Some retrieved workbooks could not be checked.' }]
-      : [],
+    modelAnswer:
+      incomplete || skipped
+        ? [
+            {
+              text: 'Only verified sheets are shown. Some retrieved workbooks could not be checked.',
+              notice: true
+            }
+          ]
+        : [],
     followUps: []
   };
 }
