@@ -3,6 +3,7 @@
 const fs = require('fs').promises;
 const path = require('path');
 const crypto = require('crypto');
+const { isMemoryBudgetExceeded } = require('../../shared/analysisProvenance');
 const { getInstance: getLlamaService } = require('../services/LlamaService');
 const { globalDeduplicator } = require('../utils/llmOptimization');
 const { extractAndParseJSON } = require('../utils/jsonRepair');
@@ -272,6 +273,26 @@ function isRecoverableVisionResultError(/** @type {any} */ errorLike) {
     message.includes('failed to parse') ||
     message.includes('json') ||
     message.includes('undefined result')
+  );
+}
+
+/**
+ * The error for an image whose model could not load because another request
+ * holds the memory. Nothing looked at the image, so this is thrown for the
+ * caller to retry; the text in a picture is not a stand-in for the picture.
+ * The refusal names the vision runtime, which otherwise reads as a vision
+ * model that is not installed (MODEL_NOT_AVAILABLE_PATTERNS).
+ * @param {any} cause
+ * @returns {Error & { code: string }}
+ */
+function createModelBusyError(cause) {
+  return Object.assign(
+    new Error(
+      'The AI model for this image is busy with another task (memory budget exceeded). ' +
+        'Analyze it again when that task ends.',
+      { cause }
+    ),
+    { code: 'MODEL_MEMORY_BUDGET_EXCEEDED' }
   );
 }
 
@@ -982,7 +1003,7 @@ STRICT OUTPUT REQUIREMENT:
   } catch (error) {
     // User cancellation is not an engine failure — rethrow so the caller
     // classifies it as a cancel instead of retrying or falling back to OCR.
-    if (error?.code === 'OPERATION_CANCELLED') {
+    if (error?.code === 'OPERATION_CANCELLED' || isMemoryBudgetExceeded(error)) {
       throw error;
     }
 
@@ -2029,7 +2050,8 @@ async function runImageAnalysis(filePath, smartFolders, options) {
       } catch (error) {
         // Cancellation must not degrade into an OCR/text fallback analysis —
         // the user asked for the work to stop, not for a lower-quality result.
-        if (error?.code === 'OPERATION_CANCELLED') {
+        // Nor must a model that is only busy: the caller retries.
+        if (error?.code === 'OPERATION_CANCELLED' || isMemoryBudgetExceeded(error)) {
           throw error;
         }
         if (isModelNotAvailableError(error)) {
@@ -2142,7 +2164,9 @@ async function runImageAnalysis(filePath, smartFolders, options) {
           analysis = retriedAnalysis;
         }
       } catch (retryError) {
-        if (retryError?.code === 'OPERATION_CANCELLED') throw retryError;
+        if (retryError?.code === 'OPERATION_CANCELLED' || isMemoryBudgetExceeded(retryError)) {
+          throw retryError;
+        }
         logger.warn('[IMAGE] Vision retry failed', {
           filePath,
           error: retryError?.message || String(retryError)
@@ -2781,6 +2805,13 @@ async function runImageAnalysis(filePath, smartFolders, options) {
     // filename fallback is recorded for a file nobody analyzed.
     if (error?.code === 'OPERATION_CANCELLED' || callerCancelled(options)) {
       throw asCancellationError(error);
+    }
+    if (isMemoryBudgetExceeded(error)) {
+      logger.warn('[IMAGE] Model memory is busy; image left for a retry', {
+        filePath,
+        error: error.message
+      });
+      throw createModelBusyError(error);
     }
     logger.error('Error processing image', { filePath, error: error.message });
     const fallback = createFallbackAnalysis({

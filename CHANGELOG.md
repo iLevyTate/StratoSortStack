@@ -36,6 +36,11 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   like them, even when you kept most such files where they were. It now compares both across your
   ten most recent choices for that type, label and folder, and learns the correction only when more
   files moved than stayed.
+- **An image is no longer guessed from its text while the AI is busy.** On a PC with room for one AI
+  model at a time, a chat or search answer could keep the image model from starting. StratoSort then
+  filed the picture from the few words in it, as if it had looked at it. It now waits up to 45
+  seconds for the other task and tries again. If the image model still cannot start, the file stays
+  where it is, with a message saying to analyze it again.
 - **Images are filed by what they show, not by your folder descriptions.** The local image model
   sometimes repeated a Smart Folder's description instead of describing the picture, so a diagram
   could be renamed as a family photo and moved to that folder with high confidence. StratoSort now
