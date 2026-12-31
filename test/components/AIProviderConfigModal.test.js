@@ -785,6 +785,29 @@ describe('AIProviderConfigModal', () => {
     expect(screen.getByRole('option', { name: /Claude Opus 5\.5/ })).toBeInTheDocument();
   });
 
+  test('suggests OpenAI models only when the address is OpenAI', () => {
+    const store = configureStore({ reducer: { aiProvider: aiProviderReducer } });
+    render(
+      <Provider store={store}>
+        <AIProviderConfigModal
+          provider="openaiCompatible"
+          onClose={jest.fn()}
+          addNotification={jest.fn()}
+        />
+      </Provider>
+    );
+
+    const model = screen.getByLabelText('Model');
+    expect(model).toHaveValue('gpt-6-luna');
+    const suggestions = document.getElementById(model.getAttribute('list'));
+    expect([...suggestions.options].map((o) => o.value)).toContain('gpt-6.2-sol');
+
+    fireEvent.change(screen.getByLabelText('Base URL'), {
+      target: { value: 'http://localhost:11434/v1' }
+    });
+    expect(model).not.toHaveAttribute('list');
+  });
+
   test('refreshes month-to-date spend while open and stops when closed', async () => {
     // The spend was fetched only when the modal opened, so it stayed frozen
     // while a cloud batch ran and looked like the usage counter was broken.

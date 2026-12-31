@@ -12,6 +12,12 @@ const {
   hasCloudConsent,
   settingsRequireCloudConsent
 } = require('./schemas');
+const {
+  DEFAULT_ANTHROPIC_MODEL,
+  DEFAULT_OPENAI_MODEL,
+  isOpenAiEndpoint,
+  replacementForRetired
+} = require('../../../shared/cloudModels');
 
 /**
  * @typedef {Object} AiSettings
@@ -28,13 +34,13 @@ function defaultAiSettings() {
       anthropic: {
         enabled: false,
         displayName: 'Anthropic Claude',
-        model: 'claude-opus-5-5'
+        model: DEFAULT_ANTHROPIC_MODEL
       },
       openaiCompatible: {
         enabled: false,
         displayName: 'OpenAI / Custom',
         baseUrl: 'https://api.openai.com/v1',
-        model: 'gpt-4o'
+        model: DEFAULT_OPENAI_MODEL
       }
     },
     routing: { default: 'local', perOperation: {}, perFolder: {} },
@@ -171,6 +177,14 @@ function sanitizeAiSettings(merged) {
     if (failed.has('baseUrl')) {
       out.enabled = false;
       disabledByRepair.add(name);
+    }
+    // Only at OpenAI itself: another service may keep serving the same name.
+    const replacement = replacementForRetired(out.model);
+    if (replacement && isOpenAiEndpoint(out.baseUrl)) {
+      issues.push(
+        `providers.${name}.model: OpenAI is shutting down ${out.model.trim()}, now ${replacement}`
+      );
+      out.model = replacement;
     }
     providers[name] = out;
   }

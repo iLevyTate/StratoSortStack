@@ -9,8 +9,39 @@ const {
 } = require('./_providerHelpers');
 const { isAllowedProviderBaseUrl } = require('../providerBaseUrl');
 const { openAiUserContent } = require('./visionContent');
+const { isOpenAiEndpoint } = require('../../../../shared/cloudModels');
 
 const DEFAULT_MAX_TOKENS = 4096;
+// OpenAI counts a model's thinking against the reply limit, so a model that
+// cannot skip it needs room beyond the answer or the answer comes back empty.
+const THINKING_ROOM_TOKENS = 8192;
+/** @type {Map<string, 'none' | 'low'>} the least thinking each model accepts */
+const LEAST_THINKING = new Map([
+  ['gpt-6-luna', 'none'],
+  ['gpt-6.1-terra', 'none'],
+  ['gpt-6.2-sol', 'low'],
+  ['gpt-6.3-astra', 'low']
+]);
+
+/**
+ * How to state the reply limit. OpenAI's current models reject `max_tokens`;
+ * the other services this provider talks to may know nothing else.
+ * @param {string} baseUrl
+ * @param {any} model
+ * @param {number} maxTokens
+ * @returns {Record<string, any>}
+ */
+function _replyLimit(baseUrl, model, maxTokens) {
+  if (!isOpenAiEndpoint(baseUrl)) return { max_tokens: maxTokens };
+  const thinking = LEAST_THINKING.get(model);
+  if (thinking === 'none') return { max_completion_tokens: maxTokens, reasoning_effort: 'none' };
+  // GPT-3.5 and GPT-4 models do not think.
+  if (/^gpt-[34]/.test(model)) return { max_completion_tokens: maxTokens };
+  return {
+    max_completion_tokens: maxTokens + THINKING_ROOM_TOKENS,
+    ...(thinking ? { reasoning_effort: thinking } : {})
+  };
+}
 // Abort an in-flight stream if no chunk arrives within this window.
 const STREAM_IDLE_TIMEOUT_MS = 60_000;
 
@@ -220,7 +251,7 @@ class OpenAICompatibleProvider {
       model: this._model,
       messages,
       stream: !!stream,
-      max_tokens: options.maxTokens || DEFAULT_MAX_TOKENS
+      ..._replyLimit(this._baseUrl, this._model, options.maxTokens || DEFAULT_MAX_TOKENS)
     };
     // Ask the server to emit a final usage chunk so streaming calls can be
     // cost-tracked. Without this, OpenAI streams emit no usage block and
@@ -320,7 +351,7 @@ class OpenAICompatibleProvider {
     if (truncated) {
       const err = new AIProviderError(
         'OUTPUT_TRUNCATED',
-        'Provider stopped because max_tokens was reached'
+        'Provider stopped because the reply limit was reached'
       );
       // Callers with a JSON-repair path can still salvage the partial output.
       err.partialText = text;
