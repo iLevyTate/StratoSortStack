@@ -105,6 +105,24 @@ describe('commercial compliance verification', () => {
 });
 
 describe('bundled renderer dependency closure', () => {
+  test('WebSocket clients in build and test tooling use the patched, inventoried ws', () => {
+    const { dependencies } = jest.requireActual('../docs/commercial-use-inventory.json');
+    const { closure } = resolveLockClosure(packageLock, ['jsdom', 'webpack-bundle-analyzer']);
+    const sockets = [...closure].filter((path) => path.endsWith('/ws'));
+    expect(sockets.length).toBeGreaterThan(0);
+    for (const path of sockets) {
+      const { version } = packageLock.packages[path];
+      expect(require('semver').gte(version, '8.23.4')).toBe(true);
+      expect(dependencies).toContainEqual(
+        expect.objectContaining({
+          packageName: path.slice('node_modules/'.length),
+          version,
+          lockfileDev: true
+        })
+      );
+    }
+  });
+
   // Synthetic v3 lockfile: `ui` is hoisted, `ui` needs a nested `shared@2`
   // while the root `shared@1` belongs to an unrelated dev tool, and `peer` is
   // an installed peer dependency.
