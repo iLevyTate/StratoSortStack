@@ -271,6 +271,27 @@ function findNameMatch(file, smartFolders, { useLabels = true } = {}) {
   return null;
 }
 
+/** @param {any} file */
+function isImageFile(file) {
+  const extension = String(file?.extension || path.extname(file?.name || file?.path || ''));
+  return getFileTypeCategory(extension.replace(/^\./, '').toLowerCase()) === 'Images';
+}
+
+/**
+ * True when the model that read the file can answer that no folder fits: a
+ * local text model marked labelsCanAbstain, or Claude for a document. Not every
+ * cloud provider, because a custom address can serve a model that always names
+ * a folder.
+ *
+ * @param {any} file
+ * @returns {boolean}
+ */
+function modelCanAbstain(file) {
+  const analysis = file?.analysis;
+  if (analysis?.provider === 'anthropic') return !isImageFile(file);
+  return labelsCanAbstain(analysis?.model);
+}
+
 /**
  * The analysis model's own label, when that label is evidence:
  * the model can answer "Uncategorized" (so naming a folder means something) and
@@ -282,7 +303,7 @@ function findNameMatch(file, smartFolders, { useLabels = true } = {}) {
  */
 function trustedLabel(file) {
   const analysis = file?.analysis && typeof file.analysis === 'object' ? file.analysis : {};
-  if (!labelsCanAbstain(analysis.model) || isFallbackAnalysis(analysis)) return null;
+  if (!modelCanAbstain(file) || isFallbackAnalysis(analysis)) return null;
   const label =
     analysis.categorySource === 'embedding_override'
       ? analysis.llmOriginalCategory
@@ -301,8 +322,7 @@ function trustedLabel(file) {
  */
 function findLabelPick(file, smartFolders) {
   if (file?.analysis?.categorySource === 'embedding_override') return null;
-  const extension = String(file?.extension || path.extname(file?.name || file?.path || ''));
-  if (getFileTypeCategory(extension.replace(/^\./, '').toLowerCase()) === 'Images') return null;
+  if (isImageFile(file)) return null;
   return findTrustedLabelFolder(trustedLabel(file), smartFolders);
 }
 
@@ -319,9 +339,8 @@ function tieBreakLabel(file) {
   const trusted = trustedLabel(file);
   if (trusted) return trusted;
   const analysis = file?.analysis && typeof file.analysis === 'object' ? file.analysis : {};
-  const extension = String(file?.extension || path.extname(file?.name || file?.path || ''));
   if ((analysis.model && !analysis.provider) || isFallbackAnalysis(analysis)) return null;
-  if (getFileTypeCategory(extension.replace(/^\./, '').toLowerCase()) !== 'Images') return null;
+  if (!isImageFile(file)) return null;
   const label =
     analysis.categorySource === 'embedding_override'
       ? analysis.llmOriginalCategory
@@ -602,6 +621,7 @@ function buildNameCandidate(nameMatch, file) {
 }
 
 module.exports = {
+  modelCanAbstain,
   CONFIDENT_CONTENT_SCORE,
   AMBIGUOUS_MARGIN,
   NAME_ONLY_MAX_CONFIDENCE,

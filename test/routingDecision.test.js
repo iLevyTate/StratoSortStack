@@ -386,6 +386,21 @@ describe('the analysis label agrees with the content', () => {
       expect(unranked.candidate.confidence).toBeLessThanOrEqual(NAME_ONLY_MAX_CONFIDENCE);
     });
 
+    // Claude is told it may answer that no folder fits, and does.
+    const claude = { category: 'Beta', model: 'claude-opus-5-5', provider: 'anthropic' };
+
+    test('when Claude read the document', () => {
+      const decision = pick(claude);
+      expect(decision.basis).toBe('ai_label');
+      expect(decision.candidate.folder).toBe('Beta');
+    });
+
+    test('not for an image Claude looked at, or a model behind another cloud address', () => {
+      expect(pick(claude, clearA(), { name: 'photo.jpg' }).basis).toBe('content_match');
+      expect(pick({ ...claude, provider: 'openaiCompatible' }).basis).toBe('content_match');
+      expect(pick({ ...claude, provider: undefined }).basis).toBe('content_match');
+    });
+
     test('and keeps the content explanation when the content says the same', () => {
       expect(pick({ category: 'Alpha', model: ABSTAINS }).basis).toBe('content_match');
     });

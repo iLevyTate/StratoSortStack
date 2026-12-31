@@ -70,12 +70,12 @@ const {
 const {
   NAME_ONLY_MAX_CONFIDENCE,
   decideRouting,
+  modelCanAbstain,
   needsTextCheck,
   CONFIDENT_CONTENT_SCORE,
   AMBIGUOUS_MARGIN,
   ROUTING_BASIS
 } = require('./routingDecision');
-const { labelsCanAbstain } = require('../../../shared/modelRegistry');
 
 const {
   calculateFolderFitScore,
@@ -991,7 +991,7 @@ class OrganizationSuggestionServiceCore {
       // Reuse stored chunk vectors for label agreement and for summary
       // matches that might be contradicted by the catch-all.
       const textMatches =
-        labelsCanAbstain(normalizedFile.analysis?.model) ||
+        modelCanAbstain(normalizedFile) ||
         semanticMatches.some((match) => needsTextCheck(match.score))
           ? await this.getTextFolderMatches(normalizedFile, smartFolders, smartFolderIndex)
           : [];
