@@ -178,6 +178,32 @@ describe('ChatPanel', () => {
     ).toBeInTheDocument();
   });
 
+  test('a notice shows with a document answer, other model text still does not', () => {
+    renderWithRedux(
+      <ChatPanel
+        {...createBaseProps({
+          messages: [
+            {
+              role: 'assistant',
+              text: '',
+              documentAnswer: [{ text: 'October is 125.75.', citations: [] }],
+              modelAnswer: [
+                { text: 'These files show different amounts.', notice: true },
+                { text: 'General background.' }
+              ],
+              followUps: [],
+              sources: []
+            }
+          ]
+        })}
+      />
+    );
+
+    expect(screen.getByText(/October is 125\.75\./)).toBeInTheDocument();
+    expect(screen.getByText(/These files show different amounts\./)).toBeInTheDocument();
+    expect(screen.queryByText(/General background/)).not.toBeInTheDocument();
+  });
+
   test('a reopened conversation shows the same answer as the live one, not the stored memory text', () => {
     // A saved assistant row keeps `text` as the prompt-memory string (document
     // and model items joined, plus a "[Referenced: ...]" line) next to the

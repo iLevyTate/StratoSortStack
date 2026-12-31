@@ -3881,6 +3881,7 @@ module.exports = {
   readTextFileWithEncoding,
   readTextFileHead,
   decodeTextBuffer,
+  sniffCsvDelimiter,
   chunkTextForAnalysis,
   cleanWhitespace,
   // Export timeout constants for callers who need custom timeouts

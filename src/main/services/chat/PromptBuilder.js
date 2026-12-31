@@ -92,6 +92,7 @@ function sourceRelevance(s) {
  *   responseMode?: string,
  *   intent?: Record<string, any>,
  *   strictScope?: boolean,
+ *   spreadsheetsLeftOut?: boolean,
  *   contradictions?: any[],
  *   effectiveContext?: number
  * }} args
@@ -104,6 +105,7 @@ function buildPrompt({
   responseMode = 'fast',
   intent = {},
   strictScope = false,
+  spreadsheetsLeftOut = false,
   contradictions = [],
   effectiveContext
 }) {
@@ -276,6 +278,21 @@ Correction constraints:
     ? `STRICT SCOPE ENFORCED: You must ONLY answer using the provided Document sources. If the answer is not in the documents, state "I cannot find this information in the selected documents." Do NOT use outside knowledge.`
     : `If no sources are provided, or they are clearly unrelated to the question, respond helpfully in 'modelAnswer': acknowledge you did not find matching documents and suggest what the user could try instead. Do NOT fabricate document-based claims.`;
 
+  // The number asked for may sit in a spreadsheet the model is not shown. A
+  // small model then gave a near match as the answer (November's bill for
+  // October) or made one up, so the rule against hedging gives way here.
+  const hedgingRule = spreadsheetsLeftOut
+    ? `Write in flowing prose. If the sources do not state the number asked for, say so in one plain sentence.`
+    : `Write in flowing prose. NEVER start with "The provided documents do not..." or similar hedging.`;
+  const numberRules = spreadsheetsLeftOut
+    ? `
+NUMBER CHECK (critical, comes before every other rule):
+- Some matching files are spreadsheets you cannot see. The number the user wants may be only in them.
+- Before you answer, find the number in the Document sources. It must be for the same item and the same month, year or period the user asked about.
+- If the sources only have it for another month or another item, or do not have it, leave 'documentAnswer' empty and write in 'modelAnswer': "I could not find that number in the files I could read."
+- Never give the number of another month or item as the answer. Never estimate, calculate or use general knowledge for a number.`
+    : '';
+
   const antiHallucinationRules = `
 GROUNDING (critical):
 - You may infer from document content when there is genuine semantic relation to the query. Do NOT invent arbitrary connections.
@@ -329,7 +346,7 @@ Rules:
 1. Answer the user's question directly and naturally — like a knowledgeable colleague, not a research report.
 2. Each source has a relevance percentage: semantic relevance, or for sources found only by keyword, a keyword-match percentage relative to the best keyword hit. Prioritize high-relevance sources; treat low-relevance ones (< 50%) as background context only.
 3. Use 'documentAnswer' for claims directly backed by sources. Place [doc-N] markers inline in your text immediately after the specific claim they support. Every factual claim from a document MUST have an inline citation. Only cite IDs that appear in the 'Document sources' list above (e.g. [doc-1], [doc-2]) — never invent, guess, or renumber IDs. IDs are stable per document and may not start at 1 or be contiguous; cite exactly the bracketed ID shown for each source.
-4. Write in flowing prose. NEVER start with "The provided documents do not..." or similar hedging.
+4. ${hedgingRule}
 5. ${strictInstruction}
 6. Weave document metadata (Project, Entity, Date, Type) into your answer naturally when it adds value.
 7. Be concise. One clear paragraph is better than multiple fragmented bullet sections.
@@ -341,6 +358,7 @@ ${correctionRules}
 ${comparisonRules}
 ${gapAnalysisRules}
 ${contradictionContext}
+${numberRules}
 `.trim();
 
   let extractScale = 1;
