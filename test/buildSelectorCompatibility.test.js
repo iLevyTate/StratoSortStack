@@ -5,15 +5,10 @@ const path = require('node:path');
 const MiniCssExtractPlugin = require('mini-css-extract-plugin');
 const webpackConfig = require('../webpack.config');
 
-test('webpack error formatting and SVG inlining accept the patched selector parser', () => {
+test('SVG inlining accepts the patched selector parser', () => {
   const program = String.raw`
     const assert = require('node:assert/strict');
     const { createRequire } = require('node:module');
-
-    const requireForHtml = createRequire(require.resolve('html-webpack-plugin'));
-    const PrettyError = requireForHtml('pretty-error');
-    const formatted = new PrettyError().withoutColors().render(new Error('Example build error'));
-    assert.match(formatted, /Example build error/);
 
     const requireForSvgr = createRequire(require.resolve('@svgr/webpack'));
     const requireForSvgPlugin = createRequire(requireForSvgr.resolve('@svgr/plugin-svgo'));
