@@ -264,3 +264,68 @@ describe('correct answers that must survive', () => {
     expect(shown(check(q, reply(text), src(lease, 'lease.pdf')))).toBe(text);
   });
 });
+
+describe('everyday answers that are right', () => {
+  const EXPENSES = [
+    {
+      name: 'expenses.csv',
+      extractedText: 'Columns: Category | Budget\nTaxes 6000\nCar insurance 95'
+    }
+  ];
+  const run = (q, text, file, name = 'file.pdf') =>
+    checkFigures(q, reply(text), src(file, name), EXPENSES);
+  test.each([
+    [
+      'How much tax did I pay in 2025?',
+      'It was $8,412.',
+      'Form 1040 Income Tax Return 2025\nTotal tax 8,412\nDate signed April 10, 2026'
+    ],
+    [
+      'How much is the 2027 membership?',
+      'It is $120.00.',
+      'Membership renewal 2027. Annual fee $120.00. Please pay by December 31, 2026.'
+    ],
+    ['How much did I pay in taxes?', 'You paid $8,412.00.', 'Form 1040\nTotal tax $8,412.00'],
+    [
+      'What is the minimum payment on my card?',
+      'It is $35.00.',
+      'Card statement\nMinimum payment due $35.00\nNew balance $812.44'
+    ]
+  ])('%s', (q, text, file) => {
+    expect(shown(run(q, text, file))).toBe(text);
+  });
+  test('a year the file does not cover is still refused', () => {
+    const file = 'Form 1040 Income Tax Return 2025\nTotal tax 8,412\nDate signed April 10, 2026';
+    expect(shown(run('How much tax did I pay in 2023?', 'It was $8,412.', file))).not.toContain(
+      '8,412'
+    );
+  });
+  test('a count of listed things is kept with a caution', () => {
+    const text = '4 people attended: Dana, Kim, Al and Jo.';
+    const result = run(
+      'How many people attended the kickoff meeting?',
+      text,
+      'Kickoff meeting. Attendees: Dana, Kim, Al, Jo.'
+    );
+    expect(shown(result)).toContain(text);
+    expect(shown(result)).toContain('This count is not written in the files. Check it.');
+  });
+  test('the dearest item is kept, but the file does not say it is', () => {
+    const result = run(
+      'How much is the most expensive item on the receipt?',
+      'The lamp, $89.99.',
+      'Receipt\nCable $12.00\nLamp $89.99'
+    );
+    expect(shown(result)).toContain('$89.99');
+    expect(shown(result)).toContain('does not say which amount');
+  });
+  test('another kind of insurance gets a caution', () => {
+    const result = run(
+      'How much is my car insurance?',
+      'It is $1,240.00.',
+      'Homeowners insurance policy\nAnnual premium $1,240.00',
+      'home.pdf'
+    );
+    expect(shown(result)).toContain('home.pdf does not mention "car".');
+  });
+});

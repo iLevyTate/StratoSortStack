@@ -43,13 +43,19 @@ function operationFor(text) {
 }
 
 const MONEY_NOUN =
-  /^(bill|rent|salary|fee|payment|tax|taxe|cost|price|balance|income|expense|premium|deposit|spend|pay|owe|total)$/;
+  /^(bill|rent|salary|fee|payment|tax|amount|cost|price|balance|income|expense|premium|deposit|spend|pay|owe|total)$/;
 const FIGURE_NOUN =
   /\b(value|number of|clicks?|impressions?|revenue|sales|count|amounts?|price|profit|costs?|units|balance|score|quantity)\b/;
 // "What is my gas bill?" asks for a figure. "What is the due date of my gas
 // bill?" does not.
+const NOT_A_FIGURE = [
+  /^(write|draft|list|search|open|translate|rewrite|tell me about|any files)\b/,
+  /\b(sales|prices?|tax(es)?|expenses?|costs?|count|rent|bills?|payments?|income) (team|reps?|manager|department|list|deck|strategy|agreements?|contracts?|documents?|files?|forms?|categor(y|ies)|polic(y|ies)|methods?|process)\b/,
+  // Priority 1 is the top priority: the largest number is the wrong answer.
+  /\b(priority|priorities|rank|ranking)\b/
+];
 const MY_FIGURE =
-  /^(whats?|what (is|was|were|are)|is|was|were|are)? ?(my|our)\b(?!.*\b(date|day|number|name|address|terms|status|about)\b)/;
+  /^(whats? |what ((is|was|were) )?|(is|was|were|are) |(?=.* (in|for) ))(my|our)\b(?!.*\b(date|day|number|name|address|terms|status|about)\b)/;
 
 /**
  * Whether a question wants a figure that a spreadsheet may hold.
@@ -62,7 +68,7 @@ const MY_FIGURE =
  */
 function questionKind(query, files) {
   const question = words(query).replace(
-    /^((please|can you|could you|would you|will you|tell me|show me|give me|what is|what was) )+(?=.*\b(my|our)\b)/,
+    /^((please|can you|could you|would you|will you|tell me|show me|give me) )+(?=.*\b(my|our)\b)/,
     ''
   );
   const operation = operationFor(question);
@@ -75,6 +81,7 @@ function questionKind(query, files) {
     return 'chat';
   }
   if (/\bhow (much|many)\b/.test(question)) return 'strict';
+  if (NOT_A_FIGURE.some((pattern) => pattern.test(question))) return 'chat';
   const asked = tokens(query);
   const money = asked.some((t) => MONEY_NOUN.test(t));
   const mine = money && MY_FIGURE.test(question);
@@ -95,10 +102,17 @@ function questionKind(query, files) {
   const shares = files.some(
     (file) =>
       !file.extractedText ||
+      // "What did I spend in total?" could be about any of them.
+      !itemWords(asked).length ||
       tokens(file.name + ' ' + file.extractedText).some((t) => subjects.has(t))
   );
   if (!shares) return 'chat';
-  if (operation !== 'lookup' || FIGURE_NOUN.test(question) || mine) return 'strict';
+  if (operation !== 'lookup' || mine) return 'strict';
+  // "Which documents are related to sales?" only mentions a figure.
+  const asksForIt =
+    /^what(s| is| are| was| were)\b/.test(question) ||
+    !/\b(sales|price|count|value|documents?|files?)\b/.test(question);
+  if (FIGURE_NOUN.test(question) && asksForIt) return 'strict';
   return /^whats?\b/.test(question) && money ? 'try' : 'chat';
 }
 
@@ -121,16 +135,42 @@ function take(list, phrase) {
   return at < 0 ? null : [...list.slice(0, at), ...list.slice(at + phrase.length)];
 }
 
+const SLASHED_DATE = /^(\d{1,2})[/.](\d{1,2})[/.]((?:19|20)\d\d)$/;
+
 /**
- * The month a row stands for: October, Oct 2026, Oct-26, 2026-10, 2026-10-01.
- * @param {string} text
+ * Which part of the slashed dates in a column is the month, or 0 when no
+ * date in it has a part above 12 to tell.
+ * @param {string[]} texts
  */
-function monthLabel(text) {
+function monthPartOf(texts) {
+  const dates = texts.map((text) => SLASHED_DATE.exec(text.trim())).filter((d) => d !== null);
+  const second = dates.some((d) => Number(d[2]) > 12);
+  const first = dates.some((d) => Number(d[1]) > 12);
+  return first === second ? 0 : second ? 1 : 2;
+}
+
+/**
+ * The month a row stands for: October, Oct 2026, Oct-26, 2026-10, 2026-10-01,
+ * Oct 14, 2026. 10/14/2026 counts when the column shows which part is the day.
+ * @param {string} text
+ * @param {number} [monthPart] - 1 or 2: the part of a slashed date with the month
+ */
+function monthLabel(text, monthPart = 0) {
   const value = text.trim().toLowerCase();
   const named = /^([a-z]{3,9})\.?(?:[\s\-/,']+(\d{4}|\d{2}))?$/.exec(value);
   if (named && monthNumber(named[1])) {
     const year = named[2]?.length === 2 ? '20' + named[2] : named[2] || '';
     return { month: monthNumber(named[1]), year, day: false };
+  }
+  const full =
+    /^([a-z]{3,9})\.? \d{1,2},? ((?:19|20)\d\d)$/.exec(value) ||
+    /^\d{1,2} ([a-z]{3,9})\.?,? ((?:19|20)\d\d)$/.exec(value);
+  if (full && monthNumber(full[1])) {
+    return { month: monthNumber(full[1]), year: full[2], day: true };
+  }
+  const slashed = SLASHED_DATE.exec(value);
+  if (slashed && monthPart) {
+    return { month: Number(slashed[monthPart]), year: slashed[3], day: true };
   }
   const iso = /^((?:19|20)\d\d)-(0[1-9]|1[0-2])(-\d\d)?$/.exec(value);
   return iso ? { month: Number(iso[2]), year: iso[1], day: Boolean(iso[3]) } : null;
@@ -141,9 +181,9 @@ function monthLabel(text) {
 const NEUTRAL = new Set(
   (
     'a all an across and are as at calculate can did do does find for from get gets give got ' +
-    'had has have how i in is it many me much my of on our please received s search sheet sheets ' +
+    'had has have how i in is it many me much my of on our please s search sheet sheets ' +
     'show spreadsheet spreadsheets the these to value values was we were what whats which with ' +
-    'workbook workbooks you your exports export console earned sold number tell csv excel'
+    'workbook workbooks you your exports export console number tell csv excel'
   )
     .split(' ')
     .map(fold)
@@ -273,12 +313,16 @@ function answerFromTable(table, source, query) {
         (c) => c.kind !== 'blank' && /(^|\D)(19|20)\d\d(\D|$)/.test(c.shown) && c.kind === 'text'
       ) || row.some((c, i) => c.kind === 'number' && columns[i].key.includes('year'))
   );
+  // Units in stock are not units sold, and an invoice is not money received.
+  const movement = /\b(sold|sales?|received|earned|clicks?|impressions?|views?|visits?)\b/;
+  const context = statusHeading ? '' : words([chosen.name, table.sheet, file].join(' '));
   const saidWords = said.split(' ');
   /** @param {string} word */
   const accounted = (word) =>
     NEUTRAL.has(word) ||
     operationFor(word) !== 'lookup' ||
     (PAYMENT.has(word) && !statusHeading) ||
+    (/^(sold|received|earned)$/.test(word) && movement.test(context)) ||
     (fileYears.size === 1 && fileYears.has(word) && !rowsHaveYears) ||
     Boolean(
       chosen.implied &&
@@ -297,6 +341,14 @@ function answerFromTable(table, source, query) {
     if (!rest.every(accounted)) return none;
     if (IDENTIFIER.test(table.rows[0][chosen.index].shown.trim())) return none;
     if (operation === 'sum' && LEVEL.test(words(chosen.name))) return none;
+    const quantity = numbers.some((c) => /\b(qty|quantity|units?|hours)\b/.test(words(c.name)));
+    if (
+      /^(sum|average)$/.test(operation) &&
+      quantity &&
+      /^(unit )?(cost|value)s?$/.test(words(chosen.name))
+    ) {
+      return none;
+    }
   }
 
   const labels = data.map((row) => (group ? row[group.index] : null));
@@ -329,9 +381,10 @@ function answerFromTable(table, source, query) {
   if (operation === 'lookup') {
     const lastLabel = labels.reduce((at, label, i) => (label?.kind === 'blank' ? at : i), -1);
     if (labels.some((label, i) => isTotal(label) && i !== lastLabel)) return none;
+    const monthPart = monthPartOf(labels.map((label) => label?.shown || ''));
     const months = labels
       .filter((label) => label && label.kind !== 'blank' && !isTotal(label))
-      .map((label) => monthLabel(label?.shown || ''));
+      .map((label) => monthLabel(label?.shown || '', monthPart));
     const monthly = months.length > 0 && months.every(Boolean);
     if (monthly) {
       const keys = new Set(months.map((m) => m?.year + '-' + m?.month));
@@ -346,7 +399,7 @@ function answerFromTable(table, source, query) {
     const hits = [];
     for (const [i, label] of labels.entries()) {
       if (!label || label.kind === 'blank' || isTotal(label)) continue;
-      const month = monthly ? monthLabel(label.shown) : null;
+      const month = monthly ? monthLabel(label.shown, monthPart) : null;
       let left;
       if (month) {
         const same = askedMonths.length === 1 && askedMonths[0] === 'm' + month.month;
@@ -364,6 +417,10 @@ function answerFromTable(table, source, query) {
   // "Which region had the most sales?" needs a sum per region first.
   const titles = labels.filter((l) => l && l.kind !== 'blank').map((l) => words(l?.shown));
   if (groups.length && new Set(titles).size !== titles.length) return declined;
+  // Q1 repeats January to March.
+  if (titles.some((t) => /^(q[1-4]|h[12]|ytd)\b/.test(t)) && titles.some((t) => monthLabel(t))) {
+    return declined;
+  }
   const mixedCurrency = columns.some((c) => {
     const codes = new Set(data.map((row) => row[c.index].shown.trim()).filter(Boolean));
     return codes.size > 1 && [...codes].every((code) => /^[A-Z]{3}$/.test(code));

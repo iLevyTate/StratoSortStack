@@ -98,7 +98,7 @@ test('preserves offset coordinates, reordered headings, zero counts, ties and st
     ]);
   const file = path.join(directory, 'offset.xlsx');
   await book.toFileAsync(file);
-  const result = await answerSpreadsheetQuestion('Which item sold the most units?', [
+  const result = await answerSpreadsheetQuestion('Which item has the most units?', [
     { ...source, path: file, name: 'offset.xlsx', fileId: getCanonicalFileId(file) }
   ]);
   expect(result.documentAnswer.map((x) => x.text)).toEqual([

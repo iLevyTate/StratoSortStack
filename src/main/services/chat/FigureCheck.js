@@ -214,6 +214,7 @@ function readQuestion(query) {
   const said = words(query);
   /** @type {RegExp | null} */
   let summary = null;
+  let superlative = false;
   if (/\b(total|sum|combined|altogether)\b/.test(said)) {
     // "The invoice total" is one amount. "The total of my bills" is not.
     if (/\b(bills|expenses|costs|payments|invoices|all)\b/.test(said)) {
@@ -222,8 +223,10 @@ function readQuestion(query) {
   } else if (/\b(average|avg|mean)\b/.test(said)) summary = /\b(average|mean)\b/i;
   else if (/\b(highest|largest|biggest|max|maximum|most)\b/.test(said)) {
     summary = /\b(highest|largest|maximum|most|top)\b/i;
+    superlative = true;
   } else if (/\b(lowest|smallest|min|minimum|least|fewest)\b/.test(said)) {
     summary = /\b(lowest|smallest|minimum|least)\b/i;
+    superlative = true;
   }
   return {
     month: months.length === 1 ? months[0] : 0,
@@ -233,7 +236,8 @@ function readQuestion(query) {
     items: itemWords(list),
     nouns: list.filter((t) => /^(bill|fee|balance|payment|charge|total|price)$/.test(t)),
     counts: /\bhow many\b/.test(said),
-    summary
+    summary,
+    superlative
   };
 }
 /** @typedef {ReturnType<typeof readQuestion>} Question */
@@ -268,7 +272,14 @@ function periodOf(source, asked) {
   if (!asked.month && !asked.year) return asked.relative ? 'unclear' : 'ok';
   const text = evidence(source);
   const all = monthsIn(text);
-  if (asked.year && all.some((m) => m.year) && !all.some((m) => m.year === asked.year)) {
+  /** @type {string[]} */
+  const years = text.match(/(?<![\d.,$])(19|20)\d\d(?![\d]|[.,]\d)/g) || [];
+  if (asked.year && !asked.month) {
+    // A 2025 tax return is signed in 2026: the year named first is its own.
+    if (years[0] === asked.year) return 'ok';
+    if (years.includes(asked.year)) return 'unclear';
+  }
+  if (asked.year && years.length && !years.includes(asked.year)) {
     return RECURRING.test(text) ? 'unclear' : 'other';
   }
   const headings = text
@@ -455,14 +466,20 @@ function checkFigures(query, reply, sources, leftOut = []) {
   const asked = readQuestion(query);
   const options = { names: sources.map((s) => s.name), counts: asked.counts };
   const given = new Set(amountsIn(query, { counts: true }).map(canonical));
+  /** @param {string} item */
+  const leftOutNames = (item) => leftOut.some((s) => names(evidence(s) + ' ' + s.name, item));
   const files = sources.map((source) => {
     const text = asked.counts ? digitsForWords(evidence(source)) : evidence(source);
-    const lines = text.split(LINES).filter(
-      // "Total amount due" is the total of one bill, not of several.
+    const every = text.split(LINES);
+    // "Total amount due" is the total of one bill, not of several.
+    const summaries = every.filter(
       (/** @type {string} */ line) =>
-        !asked.summary ||
-        (asked.summary.test(line) && !/\b(due|payable|invoice total)\b/i.test(line))
+        asked.summary?.test(line) &&
+        (asked.superlative || !/\b(due|payable|invoice total)\b/i.test(line))
     );
+    // A receipt does not say which item is the dearest: caution, not removal.
+    const unranked = asked.superlative && !summaries.length;
+    const lines = asked.summary && !unranked ? summaries : every;
     /** @type {Map<string, string[]>} */
     const amounts = new Map();
     /** @type {Set<string>} */
@@ -486,13 +503,16 @@ function checkFigures(query, reply, sources, leftOut = []) {
       amounts,
       money,
       period: periodOf(source, asked),
+      unranked,
+      // "Car" in "car insurance" matters when a left-out sheet has it.
+      missing: asked.items.find(
+        (item) => !names(text + ' ' + source.name, item) && leftOutNames(item)
+      ),
       namesItem:
         !asked.items.length || asked.items.some((item) => names(text + ' ' + source.name, item))
     };
   });
-  const elsewhere = leftOut.some((s) =>
-    asked.items.some((item) => names(evidence(s) + ' ' + s.name, item))
-  );
+  const elsewhere = asked.items.some(leftOutNames);
   /** @type {Set<string>} */
   const cautions = new Set();
   let removed = false;
@@ -537,16 +557,26 @@ function checkFigures(query, reply, sources, leftOut = []) {
             (f.namesItem || !elsewhere || (month > 0 && f.period === 'ok'))
         );
       if (!holders.length) {
+        // A count of names in a file is not printed in it.
+        const counted = asked.counts && !isMoney(amount.text) && Number(key) < 100;
+        if (counted && !elsewhere && !pool.some((f) => f.amounts.has(key))) {
+          notes.push('This count is not written in the files. Check it.');
+          continue;
+        }
         removed = true;
         return false;
       }
       const sure = asked.months.length < 2 || month > 0;
-      if (sure && holders.some((f) => f.period === 'ok' && f.namesItem)) continue;
       const [file] = holders;
+      if (file.unranked) {
+        notes.push(`${file.name} does not say which amount is the highest or lowest. Check it.`);
+      }
+      if (sure && holders.some((f) => f.period === 'ok' && f.namesItem && !f.missing)) continue;
+      const missing = file.missing || (file.namesItem ? '' : asked.items[0]);
       notes.push(
-        file.namesItem
-          ? `I could not confirm that this amount is for ${askedPeriod(asked)}. Check ${file.name}.`
-          : `${file.name} does not mention "${asked.items[0]}". Check that this is the right amount.`
+        missing
+          ? `${file.name} does not mention "${missing}". Check that this is the right amount.`
+          : `I could not confirm that this amount is for ${askedPeriod(asked)}. Check ${file.name}.`
       );
     }
     for (const note of notes) cautions.add(note);

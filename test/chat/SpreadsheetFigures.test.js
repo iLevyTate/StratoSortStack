@@ -377,3 +377,101 @@ describe('totals and rankings are declined when they could mislead', () => {
     expect(await answerSpreadsheetQuestion('What are the top risks?', [file])).toBeNull();
   });
 });
+
+describe('everyday questions, with the indexed text the app has', () => {
+  const indexed = async (name, content) => ({
+    ...(await text(name, content)),
+    extractedText: 'Columns: ' + content
+  });
+  const SPENDING =
+    'Date,Description,Amount\n2026-11-02,Rent,1500.00\n2026-11-05,Groceries,120.50\n';
+  test.each([
+    ['What is the total amount?', '1620.50'],
+    ['What is the largest amount?', '1500.00'],
+    ['What is the average amount?', '810.25']
+  ])('%s', async (question, figure) => {
+    expect((await answers(question, [await indexed('nov.csv', SPENDING)]))[0]).toContain(figure);
+  });
+  test('a total without a named column is not left to the model', async () => {
+    const file = await indexed('nov.csv', SPENDING);
+    expect(
+      (await answerSpreadsheetQuestion('What did I spend in total?', [file])).documentAnswer
+    ).toEqual([]);
+  });
+
+  test.each([
+    [
+      'stock is not sales',
+      'inventory.csv',
+      'Product,Units,Price\nMug,100,12.50\nPlate,50,8.00\n',
+      'How many units of Mug were sold?'
+    ],
+    [
+      'unpaid is not received',
+      'invoices.csv',
+      'Client,Status,Amount\nAcme,Paid,1200.00\nBeta,Unpaid,800.00\n',
+      'How much is the total amount I have received?'
+    ],
+    [
+      'unit costs do not add up to a cost',
+      'stock.csv',
+      'Item,Quantity,Cost\nMug,100,4.50\nPlate,50,3.00\n',
+      'What is the total cost?'
+    ],
+    [
+      'quarters repeat the months',
+      'q.csv',
+      'Month,Sales\nJan,100\nFeb,200\nQ1,300\n',
+      'What are my total sales?'
+    ],
+    [
+      'a quarter is not a month',
+      'q.csv',
+      'Month,Sales\nJan,100\nFeb,200\nQ1,300\n',
+      'What was the highest sales?'
+    ]
+  ])('%s', async (_, name, content, question) => {
+    expect(await answers(question, [await indexed(name, content)])).toEqual([]);
+  });
+
+  test.each(['10/14/2026|11/14/2026', '"Oct 14, 2026"|"Nov 14, 2026"', '14 Oct 2026|14 Nov 2026'])(
+    'finds October in rows dated %s',
+    async (dates) => {
+      const [first, second] = dates.split('|');
+      const file = await indexed('d.csv', `Date,Electric bill\n${first},125.75\n${second},97.00\n`);
+      expect((await answers('How much was my electric bill in October?', [file]))[0]).toContain(
+        '125.75'
+      );
+    }
+  );
+  test('does not guess whether 10/11/2026 is in October', async () => {
+    const file = await indexed(
+      'd.csv',
+      'Date,Electric bill\n10/11/2026,125.75\n11/11/2026,97.00\n'
+    );
+    expect(await answers('How much was my electric bill in October?', [file])).toEqual([]);
+  });
+
+  test.each([
+    'What are my top priorities?',
+    'Which task has the highest priority?',
+    'Which sales reps are in the Boston office?',
+    'Write an email to the sales team about the new office',
+    'List the people on the sales team',
+    'Tell me about sales',
+    'Which documents are related to sales?',
+    'Show me files about sales',
+    'What is in the price list?',
+    'What are my expense categories?',
+    'What are my tax documents?',
+    'my expenses'
+  ])('stays an ordinary chat question: %s', async (question) => {
+    const files = [
+      await indexed('tasks.csv', 'Task,Owner,Priority\nMigrate,Kim,1\nTax prep,Al,3\n'),
+      await indexed('contacts.csv', 'Name,Department,Office,Extension\nDana,Sales,Boston,12\n'),
+      await indexed('prices.csv', 'Item,Price\nMug,12.50\n'),
+      await indexed('expenses.csv', 'Expense,Category,Amount\nTax,Tax documents,40\n')
+    ];
+    expect(await answerSpreadsheetQuestion(question, files)).toBeNull();
+  });
+});

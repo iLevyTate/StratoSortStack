@@ -19,7 +19,8 @@ const FORMS = {
   annual: 'year',
   annually: 'year',
   paid: 'pay',
-  spent: 'spend'
+  spent: 'spend',
+  taxes: 'tax'
 };
 
 /** @param {unknown} value */
