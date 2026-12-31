@@ -42,6 +42,19 @@ describe('PromptBuilder', () => {
     expect(prompt).toMatch(/<doc-[0-9a-f]{16}>/);
   });
 
+  test('asks for "not found" over a near match only when spreadsheets were left out', () => {
+    const args = { query: 'How much was it in October?', history: '', sources: [source('doc-1')] };
+    const usual = buildPrompt(args).prompt;
+    const { prompt } = buildPrompt({ ...args, spreadsheetsLeftOut: true });
+
+    expect(usual).toContain('NEVER start with "The provided documents do not..."');
+    expect(usual).not.toContain('NUMBER CHECK');
+    // The usual rule against hedging pushes a small model to answer anyway.
+    expect(prompt).not.toContain('NEVER start with');
+    expect(prompt).toContain('NUMBER CHECK');
+    expect(prompt).toMatch(/same item and the same month/);
+  });
+
   test('drops lowest-ranked sources before exceeding MAX_PROMPT_CHARS', () => {
     const bulky = 'x'.repeat(8000);
     const { prompt } = buildPrompt({

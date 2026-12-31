@@ -407,3 +407,91 @@ describe('findLearnedCorrection review follow-ups', () => {
     });
   });
 });
+
+describe('findLearnedCorrection weighs files left in place', () => {
+  const {
+    findLearnedCorrection
+  } = require('../src/main/services/organization/feedbackMemoryUtils');
+
+  const smartFolders = [
+    { id: 'inv', name: 'Invoices', path: '/sf/Invoices' },
+    { id: 'rec', name: 'Receipts', path: '/sf/Receipts' }
+  ];
+  const day = (n) => Date.UTC(2026, 0, n);
+
+  /** Files moved from Invoices to Receipts, one a day from `from`. */
+  const moved = (count, from) =>
+    Array.from({ length: count }, (_, i) => ({
+      source: 'feedback_reject',
+      targetFolder: 'Invoices',
+      filePath: `/sf/Receipts/moved-${from + i}.pdf`,
+      createdAt: new Date(day(from + i)).toISOString(),
+      correction: { extension: 'pdf', category: 'invoices', correctFolder: 'Receipts' }
+    }));
+  /** Files left in Invoices, one a day from `from`. */
+  const kept = (count, from) =>
+    Array.from({ length: count }, (_, i) => ({
+      name: `kept-${from + i}.pdf`,
+      timestamp: day(from + i)
+    }));
+  const find = (memories, keptFiles) =>
+    findLearnedCorrection({
+      memories,
+      keptFiles,
+      extension: 'pdf',
+      category: 'invoices',
+      fromFolder: 'Invoices',
+      smartFolders
+    });
+
+  test('no correction is learned when more files stayed than moved', () => {
+    expect(find(moved(3, 10), kept(4, 1))).toBeNull();
+  });
+
+  test('a tie leaves the folder alone', () => {
+    expect(find(moved(3, 10), kept(3, 1))).toBeNull();
+  });
+
+  test('more moved than kept is a learned correction', () => {
+    expect(find(moved(3, 10), kept(2, 1))).toEqual({ folder: smartFolders[1], files: 3 });
+  });
+
+  test('a long habit stops counting once the latest files went elsewhere', () => {
+    expect(find(moved(5, 100), kept(50, 1))).toBeNull();
+    expect(find(moved(6, 100), kept(50, 1))).toEqual({ folder: smartFolders[1], files: 6 });
+  });
+
+  test('keeping files again after correcting them ends the learned correction', () => {
+    expect(find(moved(8, 1), kept(5, 50))).toBeNull();
+  });
+
+  test('one kept file reported twice counts once', () => {
+    const [file] = kept(1, 1);
+    expect(find(moved(2, 10), [file, { ...file, timestamp: day(2) }])).toEqual({
+      folder: smartFolders[1],
+      files: 2
+    });
+  });
+
+  test('a file placed in the folder and then corrected is not a kept file', () => {
+    const corrected = moved(2, 10);
+    const placedFirst = [
+      { name: 'moved-10.pdf', timestamp: day(9) },
+      { name: 'moved-11.pdf', timestamp: day(9) }
+    ];
+    expect(find(corrected, placedFirst)).toEqual({ folder: smartFolders[1], files: 2 });
+  });
+
+  test('damaged history rows are ignored', () => {
+    const damaged = [null, {}, { name: 5, timestamp: day(50) }, { name: '', timestamp: day(51) }];
+    expect(find(moved(2, 10), damaged)).toEqual({ folder: smartFolders[1], files: 2 });
+  });
+
+  test('entries without a readable date still count, as the oldest', () => {
+    const undated = moved(6, 1).map((memory) => ({ ...memory, createdAt: 'not a date' }));
+    const undatedKept = kept(5, 1).map(({ name }) => ({ name }));
+    expect(find(undated, [])).toEqual({ folder: smartFolders[1], files: 6 });
+    expect(find(moved(6, 1), undatedKept)).toEqual({ folder: smartFolders[1], files: 6 });
+    expect(find(undated, kept(5, 1))).toBeNull();
+  });
+});

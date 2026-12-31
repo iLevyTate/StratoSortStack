@@ -7,6 +7,7 @@
  */
 
 const fs = require('fs');
+const crypto = require('crypto');
 const zlib = require('zlib');
 const tar = require('tar');
 
@@ -662,8 +663,16 @@ describe('describeArchive - adversarial inputs', () => {
   });
 
   test('reports a decompression-ratio abort as a truncated listing, not damage', async () => {
-    const body = Buffer.alloc(1024 * 1024);
-    const raw = Buffer.concat([tarHeader('zeros.bin', body.length), body, Buffer.alloc(1024)]);
+    // The incompressible first file keeps the ratio low until the names are read.
+    const notes = crypto.randomBytes(16 * 512);
+    const zeros = Buffer.alloc(4 * 1024 * 1024);
+    const raw = Buffer.concat([
+      tarHeader('notes.bin', notes.length),
+      notes,
+      tarHeader('zeros.bin', zeros.length),
+      zeros,
+      Buffer.alloc(1024)
+    ]);
     const file = writeFixture('bomb.tgz', zlib.gzipSync(raw, { level: 9 }));
 
     const { value, elapsedMs } = await timed(() =>
@@ -672,11 +681,24 @@ describe('describeArchive - adversarial inputs', () => {
 
     expect(elapsedMs).toBeLessThan(2000);
     expect(value.format).toBe('tgz');
-    expect(value.entryNames).toEqual(['zeros.bin']);
+    expect(value.entryNames).toEqual(['notes.bin', 'zeros.bin']);
     expect(value.totalEntries).toBeNull();
     expect(value.truncated).toBe(true);
-    expect(value.summary).toBe('tar.gz archive with 1+ entries (first 1 listed)');
+    expect(value.summary).toBe('tar.gz archive with 2+ entries (first 2 listed)');
     expect(logger.debug).toHaveBeenCalled();
+  });
+
+  test('gives no listing when the ratio limit is hit before the first name', async () => {
+    const zeros = Buffer.alloc(1024 * 1024);
+    const raw = Buffer.concat([tarHeader('zeros.bin', zeros.length), zeros, Buffer.alloc(1024)]);
+    const file = writeFixture('bomb-first.tgz', zlib.gzipSync(raw, { level: 9 }));
+
+    const { value, elapsedMs } = await timed(() =>
+      describeArchive(file, { maxDecompressionRatio: 100 })
+    );
+
+    expect(elapsedMs).toBeLessThan(2000);
+    expect(value).toBeNull();
   });
 
   test('settles promptly on a gzip stream cut mid-archive', async () => {

@@ -1805,4 +1805,78 @@ describe('Image Analysis Behavior', () => {
       expect(result.category).toBe('Household');
     });
   });
+
+  describe('the vision model is refused while another model holds the memory', () => {
+    // As it arrives through LlamaResilience, which keeps the message only.
+    const refusal = () =>
+      new Error(
+        'Llama operation failed: Cannot start the vision runtime (single): memory budget ' +
+          'exceeded while text stay in use (text model is pinned by an active operation)'
+      );
+    const analyzeText = () => require('../src/main/analysis/documentLlm').analyzeTextWithLlama;
+    const described = {
+      response: JSON.stringify({ category: 'Photos', keywords: ['beach'], confidence: 88 })
+    };
+
+    beforeEach(() => {
+      const { recognizeIfAvailable } = require('../src/main/utils/tesseractUtils');
+      recognizeIfAvailable.mockResolvedValue({
+        success: true,
+        text: 'Handheld radio, forty hours of battery life'
+      });
+      analyzeText().mockClear();
+    });
+
+    afterEach(() => {
+      const { recognizeIfAvailable } = require('../src/main/utils/tesseractUtils');
+      recognizeIfAvailable.mockResolvedValue({ success: false, text: '' });
+    });
+
+    test('the image is left for a retry, not guessed from its text', async () => {
+      mockLlamaService.analyzeImage.mockRejectedValue(refusal());
+
+      await expect(
+        analyzeImageFile('/path/to/render.jpg', [{ name: 'Photos' }])
+      ).rejects.toMatchObject({ code: 'MODEL_MEMORY_BUDGET_EXCEEDED' });
+      expect(analyzeText()).not.toHaveBeenCalled();
+      expect(mockCacheInstance.set).not.toHaveBeenCalled();
+    });
+
+    test('the error says what to do and is still recognized as a busy model', async () => {
+      const { isMemoryBudgetExceeded } = require('../src/shared/analysisProvenance');
+      mockLlamaService.analyzeImage.mockRejectedValue(refusal());
+
+      const error = await analyzeImageFile('/path/to/render.jpg', []).catch((e) => e);
+      expect(error.message).toMatch(/busy with another task.*analyze it again/i);
+      expect(isMemoryBudgetExceeded(error)).toBe(true);
+    });
+
+    test('a refusal on the internal retry is left for a retry too', async () => {
+      mockLlamaService.analyzeImage
+        .mockRejectedValueOnce(new Error('unexpected engine fault'))
+        .mockRejectedValue(refusal());
+
+      await expect(analyzeImageFile('/path/to/render.jpg', [])).rejects.toMatchObject({
+        code: 'MODEL_MEMORY_BUDGET_EXCEEDED'
+      });
+      expect(analyzeText()).not.toHaveBeenCalled();
+    });
+
+    test('the retry reads the image once the memory is free', async () => {
+      mockLlamaService.analyzeImage.mockRejectedValueOnce(refusal()).mockResolvedValue(described);
+
+      await expect(analyzeImageFile('/path/to/render.jpg', [{ name: 'Photos' }])).rejects.toThrow();
+      const result = await analyzeImageFile('/path/to/render.jpg', [{ name: 'Photos' }]);
+      expect(result.category).toBe('Photos');
+      expect(result.isFallback).toBeFalsy();
+    });
+
+    test('a vision model that is not installed still falls back to the text', async () => {
+      mockLlamaService.analyzeImage.mockRejectedValue(new Error('Vision model not found: x.gguf'));
+
+      const result = await analyzeImageFile('/path/to/render.jpg', []);
+      expect(analyzeText()).toHaveBeenCalled();
+      expect(result.category).toBe('General');
+    });
+  });
 });

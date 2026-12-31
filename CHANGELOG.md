@@ -31,6 +31,25 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- **Chat reads amounts from your spreadsheets instead of guessing them.** "How much was my electric
+  bill in October?" is answered from the matching cell of an Excel (.xlsx), CSV or TSV file, with
+  the file and cell shown. When a bill covers the same month, chat quotes it too and says if the
+  amounts differ.
+- When no cell matches, chat answers from your other files and removes any amount those files do not
+  support. If it cannot tell which month an amount is for, it says so.
+- Spreadsheet values from these answers are not repeated in the conversation sent to a cloud
+  provider.
+- Chat no longer shows raw code when a small model returns a badly formed reply.
+- **A few corrections no longer outvote the files you leave in place.** Moving two files of the same
+  type and label out of a Smart Folder made StratoSort suggest the other folder for every later file
+  like them, even when you kept most such files where they were. It now compares both across your
+  ten most recent choices for that type, label and folder, and learns the correction only when more
+  files moved than stayed.
+- **An image is no longer guessed from its text while the AI is busy.** On a PC with room for one AI
+  model at a time, a chat or search answer could keep the image model from starting. StratoSort then
+  filed the picture from the few words in it, as if it had looked at it. It now waits up to 45
+  seconds for the other task and tries again. If the image model still cannot start, the file stays
+  where it is, with a message saying to analyze it again.
 - **Images are filed by what they show, not by your folder descriptions.** The local image model
   sometimes repeated a Smart Folder's description instead of describing the picture, so a diagram
   could be renamed as a family photo and moved to that folder with high confidence. StratoSort now
@@ -58,6 +77,11 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   close.
 - A reported confidence of exactly 1 now shows as 1% instead of 100%.
 - The Knowledge Graph shows the React Flow credit again, at the bottom center.
+
+### Security
+
+- Updated `tar` and `minimatch`, which StratoSort uses to read archives and match file names, to
+  versions that fix newly published security warnings.
 
 ## [5.6.0] - 2026-12-22
 

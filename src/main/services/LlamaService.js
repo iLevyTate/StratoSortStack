@@ -336,9 +336,9 @@ class LlamaService extends EventEmitter {
     // starts from a fresh signal (some consumers cache the signal across
     // operations).
     this._shutdownAbort = new AbortController();
-    // How long an image in a batch waits for a text request to let go of
-    // the text model (_releaseMemoryForBatchVisionRespawn). Well inside the
-    // 300 s an image analysis is allowed, with the runtime start to come.
+    // How long an image waits for a text request to let go of the text model
+    // (_makeRoomForVisionRuntime). Well inside the 300 s an image analysis is
+    // allowed, with the runtime start to come.
     this._batchTextDrainWaitMs = 45000;
     this._batchTextDrainSliceMs = 2500;
 
@@ -2183,24 +2183,26 @@ class LlamaService extends EventEmitter {
   }
 
   /**
-   * Make room for the vision runtime an image in a batch has to respawn
-   * (see _textResidentWhileVisionDown).
+   * Make room for the vision runtime an image needs: one outside a batch, or
+   * one that has to respawn the runtime inside a batch (see
+   * _textResidentWhileVisionDown).
    *
-   * The text model there belongs to a request that is still running: its
-   * load ended with the request's pin on it, so the first attempt is
-   * refused. One image then lost its vision analysis for a text request
-   * that ends seconds later. The request gets a bounded time to end, in
-   * slices so a cancelled or shut-down call stops waiting, and the attempt
-   * is made once more. The wait is here and not in
+   * The text model there can belong to a request that is still running (a
+   * chat answer, or a load that ended with the request's pin on it), so the
+   * first attempt is refused. One image then lost its vision analysis for a
+   * text request that ends seconds later. The request gets a bounded time to
+   * end, in slices so a cancelled or shut-down call stops waiting, and the
+   * attempt is made once more. The wait is here and not in
    * _releaseMemoryForVisionRuntime: entering batch mode calls that under
    * the batch-mode lock, which leaving batch mode needs.
+   * @param {'single' | 'batch'} phase
    * @param {AbortSignal} [signal]
    * @throws {Error & { code: 'MODEL_MEMORY_BUDGET_EXCEEDED' }} the first
    *   refusal, when the text model is still in use after the wait
    */
-  async _releaseMemoryForBatchVisionRespawn(signal) {
+  async _makeRoomForVisionRuntime(phase, signal) {
     try {
-      await this._releaseMemoryForVisionRuntime('batch');
+      await this._releaseMemoryForVisionRuntime(phase);
       return;
     } catch (error) {
       if (/** @type {any} */ (error)?.code !== 'MODEL_MEMORY_BUDGET_EXCEEDED') throw error;
@@ -2210,10 +2212,12 @@ class LlamaService extends EventEmitter {
       let drained = false;
       while (!drained && !stopped() && Date.now() < deadline) {
         drained = await manager.unloadModel('text', { waitMs: this._batchTextDrainSliceMs });
+        // An unload that fails returns at once; without a pause this would spin.
+        if (!drained) await delay(Math.min(100, this._batchTextDrainSliceMs));
       }
       if (!drained) throw error;
     }
-    await this._releaseMemoryForVisionRuntime('batch');
+    await this._releaseMemoryForVisionRuntime(phase);
   }
 
   /**
@@ -2239,11 +2243,7 @@ class LlamaService extends EventEmitter {
     } catch (error) {
       if (/** @type {any} */ (error)?.code !== 'MODEL_MEMORY_BUDGET_EXCEEDED') throw error;
       logger.info('[LlamaService] Vision runtime start refused for memory; making room again');
-      if (this._visionBatchMode) {
-        await this._releaseMemoryForBatchVisionRespawn(signal);
-      } else {
-        await this._releaseMemoryForVisionRuntime('single');
-      }
+      await this._makeRoomForVisionRuntime(this._visionBatchMode ? 'batch' : 'single', signal);
       return visionService.analyzeImage(request);
     }
   }
@@ -4505,7 +4505,7 @@ class LlamaService extends EventEmitter {
    * True during a vision batch when the runtime is gone and the text model
    * sits in memory instead, or is still being loaded: a text load from
    * inside the batch evicted the runtime. The next image frees that memory
-   * before it respawns the runtime (_releaseMemoryForBatchVisionRespawn).
+   * before it respawns the runtime (_makeRoomForVisionRuntime).
    * @returns {boolean}
    * @private
    */
@@ -4721,9 +4721,9 @@ class LlamaService extends EventEmitter {
                 // unless a text load inside the batch has since evicted the
                 // runtime and left the text model resident in its place.
                 if (!this._visionBatchMode && this._modelMemoryManager) {
-                  await this._releaseMemoryForVisionRuntime('single');
+                  await this._makeRoomForVisionRuntime('single', signal);
                 } else if (this._textResidentWhileVisionDown()) {
-                  await this._releaseMemoryForBatchVisionRespawn(signal);
+                  await this._makeRoomForVisionRuntime('batch', signal);
                 }
 
                 const forceCpuVision = retryOptions?.forceCPU === true;

@@ -532,4 +532,34 @@ describe('PatternMatcher', () => {
       expect(matcher.userPatterns.get('jpg:photos:pics').count).toBe(1);
     });
   });
+
+  describe('getAcceptedFiles', () => {
+    const file = (name, extension = 'pdf', category = 'Finance') => ({ name, extension, category });
+    const query = { extension: '.PDF', category: 'finance', folder: 'FINANCE' };
+    const names = () => matcher.getAcceptedFiles(query).map((f) => f.name);
+
+    test('returns only accepted files of that type, label and folder', () => {
+      matcher.recordFeedback(file('a.pdf'), { folder: 'Finance' }, true);
+      matcher.recordFeedback(file('b.pdf'), { folder: 'Finance' }, false);
+      matcher.recordFeedback(file('c.pdf'), { folder: 'Work' }, true);
+      matcher.recordFeedback(file('d.csv', 'csv'), { folder: 'Finance' }, true);
+      matcher.recordFeedback(file('e.pdf', 'pdf', 'Legal'), { folder: 'Finance' }, true);
+
+      expect(matcher.getAcceptedFiles(query)).toEqual([
+        { name: 'a.pdf', timestamp: expect.any(Number) }
+      ]);
+    });
+
+    test('an undone organize no longer counts', () => {
+      matcher.recordFeedback(file('a.pdf'), { folder: 'Finance' }, true);
+      expect(names()).toEqual(['a.pdf']);
+      matcher.retractFeedback({ name: 'a.pdf' }, { folder: 'Finance' });
+      expect(names()).toEqual([]);
+    });
+
+    test('rows without a file or a saved key are skipped', () => {
+      matcher.feedbackHistory = [null, { accepted: true }, { accepted: true, file: { name: 'x' } }];
+      expect(names()).toEqual([]);
+    });
+  });
 });

@@ -2278,10 +2278,11 @@ class OrganizationSuggestionServiceCore {
   /**
    * Item 16: when the user has moved at least two different files with this
    * file's type and analysis label away from the folder about to be suggested,
-   * into the same other smart folder (findLearnedCorrection), suggest that
-   * folder instead. Without this, a label that names a folder (lifted to 0.95,
-   * weighted x1.5 in LLM-only and Hybrid routing) beat any number of
-   * corrections, since the correction penalty needs embeddings.
+   * into the same other smart folder, and more often lately than they left such
+   * files where they were (findLearnedCorrection), suggest that folder instead.
+   * Without this, a label that names a folder (lifted to 0.95, weighted x1.5 in
+   * LLM-only and Hybrid routing) beat any number of corrections, since the
+   * correction penalty needs embeddings.
    *
    * Both folders are capped at OVERRIDDEN_FOLDER_MAX_CONFIDENCE, below the
    * auto-organize default (0.75). The corrected folder may go above it only
@@ -2341,7 +2342,12 @@ class OrganizationSuggestionServiceCore {
         extension: file.extension,
         category,
         fromFolder: from.folder,
-        smartFolders
+        smartFolders,
+        keptFiles: this.patternMatcher.getAcceptedFiles({
+          extension: file.extension,
+          category,
+          folder: from.folder
+        })
       });
     let learned = correctionFrom(current);
     if (!learned && current !== destinations[0]) {

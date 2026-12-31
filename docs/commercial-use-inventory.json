@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-23T08:27:28.642Z",
+  "generatedAt": "2026-12-30T14:47:38.981Z",
   "projectLicense": {
     "riskLevel": "allowed",
     "reason": "Project license is PolyForm Noncommercial 1.0.0 for personal/noncommercial use. Commercial rights are sold separately; third-party dependency obligations remain governed by their own licenses.",
@@ -6471,7 +6471,7 @@
     },
     {
       "packageName": "@isaacs/nonrecursive-glob-match",
-      "version": "1.1.9",
+      "version": "1.1.13",
       "license": "BlueOak-1.0.0",
       "riskLevel": "allowed",
       "directRuntime": false,
@@ -11812,7 +11812,7 @@
     },
     {
       "packageName": "brace-expansion",
-      "version": "5.0.12",
+      "version": "5.1.6",
       "license": "MIT",
       "riskLevel": "allowed",
       "directRuntime": false,
@@ -17134,7 +17134,7 @@
     },
     {
       "packageName": "js-yaml",
-      "version": "4.3.2",
+      "version": "4.3.3",
       "license": "MIT",
       "riskLevel": "allowed",
       "directRuntime": false,
@@ -17900,7 +17900,7 @@
     },
     {
       "packageName": "minimatch",
-      "version": "11.0.19",
+      "version": "11.0.26",
       "license": "BlueOak-1.0.0",
       "riskLevel": "allowed",
       "directRuntime": true,
@@ -21231,7 +21231,7 @@
     },
     {
       "packageName": "tar",
-      "version": "8.1.10",
+      "version": "8.2.2",
       "license": "BlueOak-1.0.0",
       "riskLevel": "allowed",
       "directRuntime": true,

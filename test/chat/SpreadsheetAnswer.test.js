@@ -98,7 +98,7 @@ test('preserves offset coordinates, reordered headings, zero counts, ties and st
     ]);
   const file = path.join(directory, 'offset.xlsx');
   await book.toFileAsync(file);
-  const result = await answerSpreadsheetQuestion('Which item sold the most units?', [
+  const result = await answerSpreadsheetQuestion('Which item has the most units?', [
     { ...source, path: file, name: 'offset.xlsx', fileId: getCanonicalFileId(file) }
   ]);
   expect(result.documentAnswer.map((x) => x.text)).toEqual([
@@ -299,4 +299,258 @@ test('the live search, prompt selection and streaming interface use verified cel
   } finally {
     service.dispose();
   }
+});
+
+describe('when no cell can be verified and other files were found', () => {
+  const QUESTION = 'How much was my electric bill in November?';
+  const BILL_TEXT = 'City Power statement for November. Amount due 142.18';
+  const SHEET_TEXT = 'Rent 1500 Electric 97';
+  const REFUSAL = 'could not verify that figure';
+  const NOTICE = 'Spreadsheets were left out of this answer';
+  const REPLY = JSON.stringify({
+    documentAnswer: [{ text: 'The November bill was 142.18', citations: ['doc-1'] }],
+    modelAnswer: [],
+    followUps: []
+  });
+
+  function hit(name, extractedText) {
+    const file = path.join(directory, name);
+    return {
+      id: getCanonicalFileId(file),
+      score: 0.96,
+      metadata: { name, path: file, summary: extractedText, extractedText },
+      matchDetails: { hybrid: { vectorRawScore: 0.92 } }
+    };
+  }
+
+  function chat(results) {
+    const llamaService = {
+      analyzeText: jest.fn(async () => ({ success: true, response: REPLY })),
+      generateTextStreaming: jest.fn(async ({ onToken }) => {
+        onToken?.(REPLY);
+        return { response: REPLY };
+      })
+    };
+    const searchService = {
+      hybridSearch: jest.fn(async () => ({ success: true, results, meta: { mode: 'hybrid' } })),
+      chunkSearch: jest.fn(async () => [])
+    };
+    const service = new ChatService({ llamaService, searchService, settingsService: {} });
+    jest.spyOn(service, '_resolveGenerateBackend').mockReturnValue(null);
+    return { service, llamaService };
+  }
+
+  const answerText = ({ documentAnswer, modelAnswer }) =>
+    [...documentAnswer, ...modelAnswer].map((item) => item.text).join('\n');
+
+  test.each(['budget.xlsx', 'budget.xls', 'budget.xlsm', 'budget.ods', 'budget.csv', 'budget.tsv'])(
+    'reads the bill in a PDF found next to %s',
+    async (name) => {
+      if (name === 'budget.xlsx') {
+        await workbook(name, [
+          ['Item', 'Monthly'],
+          ['Rent', 1500],
+          ['Electric', 97]
+        ]);
+      }
+      const { service, llamaService } = chat([
+        hit(name, SHEET_TEXT),
+        hit('electric bill.pdf', BILL_TEXT)
+      ]);
+      try {
+        const result = await service.query({ sessionId: name, query: QUESTION });
+        const [prompt] = llamaService.analyzeText.mock.calls[0];
+        expect(prompt).toContain('Amount due 142.18');
+        // The model must not see spreadsheet text it could guess a number from.
+        expect(prompt).not.toContain(SHEET_TEXT);
+        expect(prompt).not.toContain(name);
+        expect(prompt).toContain('NUMBER CHECK');
+        const text = answerText(result.response);
+        expect(text).toContain('142.18');
+        expect(text).not.toContain(REFUSAL);
+        expect(text).toContain(NOTICE);
+        expect(result.sources.map((s) => s.name)).toEqual(['electric bill.pdf']);
+        expect(result.meta.spreadsheetCalculation).toBeUndefined();
+      } finally {
+        service.dispose();
+      }
+    }
+  );
+
+  test('streams the same answer', async () => {
+    const { service, llamaService } = chat([
+      hit('electric bill.pdf', BILL_TEXT),
+      hit('budget.csv', SHEET_TEXT)
+    ]);
+    try {
+      const events = [];
+      await service.queryStreaming({
+        sessionId: 'stream',
+        query: QUESTION,
+        onEvent: (e) => events.push(e)
+      });
+      const [{ prompt }] = llamaService.generateTextStreaming.mock.calls[0];
+      expect(prompt).toContain('Amount due 142.18');
+      expect(prompt).not.toContain(SHEET_TEXT);
+      const done = events.find((e) => e.type === 'done');
+      expect(answerText(done.response)).toContain('142.18');
+      expect(answerText(done.response)).toContain(NOTICE);
+      expect(done.sources.map((s) => s.name)).toEqual(['electric bill.pdf']);
+    } finally {
+      service.dispose();
+    }
+  });
+
+  test('still declines when only spreadsheets were found', async () => {
+    const { service, llamaService } = chat([hit('budget.csv', SHEET_TEXT)]);
+    try {
+      const result = await service.query({ sessionId: 'only', query: QUESTION });
+      expect(answerText(result.response)).toContain(REFUSAL);
+      expect(llamaService.analyzeText).not.toHaveBeenCalled();
+    } finally {
+      service.dispose();
+    }
+  });
+
+  test('a verified cell still answers without the model when a PDF is found too', async () => {
+    const { service, llamaService } = chat([
+      hit('electric bill.pdf', BILL_TEXT),
+      hit('export.xlsx', 'prompt quorum voting 15 733')
+    ]);
+    try {
+      const result = await service.query({
+        sessionId: 'cells',
+        query: 'How many clicks did prompt quorum voting get?'
+      });
+      expect(answerText(result.response)).toContain('15 clicks');
+      expect(answerText(result.response)).not.toContain(NOTICE);
+      expect(llamaService.analyzeText).not.toHaveBeenCalled();
+    } finally {
+      service.dispose();
+    }
+  });
+
+  const UTILITIES = 'Month,Electric bill\nOctober,125.75\nNovember,97.00\n';
+  const NOVEMBER_BILL =
+    'Electric bill\nStatement for November 2026\nYour November electric bill is $142.18.';
+  async function onDisk(name) {
+    await fs.writeFile(path.join(directory, name), UTILITIES);
+    return hit(name, UTILITIES);
+  }
+
+  test('a CSV cell answers October, and the bill is quoted beside November', async () => {
+    const { service, llamaService } = chat([
+      await onDisk('utilities.csv'),
+      hit('electric bill.pdf', NOVEMBER_BILL)
+    ]);
+    try {
+      const october = await service.query({
+        sessionId: 'csv',
+        query: 'How much was my electric bill in October?'
+      });
+      expect(answerText(october.response)).toContain('October — 125.75 electric bill');
+      expect(answerText(october.response)).not.toContain('142.18');
+      const events = [];
+      await service.queryStreaming({
+        sessionId: 'csv',
+        query: QUESTION,
+        onEvent: (e) => events.push(e)
+      });
+      const { response, sources } = events.find((e) => e.type === 'done');
+      expect(answerText(response)).toContain('97.00 electric bill');
+      expect(answerText(response)).toContain('says: "Your November electric bill is $142.18."');
+      expect(answerText(response)).toContain('These files show different amounts.');
+      expect(sources).toHaveLength(2);
+      expect(llamaService.analyzeText).not.toHaveBeenCalled();
+      expect(llamaService.generateTextStreaming).not.toHaveBeenCalled();
+      // The next prompt may go to a cloud provider: no cell value in it.
+      const memory = await service._getSessionMemory('csv');
+      const history = await service._getHistoryText(memory);
+      expect(history).toContain('Answered from spreadsheet cells');
+      expect(history).not.toMatch(/125\.75|97\.00|142\.18/);
+    } finally {
+      service.dispose();
+    }
+  });
+
+  test('a wrong amount from the model is never shown, streamed or remembered', async () => {
+    const wrong = JSON.stringify({
+      documentAnswer: [
+        { text: 'Your electric bill in October was $142.18.', citations: ['doc-1'] }
+      ],
+      modelAnswer: [],
+      followUps: []
+    });
+    const { service, llamaService } = chat([
+      hit('utilities.xls', UTILITIES),
+      hit('electric bill.pdf', NOVEMBER_BILL)
+    ]);
+    llamaService.analyzeText.mockResolvedValue({ success: true, response: wrong });
+    llamaService.generateTextStreaming.mockImplementation(async ({ onToken }) => {
+      onToken?.(wrong);
+      return { response: wrong };
+    });
+    try {
+      const query = 'How much was my electric bill in October?';
+      const events = [];
+      await service.queryStreaming({
+        sessionId: 'wrong',
+        query,
+        onEvent: (e) => events.push(e)
+      });
+      expect(JSON.stringify(events.filter((e) => e.type === 'chunk'))).not.toContain('142.18');
+      const plain = await service.query({ sessionId: 'wrong', query });
+      for (const response of [events.find((e) => e.type === 'done').response, plain.response]) {
+        expect(answerText(response)).not.toContain('142.18');
+        expect(answerText(response)).toContain('I could not find an amount for October');
+        expect(answerText(response)).toContain('utilities.xls mentions October.');
+        expect(answerText(response)).toContain(NOTICE);
+      }
+      const history = await service._getHistoryText(await service._getSessionMemory('wrong'));
+      expect(history).not.toContain('142.18');
+    } finally {
+      service.dispose();
+    }
+  });
+
+  test('finds the cell in a spreadsheet the prompt had no room for', async () => {
+    const { service, llamaService } = chat([
+      hit('policy.pdf', 'Policy text'),
+      await onDisk('u.csv')
+    ]);
+    const build = service._buildPrompt.bind(service);
+    jest.spyOn(service, '_buildPrompt').mockImplementation((options) => {
+      const built = build(options);
+      return { ...built, keptSourceIds: built.keptSourceIds.slice(0, 1) };
+    });
+    try {
+      const result = await service.query({
+        sessionId: 'budget',
+        query: 'What was my electric bill in October?'
+      });
+      expect(answerText(result.response)).toContain('125.75');
+      expect(result.sources.map((s) => s.name)).toContain('u.csv');
+      expect(llamaService.analyzeText).not.toHaveBeenCalled();
+    } finally {
+      service.dispose();
+    }
+  });
+
+  test('earlier answers about a spreadsheet stay out of a prompt that leaves it out', async () => {
+    const { service, llamaService } = chat([
+      hit('utilities.xls', UTILITIES),
+      hit('electric bill.pdf', NOVEMBER_BILL)
+    ]);
+    llamaService.analyzeText.mockResolvedValueOnce({
+      success: true,
+      response: JSON.stringify({ documentAnswer: [{ text: 'October was 125.75', citations: [] }] })
+    });
+    try {
+      await service.query({ sessionId: 'past', query: 'Describe the utilities file' });
+      await service.query({ sessionId: 'past', query: 'How much was my electric bill in August?' });
+      expect(llamaService.analyzeText.mock.calls[1][0]).not.toContain('125.75');
+    } finally {
+      service.dispose();
+    }
+  });
 });

@@ -422,6 +422,19 @@ class PatternMatcher {
   }
 
   /**
+   * Files of this type and label that were organized into this folder and not
+   * taken back (retractFeedback removes the row).
+   * @param {{ extension?: any, category?: any, folder?: any }} query
+   * @returns {Array<{ name: string, timestamp: number }>}
+   */
+  getAcceptedFiles({ extension, category, folder }) {
+    const pattern = this.extractPattern({ extension, category }, { folder });
+    return this.feedbackHistory
+      .filter((row) => row?.accepted === true && row.pattern === pattern && row.file?.name)
+      .map((row) => ({ name: row.file.name, timestamp: row.timestamp }));
+  }
+
+  /**
    * Get folder usage count
    * @param {string} folderId - Folder ID or name
    * @returns {number} Usage count
