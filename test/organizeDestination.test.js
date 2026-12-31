@@ -384,6 +384,7 @@ describe('stale results: picked under Smart Folder definitions that changed', ()
   });
 
   test.each([
+    ['ai_label', undefined, undefined, true],
     ['name_match', 'label', undefined, true],
     ['name_match', 'extension', undefined, false],
     ['name_match', 'type', undefined, false],

@@ -98,9 +98,15 @@ content against these descriptions to decide where it fits best.
 
 ### Writing folder descriptions
 
-Organize uses each folder's name, description and keywords to match files. Setup keeps the
-description you save. If you leave it blank, the app may suggest one in the background. When you
-rewrite a description, the app clears keywords carried over from the old wording.
+Organize uses each folder's name, description and keywords to match files. With a model that can
+also answer that no folder fits (Qwen2.5 7B or Claude), the folder the AI chose after reading a
+document comes first, unless another folder's description matches the file clearly better. Images
+and other text models go by how well the file matches the descriptions. Your own corrections come
+before both.
+
+Setup keeps the description you save. If you leave it blank, the app may suggest one in the
+background. When you rewrite a description, the app clears keywords carried over from the old
+wording.
 
 If a particular file type always belongs in one folder, include its extension with a dot. For
 example, “Ready to slice .stl and .3mf models” gives that folder priority over a prediction. Keep

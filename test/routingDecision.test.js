@@ -358,6 +358,97 @@ describe('the analysis label agrees with the content', () => {
     });
   });
 
+  describe('the folder the text model chose comes first', () => {
+    const clearA = () => [s(A, 0.62, 'semantic'), s(B, 0.5, 'semantic')];
+    const pick = (analysis, sources = clearA(), extra = {}) =>
+      decideRouting({
+        file: file(analysis, extra.name || 'notes.pdf'),
+        ranked: sources,
+        sourceSuggestions: sources,
+        smartFolders: extra.folders || FOLDERS,
+        textMatches: extra.text || [],
+        useLabels: false,
+        labelFirst: extra.labelFirst ?? true
+      });
+    const saysB = { category: 'Beta', model: ABSTAINS };
+
+    test('over a folder whose description scores higher', () => {
+      const decision = pick(saysB);
+      expect(decision.basis).toBe('ai_label');
+      expect(decision.candidate.folder).toBe('Beta');
+      expect(decision.best).toEqual({ folder: 'Alpha', score: 0.62 });
+    });
+
+    test('for a file no description matches well', () => {
+      expect(pick(saysB, weakA())).toMatchObject({ needsReview: false, basis: 'ai_label' });
+      const unranked = pick(saysB, []);
+      expect(unranked.candidate).toMatchObject({ folder: 'Beta', isSmartFolder: true });
+      expect(unranked.candidate.confidence).toBeLessThanOrEqual(NAME_ONLY_MAX_CONFIDENCE);
+    });
+
+    // Claude is told it may answer that no folder fits, and does.
+    const claude = { category: 'Beta', model: 'claude-opus-5-5', provider: 'anthropic' };
+
+    test('when Claude read the document', () => {
+      const decision = pick(claude);
+      expect(decision.basis).toBe('ai_label');
+      expect(decision.candidate.folder).toBe('Beta');
+    });
+
+    test('not for an image Claude looked at, or a model behind another cloud address', () => {
+      expect(pick(claude, clearA(), { name: 'photo.jpg' }).basis).toBe('content_match');
+      expect(pick({ ...claude, provider: 'openaiCompatible' }).basis).toBe('content_match');
+      expect(pick({ ...claude, provider: undefined }).basis).toBe('content_match');
+    });
+
+    test('and keeps the content explanation when the content says the same', () => {
+      expect(pick({ category: 'Alpha', model: ABSTAINS }).basis).toBe('content_match');
+    });
+
+    test('not when a description matched clearly better in the analysis', () => {
+      const overridden = {
+        category: 'Alpha',
+        llmOriginalCategory: 'Beta',
+        categorySource: 'embedding_override',
+        model: ABSTAINS
+      };
+      const decision = pick(overridden);
+      expect(decision.basis).toBe('content_match');
+      expect(decision.candidate.folder).toBe('Alpha');
+    });
+
+    test('not for a guess, a model that always names a folder, an image, or Embedding-first', () => {
+      for (const [analysis, extra] of [
+        [{ ...saysB, _isFallback: true }],
+        [{ ...saysB, model: NEVER_ABSTAINS }],
+        [{ category: 'Beta' }],
+        [saysB, { name: 'photo.jpg' }],
+        [saysB, { labelFirst: false }]
+      ]) {
+        const decision = pick(analysis, clearA(), extra);
+        expect(decision.basis).toBe('content_match');
+        expect(decision.candidate.folder).toBe('Alpha');
+      }
+    });
+
+    test('a label that says nothing fits, or names no folder, does not pick one', () => {
+      expect(pick({ category: 'Uncategorized', model: ABSTAINS }).needsReview).toBe(true);
+      expect(pick({ category: 'Recipes', model: ABSTAINS }).basis).toBe('content_match');
+    });
+
+    test("after the user's corrections and a folder that claims the extension", () => {
+      const corrected = [
+        s(A, 0.6, 'semantic', { method: 'learned_correction' }),
+        s(B, 0.5, 'semantic')
+      ];
+      expect(pick(saysB, corrected).basis).toBe('learned');
+      const prints = { ...A, description: 'Ready to slice .stl and .3mf models' };
+      const claimed = pick(saysB, weakA(), { name: 'part.stl', folders: [prints, B, UNC] });
+      expect(claimed.basis).toBe('name_match');
+      expect(claimed.candidate.folder).toBe('Alpha');
+    });
+  });
+
   test('needs review when the label is a filename guess', () => {
     const decision = decide({ category: 'Alpha', model: ABSTAINS, _isFallback: true });
     expect(decision.needsReview).toBe(true);
