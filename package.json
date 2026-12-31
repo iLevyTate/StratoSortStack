@@ -206,7 +206,7 @@
     "mammoth": {
       "argparse": "^2.0.1"
     },
-    "glob": "^14.0.8",
+    "glob": "^15.0.20",
     "minimatch@>=9.0.0 <11.0.1": "^11.0.3",
     "semver@>=7.0.0 <7.8.6": "^7.8.6",
     "test-exclude": {
@@ -319,7 +319,6 @@
     "eslint-plugin-react-hooks": "^7.1.1",
     "framer-motion": "^15.0.3",
     "globals": "^17.15.0",
-    "html-webpack-plugin": "^5.6.8",
     "husky": "^9.1.7",
     "jest": "^30.5.2",
     "jest-axe": "^11.0.0",
