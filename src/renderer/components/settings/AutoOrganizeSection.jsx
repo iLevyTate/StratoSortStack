@@ -65,7 +65,7 @@ function AutoOrganizeSection({ settings, setSettings }) {
 
       <SettingRow
         label="Keep Smart Folders up to date"
-        description="While the app is open, analyze files you put straight into a Smart Folder, so search and chat include them. This watches where files go, not where they come from: files come in through Discover and, if it is on, the Downloads watcher above."
+        description="While the app is open, analyze files you put straight into a Smart Folder, so search and chat include them. This watches where files go, not where they come from: files come in through Discover and, if it is on, the Downloads watcher above. If analysis uses a cloud provider, these files are sent to it too."
       >
         <Switch
           checked={settings.smartFolderWatchEnabled !== false}
