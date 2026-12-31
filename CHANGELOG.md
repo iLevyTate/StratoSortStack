@@ -31,6 +31,15 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- **Chat reads amounts from your spreadsheets instead of guessing them.** "How much was my electric
+  bill in October?" is answered from the matching cell of an Excel (.xlsx), CSV or TSV file, with
+  the file and cell shown. When a bill covers the same month, chat quotes it too and says if the
+  amounts differ.
+- When no cell matches, chat answers from your other files and removes any amount those files do not
+  support. If it cannot tell which month an amount is for, it says so.
+- Spreadsheet values from these answers are not repeated in the conversation sent to a cloud
+  provider.
+- Chat no longer shows raw code when a small model returns a badly formed reply.
 - **A few corrections no longer outvote the files you leave in place.** Moving two files of the same
   type and label out of a Smart Folder made StratoSort suggest the other folder for every later file
   like them, even when you kept most such files where they were. It now compares both across your
