@@ -60,12 +60,12 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   Folder, including its own, and sent later files with the same type and label there without
   checking what they contain, so one wrong move could repeat itself. Past moves still help order the
   suggestions, but a file is now routed by its content or by corrections you made on Organize.
-- **Documents go to the folder the AI chose.** Since 5.0.0 a folder's description could outrank the
-  AI that read the file, so a résumé labeled Career could be filed under Research. With a model that
+- **Files go to the folder the AI chose.** Since 5.0.0 a folder's description could outrank the AI
+  that read the file, so a résumé labeled Career could be filed under Research. With a model that
   can also answer that no folder fits (Qwen2.5 7B or Claude), its folder now comes first, unless
-  another description matches clearly better or you corrected files like it. Auto-organize still
-  leaves a file for review when only the AI's choice points to the folder. **Embedding-first** in
-  Settings keeps going by meaning alone.
+  another description matches clearly better or you corrected files like it. This covers documents,
+  and pictures when Claude reads them. Auto-organize still leaves a file for review when only the
+  AI's choice points to the folder. **Embedding-first** in Settings keeps going by meaning alone.
 - **Fewer files are held when two folders score about the same.** If the AI's own label names the
   folder in front, the file goes there.
 - **Cloud image analysis no longer stops partway through its answer.** Cloud requests now allow a
