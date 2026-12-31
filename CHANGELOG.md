@@ -12,6 +12,8 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [5.7.0] - 2026-12-31
+
 ### Changed
 
 - **Smart Folder descriptions are written against your other folders.** The description button now
@@ -28,6 +30,10 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - A collapsed Smart Folder card marks a description tip with a small warning icon (the tip shows on
   hover) instead of a third line that read like the description and made the card taller. Expanded
   cards and the description hints use the theme's warning colour, which also reads in dark mode.
+- **The cloud AI notice names the files StratoSort analyzes on its own.** While analysis runs in the
+  cloud, that includes files you put straight into a Smart Folder and, with Auto-organize Downloads
+  on, new downloads. The notice and the setting say how to turn it off. What is sent has not
+  changed.
 
 ### Fixed
 
@@ -75,13 +81,21 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   else, when no folder fits well, or when its category matches no folder.
 - Uncategorized no longer counts as the runner-up folder, so it cannot make a clear match look
   close.
+- **The image runtime downloads again on first use.** GitHub moved its release files to a new
+  address that StratoSort refused, so a first image could be judged by its file name alone. The
+  download is still checked against its expected fingerprint.
+- **A batch no longer approves a weak match because the rest of the group scored well.** Each file
+  has to meet your minimum confidence itself, or it waits for review.
+- **Organize also flags files whose suggestion repeats an old folder label.** After you change your
+  Smart Folders, it lists those files and offers **Analyze again** before anything moves.
+- Search no longer ranks a result higher because the AI failed to score it.
 - A reported confidence of exactly 1 now shows as 1% instead of 100%.
 - The Knowledge Graph shows the React Flow credit again, at the bottom center.
 
 ### Security
 
-- Updated `tar` and `minimatch`, which StratoSort uses to read archives and match file names, to
-  versions that fix newly published security warnings.
+- Updated `tar`, `minimatch` and `js-yaml`, which StratoSort uses to read archives, match file names
+  and read update information, to versions that fix newly published security warnings.
 
 ## [5.6.0] - 2026-12-22
 
@@ -2162,7 +2176,8 @@ notes.
 Note: versions before 5.0.0 were released from predecessor repositories whose tags are not part of
 this repository's history, so they are listed without links.
 
-[Unreleased]: https://github.com/iLevyTate/StratoSortStack/compare/v5.6.0...HEAD
+[Unreleased]: https://github.com/iLevyTate/StratoSortStack/compare/v5.7.0...HEAD
+[5.7.0]: https://github.com/iLevyTate/StratoSortStack/compare/v5.6.0...v5.7.0
 [5.6.0]: https://github.com/iLevyTate/StratoSortStack/compare/v5.5.4...v5.6.0
 [5.5.4]: https://github.com/iLevyTate/StratoSortStack/compare/v5.5.3...v5.5.4
 [5.5.3]: https://github.com/iLevyTate/StratoSortStack/compare/v5.5.2...v5.5.3
