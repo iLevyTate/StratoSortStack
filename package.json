@@ -183,7 +183,7 @@
     "officeparser": {
       "file-type": "^21.3.1"
     },
-    "pdfjs-dist": "6.5.438",
+    "pdfjs-dist": "$pdfjs-dist",
     "node-llama-cpp": {
       "cmake-js": "^9.0.0"
     },
@@ -194,7 +194,7 @@
     "jsdom@26.1.0": {
       "parse5": "8.1.1"
     },
-    "adm-zip": "^0.6.1",
+    "adm-zip": "$adm-zip",
     "brace-expansion": "^5.0.12",
     "csv-parse": "$csv-parse",
     "fast-xml-parser": "$fast-xml-parser",

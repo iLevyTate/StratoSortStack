@@ -136,9 +136,9 @@ jest.mock('../../src/renderer/components/setup', () => ({
 }));
 
 import SetupPhase from '../../src/renderer/phases/SetupPhase';
+import { settingsIpc } from '../../src/renderer/services/ipc';
 
 jest.setTimeout(30000);
-const LOAD_TIMEOUT = { timeout: 10000 };
 
 const choiceRequired = {
   success: false,
@@ -148,9 +148,16 @@ const choiceRequired = {
   newPath: NEW_PATH
 };
 
+async function renderSetup() {
+  // Flush the mocked folder and settings reads before interacting with Setup.
+  await act(async () => {
+    render(<SetupPhase />);
+  });
+}
+
 async function changePathAndSave() {
-  render(<SetupPhase />);
-  await screen.findAllByTestId('folder-item', {}, LOAD_TIMEOUT);
+  await renderSetup();
+  expect(screen.getByRole('button', { name: 'Continue to Discover' })).toBeEnabled();
   const card = screen
     .getAllByTestId('folder-item')
     .find((item) => item.textContent.includes('Reports'));
@@ -175,6 +182,20 @@ async function changePathAndSave() {
 describe('SetupPhase: a new path that does not exist yet', () => {
   beforeEach(() => {
     jest.clearAllMocks();
+  });
+
+  test('folder cards can render before the settings read finishes', async () => {
+    const settings = Promise.withResolvers();
+    settingsIpc.get.mockReturnValueOnce(settings.promise);
+
+    await renderSetup();
+    expect(screen.getAllByTestId('folder-item')).toHaveLength(2);
+    expect(screen.getByRole('button', { name: 'Loading...' })).toBeDisabled();
+
+    await act(async () => {
+      settings.resolve({});
+    });
+    expect(screen.getByRole('button', { name: 'Continue to Discover' })).toBeEnabled();
   });
 
   test('asks first, naming both folders and the three ways out', async () => {
