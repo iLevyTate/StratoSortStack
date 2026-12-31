@@ -482,7 +482,7 @@ analysis data while regenerating the search index.
   - Auto uses folder embeddings as soon as they are available. With only a small number of indexed
     files and no folder embeddings, it uses Hybrid. Without usable embeddings it uses LLM-only. For
     documents, the folder the AI chose comes first when the model can also answer that no folder
-    fits (Qwen2.5 7B or Claude).
+    fits (Qwen2.5 7B or Claude). Images follow the AI's choice only when Claude reads them.
   - LLM-only
   - Embedding-first
   - Hybrid

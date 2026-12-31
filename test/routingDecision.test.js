@@ -389,14 +389,22 @@ describe('the analysis label agrees with the content', () => {
     // Claude is told it may answer that no folder fits, and does.
     const claude = { category: 'Beta', model: 'claude-opus-5-5', provider: 'anthropic' };
 
-    test('when Claude read the document', () => {
-      const decision = pick(claude);
+    test.each(['notes.pdf', 'photo.jpg'])('when Claude read %s', (name) => {
+      const decision = pick(claude, clearA(), { name });
       expect(decision.basis).toBe('ai_label');
       expect(decision.candidate.folder).toBe('Beta');
     });
 
-    test('not for an image Claude looked at, or a model behind another cloud address', () => {
-      expect(pick(claude, clearA(), { name: 'photo.jpg' }).basis).toBe('content_match');
+    test('not when Claude says no folder fits an image', () => {
+      const none = { ...claude, category: 'Uncategorized' };
+      expect(pick(none, weakA(), { name: 'photo.jpg' }).needsReview).toBe(true);
+    });
+
+    test('not for an image read by a local model, or a model behind another cloud address', () => {
+      for (const model of ['llava-v1.6-mistral-7b-Q4_K_M.gguf', ABSTAINS]) {
+        const local = { category: 'Beta', model, provider: 'local' };
+        expect(pick(local, clearA(), { name: 'photo.jpg' }).basis).toBe('content_match');
+      }
       expect(pick({ ...claude, provider: 'openaiCompatible' }).basis).toBe('content_match');
       expect(pick({ ...claude, provider: undefined }).basis).toBe('content_match');
     });

@@ -17,7 +17,8 @@
  *     labelsCanAbstain). The analysis step already hands the file to the
  *     folder whose description matches clearly better (categorySource
  *     embedding_override), so a label that got this far was not outweighed.
- *     Not for images, whose labels say what a picture looks like, and not when
+ *     Not for images a local model read, whose labels say what a picture looks
+ *     like, and not when
  *     the user chose Embedding-first routing
  *   - content: what the file contains matches it at CONFIDENT_CONTENT_SCORE
  *     or more, and no other folder comes within AMBIGUOUS_MARGIN. A summary
@@ -277,9 +278,14 @@ function isImageFile(file) {
   return getFileTypeCategory(extension.replace(/^\./, '').toLowerCase()) === 'Images';
 }
 
+/** @param {any} file */
+function isClaudeAnalysis(file) {
+  return file?.analysis?.provider === 'anthropic';
+}
+
 /**
  * True when the model that read the file can answer that no folder fits: a
- * local text model marked labelsCanAbstain, or Claude for a document. Not every
+ * local text model marked labelsCanAbstain, or Claude. Not every
  * cloud provider, because a custom address can serve a model that always names
  * a folder.
  *
@@ -288,8 +294,7 @@ function isImageFile(file) {
  */
 function modelCanAbstain(file) {
   const analysis = file?.analysis;
-  if (analysis?.provider === 'anthropic') return !isImageFile(file);
-  return labelsCanAbstain(analysis?.model);
+  return isClaudeAnalysis(file) || labelsCanAbstain(analysis?.model);
 }
 
 /**
@@ -312,7 +317,8 @@ function trustedLabel(file) {
 }
 
 /**
- * The folder the text model chose for a document, when that choice decides.
+ * The folder the AI chose for the file, when that choice decides. For an image
+ * only Claude's does: a local vision label says what a picture looks like.
  * An embedding override means a folder description matched the file clearly
  * better than the model's folder did, so the content rule judges those.
  *
@@ -322,7 +328,7 @@ function trustedLabel(file) {
  */
 function findLabelPick(file, smartFolders) {
   if (file?.analysis?.categorySource === 'embedding_override') return null;
-  if (isImageFile(file)) return null;
+  if (isImageFile(file) && !isClaudeAnalysis(file)) return null;
   return findTrustedLabelFolder(trustedLabel(file), smartFolders);
 }
 
