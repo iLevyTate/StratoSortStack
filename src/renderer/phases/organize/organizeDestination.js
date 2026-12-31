@@ -114,7 +114,9 @@ export function normalizeEngineEntry(entry) {
   const closest = entry?.routingDecision?.best?.folder ?? entry?.suggestion?.review?.best?.folder;
   const reviewClosest = typeof closest === 'string' && closest.trim() ? closest.trim() : null;
   const decision = entry?.routingDecision || entry?.suggestion?.review || null;
-  const labelMatch = decision?.basis === 'name_match' && decision.nameMatch?.kind === 'label';
+  const labelMatch =
+    decision?.basis === 'ai_label' ||
+    (decision?.basis === 'name_match' && decision.nameMatch?.kind === 'label');
   const textFolder = decision?.textBest?.folder;
   const textDisagrees =
     decision?.basis === 'content_match' &&

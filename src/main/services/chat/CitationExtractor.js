@@ -75,17 +75,48 @@ function reconcileInlineCitations(text, sourceIds) {
   return reconciled;
 }
 
-function parseResponse(/** @type {any} */ rawResponse, /** @type {any} */ sources) {
-  /** @type {{ documentAnswer: any[], modelAnswer: any[], followUps: any[] }} */
-  const fallback = {
-    documentAnswer: [],
-    modelAnswer: rawResponse ? [{ text: clampAnswerText(String(rawResponse)) }] : [],
-    followUps: []
-  };
+const SECTION_RE = /["']?\b(documentAnswer|modelAnswer|followUps)["']?\s*:/g;
 
-  const parsed = /** @type {Record<string, any>} */ (
-    extractAndParseJSON(rawResponse, fallback) || fallback
-  );
+/**
+ * Small local models sometimes return almost-JSON: a missing bracket, a bad
+ * escape, an unquoted citation. Take the answer texts out of it one by one
+ * rather than showing the user the code. A text with no clear end is skipped,
+ * because half a sentence can end in half a number.
+ * @param {string} raw
+ */
+function recoverAnswers(raw) {
+  /** @type {Record<string, any>} */
+  const found = { documentAnswer: [], modelAnswer: [], followUps: [] };
+  const sections = [...raw.matchAll(SECTION_RE)];
+  sections.forEach((section, i) => {
+    if (section[1] === 'followUps') return;
+    const part = raw.slice(section.index, sections[i + 1]?.index);
+    const starts = [...part.matchAll(/["']?\btext["']?\s*:\s*"/g)].map(
+      (m) => (m.index || 0) + m[0].length
+    );
+    starts.forEach((start, j) => {
+      const segment = part.slice(start, starts[j + 1]);
+      const end = /(?<!\\)"(?=\s*(?:,\s*["']?(?:citations|text)["']?\s*:|[}\]]))/.exec(segment);
+      if (!end) return;
+      const text = segment.slice(0, end.index).replace(/\\n/g, '\n').replace(/\\(.)/g, '$1').trim();
+      if (!text || /"(documentAnswer|modelAnswer|citations|text)"/.test(text)) return;
+      const citations = [...new Set(segment.slice(end.index).match(/doc-\d+/g) || [])];
+      found[section[1]].push({ text, citations });
+    });
+  });
+  return found;
+}
+
+function parseResponse(/** @type {any} */ rawResponse, /** @type {any} */ sources) {
+  const raw = rawResponse ? String(rawResponse) : '';
+  let parsed = /** @type {Record<string, any> | null} */ (extractAndParseJSON(rawResponse, null));
+  if (!parsed) {
+    // Prose can mention these names, so look for them where JSON has them.
+    parsed = /([{[]|^)\s*["']?(documentAnswer|modelAnswer)["']?\s*:/.test(raw)
+      ? recoverAnswers(raw)
+      : { modelAnswer: raw ? [{ text: raw }] : [] };
+    logger.debug('[CitationExtractor] Reply was not valid JSON', { length: raw.length });
+  }
   const sourceIds = new Set((sources || []).map((/** @type {any} */ s) => s.id));
 
   const documentAnswer = Array.isArray(parsed.documentAnswer) ? parsed.documentAnswer : [];
@@ -136,7 +167,13 @@ function parseResponse(/** @type {any} */ rawResponse, /** @type {any} */ source
 
 function formatForMemory(/** @type {any} */ parsed, /** @type {any} */ sources = []) {
   const docs = parsed.documentAnswer?.map((/** @type {any} */ d) => d.text).filter(Boolean) || [];
-  const model = parsed.modelAnswer?.map((/** @type {any} */ d) => d.text).filter(Boolean) || [];
+  // A display-only notice can name a row of a spreadsheet, which must not
+  // reach the next prompt.
+  const model =
+    parsed.modelAnswer
+      ?.filter((/** @type {any} */ d) => !d.displayOnly)
+      .map((/** @type {any} */ d) => d.text)
+      .filter(Boolean) || [];
   const combined = [...docs, ...model].join('\n');
   if (!combined) return 'No answer produced.';
 

@@ -142,7 +142,21 @@ const truncationNoticeFor = (stream) =>
 // oracles in test/chat/queryIntent.test.js). The `_is*` methods below stay
 // as thin delegations so behavior oracles keep exercising the facade.
 const queryIntent = require('./chat/queryIntent');
-const { answerSpreadsheetQuestion } = require('./chat/SpreadsheetAnswer');
+const { answerSpreadsheetQuestion, isSpreadsheet } = require('./chat/SpreadsheetAnswer');
+const { checkFigures, otherFilesNote } = require('./chat/FigureCheck');
+
+// Added to an answer written from the other files, so a missing number is not
+// read as "none of my files have it".
+const SPREADSHEETS_LEFT_OUT_NOTICE =
+  'Spreadsheets were left out of this answer because no cell matched the question.';
+const CELL_ANSWER_HISTORY = 'Answered from spreadsheet cells. The values are not repeated here.';
+
+/** @param {{ leftOutHint?: string }} run */
+const leftOutNotice = ({ leftOutHint }) => ({
+  text: [SPREADSHEETS_LEFT_OUT_NOTICE, leftOutHint].filter(Boolean).join(' '),
+  notice: true,
+  displayOnly: true
+});
 
 const RESPONSE_MODES = {
   fast: {
@@ -383,17 +397,7 @@ Now respond as JSON:`;
       // Fall through to normal flow if something fails
     }
 
-    const {
-      retrieval,
-      prompt,
-      holisticIntent,
-      correctionIntent,
-      comparisonIntent,
-      gapAnalysisIntent,
-      contradictions,
-      forcedResponseMode,
-      memory
-    } = await this._runRetrieval({
+    const run = await this._runRetrieval({
       sessionId,
       cleanQuery,
       topK,
@@ -404,6 +408,15 @@ Now respond as JSON:`;
       strictScope,
       responseMode
     });
+    const {
+      retrieval,
+      holisticIntent,
+      correctionIntent,
+      comparisonIntent,
+      gapAnalysisIntent,
+      forcedResponseMode,
+      memory
+    } = run;
 
     if (strictScope && (!retrieval.sources || retrieval.sources.length === 0)) {
       /** @type {Record<string, any>} */
@@ -432,8 +445,10 @@ Now respond as JSON:`;
       };
     }
 
-    const workbook = await this._workbookTurn(cleanQuery, retrieval, memory, forcedResponseMode);
+    const workbook = await this._workbookTurn(cleanQuery, run);
     if (workbook) return workbook;
+    // Read after the workbook turn, which may have rebuilt them.
+    const { prompt, contradictions } = run;
 
     const llamaResult = await this.llamaService.analyzeText(prompt, {
       format: 'json'
@@ -450,7 +465,7 @@ Now respond as JSON:`;
       };
     }
 
-    const parsed = this._parseResponse(llamaResult.response, retrieval.sources);
+    const parsed = this._readReply(llamaResult.response, cleanQuery, run);
     if (!retrieval?.sources?.length) {
       parsed.documentAnswer = [];
     }
@@ -480,9 +495,10 @@ Now respond as JSON:`;
         });
       }
     }
+    if (run.leftOut) parsed.modelAnswer.push(leftOutNotice(run));
     // The local model stopped at its output-token cap: the answer is a prefix.
     if (llamaResult.truncated === true) {
-      parsed.modelAnswer.push({ text: LOCAL_OUTPUT_TRUNCATED_NOTICE });
+      parsed.modelAnswer.push({ text: LOCAL_OUTPUT_TRUNCATED_NOTICE, notice: true });
     }
     await this._saveMemoryTurn(memory, cleanQuery, {
       text: this._formatForMemory(parsed, retrieval.sources),
@@ -747,17 +763,7 @@ Now respond as JSON:`;
         return;
       }
 
-      const {
-        retrieval,
-        prompt,
-        holisticIntent,
-        correctionIntent,
-        comparisonIntent,
-        gapAnalysisIntent,
-        contradictions,
-        forcedResponseMode,
-        memory
-      } = await this._runRetrieval({
+      const run = await this._runRetrieval({
         sessionId,
         cleanQuery,
         topK,
@@ -769,6 +775,15 @@ Now respond as JSON:`;
         responseMode,
         regeneratedInput: skipSaveUserTurn ? cleanQuery : null
       });
+      const {
+        retrieval,
+        holisticIntent,
+        correctionIntent,
+        comparisonIntent,
+        gapAnalysisIntent,
+        forcedResponseMode,
+        memory
+      } = run;
       memory._documentScope = documentScopeItems || [];
 
       // Retrieval does not watch the signal, so a Stop or a conversation
@@ -839,7 +854,7 @@ Now respond as JSON:`;
         return;
       }
 
-      const workbook = await this._workbookTurn(cleanQuery, retrieval, memory, forcedResponseMode, {
+      const workbook = await this._workbookTurn(cleanQuery, run, {
         signal: streamController.signal,
         skipUserMessage: skipSaveUserTurn
       });
@@ -854,15 +869,23 @@ Now respond as JSON:`;
         }
         return;
       }
+      // Read after the workbook turn, which may have rebuilt them.
+      const { prompt, contradictions } = run;
 
       let fullResponse = '';
       let tokenCount = 0;
       const onTokenRetrieval = (/** @type {any} */ token) => {
         fullResponse += token;
         tokenCount++;
-        emitPreviewDelta(fullResponse);
+        // An amount that has not been checked must not flash on screen.
+        if (!run.leftOut) emitPreviewDelta(fullResponse);
         if (tokenCount % 20 === 0 && onEvent) {
-          onEvent({ type: 'status', text: 'Analyzing documents...' });
+          onEvent({
+            type: 'status',
+            text: run.leftOut
+              ? 'Checking the amounts against your files...'
+              : 'Analyzing documents...'
+          });
         }
       };
       const cloudProviderRetrieval = this._resolveGenerateBackend('chat');
@@ -879,9 +902,9 @@ Now respond as JSON:`;
           text: 'Cloud provider unavailable; using local model'
         });
       }
-      emitPreviewDelta(fullResponse, { force: true });
+      if (!run.leftOut) emitPreviewDelta(fullResponse, { force: true });
 
-      const parsed = this._parseResponse(fullResponse, retrieval.sources);
+      const parsed = this._readReply(fullResponse, cleanQuery, run);
       if (!retrieval?.sources?.length) {
         parsed.documentAnswer = [];
       }
@@ -900,8 +923,9 @@ Now respond as JSON:`;
         }
         parsed.modelAnswer.push({ text: fallbackText });
       }
+      if (run.leftOut) parsed.modelAnswer.push(leftOutNotice(run));
       if (retrievalStream.truncated) {
-        parsed.modelAnswer.push({ text: truncationNoticeFor(retrievalStream) });
+        parsed.modelAnswer.push({ text: truncationNoticeFor(retrievalStream), notice: true });
       }
 
       // Do not emit a final full-prose { type: 'chunk' }: streaming preview deltas
@@ -1359,86 +1383,129 @@ Now respond as JSON:`;
     // number across turns (ids may be non-contiguous within a turn).
     retrieval.sources = memoryStore.applyStableCitationIds(memory, retrieval.sources);
 
-    const contradictions = this._detectContradictions(retrieval.sources);
-
     const persona = await this._getPersona();
     const effectiveContext =
       typeof this.llamaService?._getEffectiveContextSize === 'function'
         ? this.llamaService._getEffectiveContextSize('text')
         : 2048;
-    const built = this._buildPrompt({
-      query: cleanQuery,
-      history,
-      sources: retrieval.sources,
-      persona,
-      responseMode: forcedResponseMode,
-      intent: {
-        holisticIntent,
-        correctionIntent,
-        comparisonIntent,
-        gapAnalysisIntent
-      },
-      strictScope,
-      contradictions,
-      effectiveContext
-    });
-    // The sources the model saw are the only ones the answer can cite and
-    // the only ones the UI may list. Anything the budget dropped is reported
-    // in meta instead of shown as if it had been read.
-    const keptIds = new Set(built.keptSourceIds);
-    const promptSources = retrieval.sources.filter((/** @type {any} */ s) => keptIds.has(s.id));
-    const droppedForBudget = retrieval.sources.length - promptSources.length;
-    retrieval.sources = promptSources;
-    retrieval.meta = /** @type {any} */ ({
-      ...(retrieval.meta || {}),
-      sourcesInPrompt: promptSources.length,
-      droppedForBudget,
-      extractScale: built.extractScale
-    });
-    const prompt = built.prompt;
 
-    return {
+    /** @type {any} */
+    const run = {
       history,
       retrieval,
       persona,
-      prompt,
       holisticIntent,
       correctionIntent,
       comparisonIntent,
       gapAnalysisIntent,
-      contradictions,
       forcedResponseMode,
       memory
     };
+    const found = retrieval.sources;
+    run.found = found;
+    /**
+     * Write the prompt from the found sources that pass `keep`, and list only
+     * those. Starts from everything found, so a file the budget dropped can
+     * take the room of one left out.
+     * @param {(source: any) => boolean} keep
+     */
+    run.useSources = (keep) => {
+      const sources = found.filter(keep);
+      run.contradictions = this._detectContradictions(sources);
+      const built = this._buildPrompt({
+        query: cleanQuery,
+        // Earlier answers can repeat cells of the spreadsheets left out here.
+        history: run.leftOut ? '' : history,
+        sources,
+        persona,
+        responseMode: forcedResponseMode,
+        intent: {
+          holisticIntent,
+          correctionIntent,
+          comparisonIntent,
+          gapAnalysisIntent
+        },
+        strictScope,
+        spreadsheetsLeftOut: Boolean(run.leftOut),
+        contradictions: run.contradictions,
+        effectiveContext
+      });
+      // The sources the model saw are the only ones the answer can cite and
+      // the only ones the UI may list. Anything the budget dropped is reported
+      // in meta instead of shown as if it had been read.
+      const keptIds = new Set(built.keptSourceIds);
+      const promptSources = sources.filter((/** @type {any} */ s) => keptIds.has(s.id));
+      retrieval.sources = promptSources;
+      retrieval.meta = /** @type {any} */ ({
+        ...(retrieval.meta || {}),
+        sourcesInPrompt: promptSources.length,
+        droppedForBudget: sources.length - promptSources.length,
+        extractScale: built.extractScale
+      });
+      run.prompt = built.prompt;
+    };
+    run.useSources(() => true);
+    return run;
   }
 
   /**
    * Only the desktop chat may read the local workbooks. Never send their
    * cells to a generator or extend the MCP client's indexed-text scope.
+   *
+   * A verified cell answers without the model, beside what other files say in
+   * their own words. Null means carry on with the model. When no cell could be
+   * verified but other files were found, that is with a prompt rebuilt without
+   * the spreadsheets, and `_readReply` checks the amounts it comes back with.
    * @param {string} query
-   * @param {any} retrieval
-   * @param {any} memory
-   * @param {string} responseMode
+   * @param {any} run - What `_runRetrieval` returned
    * @param {{ signal?: AbortSignal, skipUserMessage?: boolean }} [options]
    */
-  async _workbookTurn(query, retrieval, memory, responseMode, options = {}) {
-    const sources = retrieval.sources || [];
-    const response = await answerSpreadsheetQuestion(query, sources, options.signal);
-    if (!response) return null;
+  async _workbookTurn(query, run, options = {}) {
+    const { retrieval, memory, forcedResponseMode: responseMode } = run;
+    const kept = retrieval.sources || [];
+    // Reading cells takes no room in the prompt, so a spreadsheet the prompt
+    // had to drop is still looked up.
+    const sources = [
+      ...kept,
+      ...(run.found || []).filter((/** @type {any} */ s) => isSpreadsheet(s) && !kept.includes(s))
+    ];
+    const found = await answerSpreadsheetQuestion(query, sources, options.signal);
+    if (!found) return null;
     options.signal?.throwIfAborted();
+    const { hint, ...response } = found;
+    const others = sources.filter((/** @type {any} */ s) => !isSpreadsheet(s));
+    const verified = response.documentAnswer.length > 0;
+    if (!verified && others.length) {
+      run.leftOut = sources.filter(isSpreadsheet);
+      run.leftOutHint = hint;
+      run.useSources((/** @type {any} */ s) => !isSpreadsheet(s));
+      return null;
+    }
+    if (verified) {
+      const { quotes, notices } = otherFilesNote(query, response.documentAnswer, others);
+      response.documentAnswer.push(...quotes);
+      response.modelAnswer.unshift(...notices.map((text) => ({ text, notice: true })));
+    }
+    const cited = new Set(response.documentAnswer.flatMap((item) => item.citations));
+    const listed = sources.filter((/** @type {any} */ s) => kept.includes(s) || cited.has(s.id));
     const meta = { ...retrieval.meta, responseMode, spreadsheetCalculation: true };
     await this._saveMemoryTurn(
       memory,
       query,
       {
-        text: this._formatForMemory(response, sources),
+        // History goes into the next prompt, which may be sent to a cloud
+        // provider. The answer itself is kept for display only.
+        text: this._formatForMemory(
+          verified ? { modelAnswer: [{ text: CELL_ANSWER_HISTORY }] } : response,
+          listed
+        ),
         ...response,
-        sources,
+        sources: listed,
         meta
       },
       { skipUserMessage: options.skipUserMessage }
     );
-    return { success: true, response, sources, meta };
+    return { success: true, response, sources: listed, meta };
   }
 
   async _getSessionMemory(/** @type {any} */ sessionId) {
@@ -1535,6 +1602,19 @@ Now respond as JSON:`;
 
   _buildPrompt(/** @type {any} */ params) {
     return buildPrompt(params);
+  }
+
+  /**
+   * Parse the model's reply. When spreadsheets were left out, also remove any
+   * amount the files it did read do not support.
+   * @param {any} rawResponse
+   * @param {string} query
+   * @param {any} run
+   */
+  _readReply(rawResponse, query, run) {
+    const { sources } = run.retrieval;
+    const parsed = this._parseResponse(rawResponse, sources);
+    return run.leftOut ? checkFigures(query, parsed, sources, run.leftOut) : parsed;
   }
 
   _parseResponse(/** @type {any} */ rawResponse, /** @type {any} */ sources) {

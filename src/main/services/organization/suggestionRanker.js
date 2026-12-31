@@ -159,6 +159,11 @@ function generateExplanation(suggestion, file) {
     return explainReview(suggestion.review);
   }
 
+  // Routed because the AI that read the file chose this folder (routingDecision.js).
+  if (suggestion.labelPick) {
+    return `The AI read this file and chose "${suggestion.folder}"`;
+  }
+
   // Routed because the analysis label and the content agree (routingDecision.js).
   if (suggestion.labelAgreement) {
     return `The analysis and the file's meaning both point to "${suggestion.folder}"`;

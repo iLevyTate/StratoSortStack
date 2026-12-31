@@ -31,6 +31,15 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- **Chat reads amounts from your spreadsheets instead of guessing them.** "How much was my electric
+  bill in October?" is answered from the matching cell of an Excel (.xlsx), CSV or TSV file, with
+  the file and cell shown. When a bill covers the same month, chat quotes it too and says if the
+  amounts differ.
+- When no cell matches, chat answers from your other files and removes any amount those files do not
+  support. If it cannot tell which month an amount is for, it says so.
+- Spreadsheet values from these answers are not repeated in the conversation sent to a cloud
+  provider.
+- Chat no longer shows raw code when a small model returns a badly formed reply.
 - **A few corrections no longer outvote the files you leave in place.** Moving two files of the same
   type and label out of a Smart Folder made StratoSort suggest the other folder for every later file
   like them, even when you kept most such files where they were. It now compares both across your
@@ -51,6 +60,12 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   Folder, including its own, and sent later files with the same type and label there without
   checking what they contain, so one wrong move could repeat itself. Past moves still help order the
   suggestions, but a file is now routed by its content or by corrections you made on Organize.
+- **Files go to the folder the AI chose.** Since 5.0.0 a folder's description could outrank the AI
+  that read the file, so a résumé labeled Career could be filed under Research. With a model that
+  can also answer that no folder fits (Qwen2.5 7B or Claude), its folder now comes first, unless
+  another description matches clearly better or you corrected files like it. This covers documents,
+  and pictures when Claude reads them. Auto-organize still leaves a file for review when only the
+  AI's choice points to the folder. **Embedding-first** in Settings keeps going by meaning alone.
 - **Fewer files are held when two folders score about the same.** If the AI's own label names the
   folder in front, the file goes there.
 - **Cloud image analysis no longer stops partway through its answer.** Cloud requests now allow a
