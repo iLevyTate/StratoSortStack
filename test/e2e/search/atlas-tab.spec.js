@@ -100,8 +100,12 @@ test.describe('Knowledge OS Atlas tab', () => {
     const blocking = violations.filter(
       (v) => HARD_FAIL_IMPACTS.has(v.impact) || HARD_FAIL_RULES.has(v.id)
     );
-    expect(blocking.map((v) => ({ id: v.id, impact: v.impact, nodes: v.nodes.length }))).toEqual(
-      []
-    );
+    expect(
+      blocking.map((v) => ({
+        id: v.id,
+        impact: v.impact,
+        nodes: v.nodes.map(({ target, failureSummary }) => ({ target, failureSummary }))
+      }))
+    ).toEqual([]);
   });
 });

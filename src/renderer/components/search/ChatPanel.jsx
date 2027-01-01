@@ -239,8 +239,10 @@ function getAnswerItems(items, sources) {
 function getPrimaryAnswerItems(message) {
   const sources = Array.isArray(message?.sources) ? message.sources : [];
   const documentItems = getAnswerItems(message?.documentAnswer, sources);
-  if (documentItems.length > 0) return documentItems;
-  return getAnswerItems(message?.modelAnswer, sources);
+  const modelItems = getAnswerItems(message?.modelAnswer, sources);
+  if (documentItems.length === 0) return modelItems;
+  // Notices qualify the answer above them, so they show with it.
+  return [...documentItems, ...modelItems.filter((item) => item.notice === true)];
 }
 
 // Inline `[doc-N]` citation tokens (optionally preceded by whitespace).

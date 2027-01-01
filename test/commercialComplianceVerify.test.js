@@ -14,6 +14,16 @@ const packageJson = jest.requireActual('../package.json');
 const packageLock = jest.requireActual('../package-lock.json');
 
 describe('commercial compliance verification', () => {
+  test('direct package overrides follow the manifest when a dependency changes', () => {
+    // A second copy of the version blocks npm before it can update the lockfile.
+    const direct = { ...packageJson.dependencies, ...packageJson.devDependencies };
+    for (const [name, override] of Object.entries(packageJson.overrides)) {
+      if (typeof override === 'string' && Object.hasOwn(direct, name)) {
+        expect(override).toBe(`$${name}`);
+      }
+    }
+  });
+
   test('passes when unknown items are fully waived', () => {
     const report = {
       dependencySummary: { allowed: 1, review_required: 0, high_risk: 0, unknown: 1 },

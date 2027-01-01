@@ -17,26 +17,19 @@ const { isDevelopment } = require('../../shared/configDefaults');
 
 // One inline script in src/renderer/index.html sets __STRATOSORT_SPLASH_AT
 // before the bundle loads; it is allowed by hash so script-src can stay strict
-// (no 'unsafe-inline'/'unsafe-eval'). Production dist/index.html and the
-// dev-server HTML can differ (HtmlWebpackPlugin / HMR), so both hashes are
-// allowed. IMPORTANT: each hash is sha256 base64 of the UTF-8 bytes inside the
+// (no 'unsafe-inline'/'unsafe-eval'). Both builds preserve the template with
+// LF line endings. Each hash is sha256 base64 of the UTF-8 bytes inside the
 // inline <script>…</script> in the built HTML; recompute on any template change.
 const INLINE_SPLASH_SCRIPT_HASHES = Object.freeze([
-  // Production (HtmlWebpackPlugin-minified dist/index.html)
-  "'sha256-+rAcKTFk7yxyXshhFwEbH9Aio5XWbr7YGo7QkmlIN2c='",
-  // Development (unminified build:dev / dev-server HTML)
   "'sha256-f39/1P0IOttywTRLCxSHC0AehneXp8G37TSqcighIHg='"
 ]);
 
 // The one inline <style> in index.html (splash/theme-scoped pre-paint CSS) is
 // allowed by hash so style-src-elem needs no 'unsafe-inline' in production.
 // Same recompute rule as the script hashes: sha256 base64 of the UTF-8 bytes
-// inside <style>…</style> in the BUILT dist/index.html, prod + dev variants.
+// inside <style>…</style> in the built dist/index.html.
 // verify:splash-csp checks both.
 const INLINE_SPLASH_STYLE_HASHES = Object.freeze([
-  // Production (HtmlWebpackPlugin-minified dist/index.html)
-  "'sha256-8+FCCPZ8ezpbB/cKbXscRt7pIAxrfFvWCZO/Kgn9c0A='",
-  // Development (unminified build:dev / dev-server HTML)
   "'sha256-RGYVlYi/IeA1SUM7P/hf0er+6yKs7/mLILAfHtUsTjQ='"
 ]);
 

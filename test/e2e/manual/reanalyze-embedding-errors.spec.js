@@ -23,6 +23,7 @@
  */
 
 const { test, expect } = require('@playwright/test');
+const { reanalysisProgress, assertReanalysis } = require('../helpers/reanalysisOutcome');
 const path = require('path');
 const fs = require('fs/promises');
 const fsSync = require('fs');
@@ -152,7 +153,7 @@ test.describe('Reanalyze all: embedding outcomes (real models)', () => {
 
     let names = [];
     if (!USE_PROFILE) {
-      workDir = await createTempDir('stratosort-reanalyze-');
+      workDir = await createTempDir('stratosort-e2e-reanalyze-');
       const folderPath = path.join(workDir, 'Prints');
       names = await writeLibrary(folderPath);
       const added = await window.evaluate(
@@ -169,34 +170,35 @@ test.describe('Reanalyze all: embedding outcomes (real models)', () => {
 
     const metrics = async () =>
       window.evaluate(async () => (await window.electronAPI.system.getMetrics())?.pipeline);
+    const watcher = () =>
+      window.evaluate(async () => window.electronAPI.smartFolders.watcherStatus());
+    // The UI and text backend can be ready before deferred startup attaches
+    // the watcher. Reanalyze all starts it if needed, so wait for availability
+    // before capturing the baseline and submit the request exactly once.
+    await expect
+      .poll(async () => (await watcher())?.status?.available, {
+        message: 'Smart Folder watcher available for reanalysis',
+        timeout: 60_000,
+        intervals: [250, 500, 1000]
+      })
+      .toBe(true);
     const before = await metrics();
+    const watcherBefore = await watcher();
 
     const started = Date.now();
-    // A profile that already has Smart Folders may not have started the
-    // watcher yet; Reanalyze all needs it.
-    let reanalyze = await window.evaluate(async () =>
+    const reanalyze = await window.evaluate(async () =>
       window.electronAPI.embeddings.reanalyzeAll({})
     );
-    if (reanalyze?.errorCode === 'WATCHER_NOT_AVAILABLE') {
-      const startedWatcher = await window.evaluate(async () =>
-        window.electronAPI.smartFolders.watcherStart()
-      );
-      console.log('[reanalyze] watcher start:', JSON.stringify(startedWatcher).slice(0, 200));
-      reanalyze = await window.evaluate(async () => window.electronAPI.embeddings.reanalyzeAll({}));
-    }
     console.log('[reanalyze] started:', JSON.stringify(reanalyze).slice(0, 300));
 
-    // Wait for the watcher to take the files and finish them.
+    // A small batch may finish before the first poll. A rejected request
+    // should save its diagnostic report and fail without waiting for a scan.
     let status = null;
-    let sawWork = false;
-    while (Date.now() - started < 20 * 60_000) {
+    while (reanalyze?.success && reanalyze.queued > 0 && Date.now() - started < 20 * 60_000) {
       await new Promise((r) => setTimeout(r, 5000));
-      status = await window.evaluate(async () => window.electronAPI.smartFolders.watcherStatus());
-      const s = status?.status || status;
-      const busy = (Number(s?.queueLength) || 0) + (Number(s?.processingCount) || 0);
-      if (busy > 0) sawWork = true;
-      if (sawWork && busy === 0) break;
-      if (!sawWork && Date.now() - started > 120_000) break;
+      status = await watcher();
+      const { processed, pending } = reanalysisProgress(watcherBefore, status);
+      if (pending === 0 && (processed >= reanalyze.queued || Date.now() - started > 120_000)) break;
     }
     const after = await metrics();
 
@@ -208,6 +210,7 @@ test.describe('Reanalyze all: embedding outcomes (real models)', () => {
       }),
       files: names,
       reanalyze,
+      watcherBefore,
       watcherStatus: status,
       seconds: Math.round((Date.now() - started) / 1000),
       embeddingBefore: before?.embedding || null,
@@ -217,6 +220,6 @@ test.describe('Reanalyze all: embedding outcomes (real models)', () => {
     await fs.mkdir(REPORT_DIR, { recursive: true });
     await fs.writeFile(path.join(REPORT_DIR, 'report.json'), JSON.stringify(report, null, 2));
     console.log('[reanalyze] embedding after:', JSON.stringify(after?.embedding, null, 1));
-    expect(after?.embedding, 'embedding pipeline metrics').toBeTruthy();
+    assertReanalysis(report);
   });
 });

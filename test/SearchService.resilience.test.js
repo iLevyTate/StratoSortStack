@@ -18,6 +18,7 @@ jest.mock('fs', () => ({
   }
 }));
 
+const { ReRankerService } = require('../src/main/services/ReRankerService');
 const { SearchService } = require('../src/main/services/SearchService');
 
 describe('SearchService (resilience)', () => {
@@ -238,6 +239,42 @@ describe('SearchService (resilience)', () => {
     await expect(service.vectorSearch('hello', 5, { propagateErrors: true })).rejects.toThrow(
       'index corrupt'
     );
+  });
+
+  test('hybridSearch returns a valid zero before a higher retrieval hit whose LLM call failed', async () => {
+    const generateText = jest.fn(({ prompt }) => {
+      if (prompt.includes('Name: first.txt')) throw new Error('LLM unavailable');
+      return Promise.resolve({ response: '0' });
+    });
+    const reRankerService = new ReRankerService({ llamaService: { generateText } });
+    const { service } = makeService({ reRankerService });
+    const hits = ['first', 'second'].map((id, index) => ({
+      id,
+      score: 0.9 - index * 0.1,
+      metadata: { name: id + '.txt', path: '/' + id + '.txt' },
+      matchDetails: {}
+    }));
+    service.bm25Search = jest.fn().mockResolvedValue(hits);
+    service._vectorSearchWithTimeout = jest
+      .fn()
+      .mockResolvedValue({ results: hits, timedOut: false });
+    try {
+      const res = await service.hybridSearch('synthetic query', {
+        mode: 'hybrid',
+        minScore: 0,
+        rerank: true,
+        rerankTopN: 2,
+        chunkWeight: 0
+      });
+      expect(res.success).toBe(true);
+      expect(res.results.map(({ id, llmScore }) => [id, llmScore])).toEqual([
+        ['second', 0],
+        ['first', null]
+      ]);
+      expect(res.results[1].score).toBeGreaterThan(res.results[0].score);
+    } finally {
+      await reRankerService.cleanup();
+    }
   });
 
   test('hybridSearch tolerates reranker failure and still returns results', async () => {

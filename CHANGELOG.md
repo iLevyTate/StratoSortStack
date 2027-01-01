@@ -12,6 +12,77 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Changed
+
+- **Smart Folder descriptions are written against your other folders.** The description button now
+  reads the names of the files already in the folder and your other Smart Folders' descriptions. It
+  says what the files are about, and adds a short "Not …" clause when another folder covers a
+  similar subject. Generated descriptions stay within the 300 characters the AI reads.
+- **The AI adds to a description you started instead of replacing it.** With your own words in the
+  box, the button reads **Add to it with AI** and puts one sentence after them. Words you type while
+  it works are kept, and when the AI is unavailable your text is left as it is rather than swapped
+  for a template.
+- The description hints now warn when a description mostly lists file types, such as "Any .wav,
+  .flac or .mp3 file". Files are matched by what they are about, so a render, photo or PDF of the
+  same subject would not match. Extensions still help, after a few words about the subject.
+- A collapsed Smart Folder card marks a description tip with a small warning icon (the tip shows on
+  hover) instead of a third line that read like the description and made the card taller. Expanded
+  cards and the description hints use the theme's warning colour, which also reads in dark mode.
+
+### Fixed
+
+- **Chat reads amounts from your spreadsheets instead of guessing them.** "How much was my electric
+  bill in October?" is answered from the matching cell of an Excel (.xlsx), CSV or TSV file, with
+  the file and cell shown. When a bill covers the same month, chat quotes it too and says if the
+  amounts differ.
+- When no cell matches, chat answers from your other files and removes any amount those files do not
+  support. If it cannot tell which month an amount is for, it says so.
+- Spreadsheet values from these answers are not repeated in the conversation sent to a cloud
+  provider.
+- Chat no longer shows raw code when a small model returns a badly formed reply.
+- **A few corrections no longer outvote the files you leave in place.** Moving two files of the same
+  type and label out of a Smart Folder made StratoSort suggest the other folder for every later file
+  like them, even when you kept most such files where they were. It now compares both across your
+  ten most recent choices for that type, label and folder, and learns the correction only when more
+  files moved than stayed.
+- **An image is no longer guessed from its text while the AI is busy.** On a PC with room for one AI
+  model at a time, a chat or search answer could keep the image model from starting. StratoSort then
+  filed the picture from the few words in it, as if it had looked at it. It now waits up to 45
+  seconds for the other task and tries again. If the image model still cannot start, the file stays
+  where it is, with a message saying to analyze it again.
+- **Images are filed by what they show, not by your folder descriptions.** The local image model
+  sometimes repeated a Smart Folder's description instead of describing the picture, so a diagram
+  could be renamed as a family photo and moved to that folder with high confidence. StratoSort now
+  reads the text in an image before analyzing it, spots a repeated description, and looks at the
+  picture again without the folder list. If it still cannot describe the image, it holds it for
+  review.
+- **Past moves no longer decide where a file goes.** StratoSort remembered every move into a Smart
+  Folder, including its own, and sent later files with the same type and label there without
+  checking what they contain, so one wrong move could repeat itself. Past moves still help order the
+  suggestions, but a file is now routed by its content or by corrections you made on Organize.
+- **Files go to the folder the AI chose.** Since 5.0.0 a folder's description could outrank the AI
+  that read the file, so a résumé labeled Career could be filed under Research. With a model that
+  can also answer that no folder fits (Qwen2.5 7B or Claude), its folder now comes first, unless
+  another description matches clearly better or you corrected files like it. This covers documents,
+  and pictures when Claude reads them. Auto-organize still leaves a file for review when only the
+  AI's choice points to the folder. **Embedding-first** in Settings keeps going by meaning alone.
+- **Fewer files are held when two folders score about the same.** If the AI's own label names the
+  folder in front, the file goes there.
+- **Cloud image analysis no longer stops partway through its answer.** Cloud requests now allow a
+  longer reply. About 40% of images had been falling back to the local vision model.
+- **Confidence from a cloud model is no longer cut to 60% when two folders look alike.** That check
+  exists for small local models. A cloud answer is still lowered when the folders point somewhere
+  else, when no folder fits well, or when its category matches no folder.
+- Uncategorized no longer counts as the runner-up folder, so it cannot make a clear match look
+  close.
+- A reported confidence of exactly 1 now shows as 1% instead of 100%.
+- The Knowledge Graph shows the React Flow credit again, at the bottom center.
+
+### Security
+
+- Updated `tar` and `minimatch`, which StratoSort uses to read archives and match file names, to
+  versions that fix newly published security warnings.
+
 ## [5.6.0] - 2026-12-22
 
 ### Added

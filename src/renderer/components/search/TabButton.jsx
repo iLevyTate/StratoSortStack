@@ -23,9 +23,7 @@ function TabButton({ value, active, onClick, icon: Icon, label, tooltip }) {
       size="sm"
       leftIcon={<Icon className="w-4 h-4" />}
       className={`rounded-lg ${
-        active
-          ? 'text-stratosort-blue border-stratosort-blue/35'
-          : 'text-system-gray-500 hover:text-system-gray-800'
+        active ? 'border-stratosort-blue/35' : 'text-system-gray-500 hover:text-system-gray-800'
       }`}
       title={tooltip}
     >

@@ -258,8 +258,8 @@ function _pinnedSha256(tag, assetName, overrideSha256) {
 
 /**
  * Hosts we trust to serve the vision runtime archive. GitHub releases are the
- * canonical source; `objects.githubusercontent.com` is the CDN redirect target
- * for download URLs. Operators can extend this list for mirrored builds via the
+ * canonical source. Both the old and current release CDNs are also trusted by
+ * scripts/setup-vision-runtime.js. Operators can extend this list via the
  * `STRATOSORT_LLAMA_CPP_ALLOWED_HOSTS` environment variable (comma-separated).
  *
  * Security note: without this allowlist, `STRATOSORT_LLAMA_CPP_URL` would allow
@@ -270,6 +270,7 @@ function _pinnedSha256(tag, assetName, overrideSha256) {
 const DEFAULT_ALLOWED_RUNTIME_HOSTS = [
   'github.com',
   'objects.githubusercontent.com',
+  'release-assets.githubusercontent.com',
   'github-releases.githubusercontent.com',
   'codeload.github.com'
 ];

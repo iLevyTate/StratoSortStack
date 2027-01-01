@@ -24,13 +24,16 @@ const FALLBACK_METHODS = Object.freeze(
     // No reader for the format in this build (BIFF .xls, PPT97, a HEIC
     // without an HEVC decoder, a password-protected .doc): installing a
     // model changes nothing, so it is never retried as a capability gap.
-    'format_unsupported'
+    'format_unsupported',
+    // The vision model ran and could not describe the picture. Asking the
+    // same model again gives the same answer.
+    'vision_no_description'
   ])
 );
 
 /**
  * Fallbacks a newly installed / recovered model can fix. `pdf_no_text`,
- * `extension_short_circuit` and `format_unsupported` are content, policy or
+ * `extension_short_circuit`, `format_unsupported` and `vision_no_description` are content, policy or
  * build limitations — retrying them would loop forever (or, bounded by
  * PROVISIONAL_MAX_RETRIES, analyze every .xls three times for nothing).
  */

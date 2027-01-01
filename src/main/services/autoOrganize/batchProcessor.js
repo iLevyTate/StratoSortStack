@@ -25,6 +25,19 @@ const CONFIDENCE_THRESHOLDS = {
 /** Used when the engine flagged a file for review without saying why. */
 const NEEDS_REVIEW_EXPLANATION = 'No Smart Folder matched this file well; held for review';
 
+/** Legacy batches can supply only a group score. Never replace an explicit
+ * low or invalid score with that average.
+ * @param {any} file
+ * @param {number} groupScore
+ * @returns {number|null}
+ */
+function fileConfidence(file, groupScore) {
+  let score = file?.confidence;
+  if (score === undefined) score = file?.suggestion?.confidence;
+  if (score === undefined) score = groupScore;
+  return Number.isFinite(score) && score >= 0 && score <= 1 ? score : null;
+}
+
 /**
  * Process batch suggestion results
  *
@@ -79,9 +92,8 @@ function processBatchResults(batchSuggestions, files, options, results, smartFol
       const lookupKey = fileWithSuggestion.path || fileWithSuggestion.name;
       const file = fileMap.get(lookupKey) || fileWithSuggestion;
       let { suggestion } = fileWithSuggestion;
-      const confidence = Number.isFinite(fileWithSuggestion?.confidence)
-        ? fileWithSuggestion.confidence
-        : group.confidence || 0;
+      const score = fileConfidence(fileWithSuggestion, group.confidence);
+      const confidence = score ?? 0;
 
       // Ensure we have a valid source path
       const sourcePath = file.path || fileWithSuggestion.path;
@@ -93,7 +105,11 @@ function processBatchResults(batchSuggestions, files, options, results, smartFol
       // No Smart Folder was a confident match. Whatever the threshold, the
       // file is held: the default folder it was given is not a destination
       // anyone chose.
-      if (fileWithSuggestion.needsReview === true || suggestion?.needsReview === true) {
+      if (
+        score === null ||
+        fileWithSuggestion.needsReview === true ||
+        suggestion?.needsReview === true
+      ) {
         holdForReview(results, file, {
           suggestion,
           alternatives: fileWithSuggestion.alternatives,
@@ -241,9 +257,13 @@ async function batchOrganize(
     }
     // A file no Smart Folder matched confidently is never auto-approved, even
     // in a group whose average clears the threshold.
-    const reviewFiles = group.files.filter(
-      (/** @type {any} */ f) => f?.needsReview === true || f?.suggestion?.needsReview === true
-    );
+    const reviewFiles = group.files.filter((/** @type {any} */ file) => {
+      if (file?.needsReview === true || file?.suggestion?.needsReview === true) return true;
+      const score = fileConfidence(file, group.confidence);
+      return (
+        score === null || (group.confidence >= confidenceThreshold && score < confidenceThreshold)
+      );
+    });
     if (reviewFiles.length > 0) {
       results.skipped.push({
         folder: group.folder,

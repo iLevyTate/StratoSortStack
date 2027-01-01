@@ -7,8 +7,19 @@
  * came out on top. A file is routed to a Smart Folder only when one of these
  * holds for that folder:
  *
- *   - learned: a learned pattern, a learned correction or a saved feedback
- *     rule points there
+ *   - learned: a learned correction or a saved feedback rule points there. A
+ *     learned pattern ("a PDF labeled X went to Y before") is not enough: it
+ *     knows the file type and the label, not the file, and most patterns come
+ *     from the app's own moves, so one wrong move would repeat itself. It can
+ *     rank a folder, never route to it
+ *   - label: the text model that read the file named it, and that model is one
+ *     that answers "Uncategorized" when nothing fits (modelRegistry
+ *     labelsCanAbstain). The analysis step already hands the file to the
+ *     folder whose description matches clearly better (categorySource
+ *     embedding_override), so a label that got this far was not outweighed.
+ *     Not for images a local model read, whose labels say what a picture looks
+ *     like, and not when
+ *     the user chose Embedding-first routing
  *   - content: what the file contains matches it at CONFIDENT_CONTENT_SCORE
  *     or more, and no other folder comes within AMBIGUOUS_MARGIN. A summary
  *     alone must also clear the no-folder checks below.
@@ -19,6 +30,8 @@
  *     CONFIDENT_CONTENT_SCORE or more with the same margin. The content score
  *     comes from a vector that embeds the model's summary and keywords, so on
  *     its own it repeats the label; the text is the independent check
+ *   - tie: two folders match the content about equally, and the analysis
+ *     model's label names the one in front
  *   - name: the folder claims the file's extension, is named outright by the
  *     file's type, or (in the routing modes that rank by the analysis label)
  *     is named outright by that label or by the file's vendor, organization,
@@ -75,6 +88,7 @@ const NAME_ONLY_MAX_CONFIDENCE = 0.7;
 
 const ROUTING_BASIS = Object.freeze({
   LEARNED: 'learned',
+  LABEL: 'ai_label',
   CONTENT: 'content_match',
   AGREEMENT: 'label_agreement',
   NAME: 'name_match',
@@ -101,20 +115,6 @@ function folderKey(suggestion) {
     return `path:${normalizePathForIndex(suggestion.path)}`;
   }
   return `name:${String(suggestion?.folder || suggestion?.name || '').toLowerCase()}`;
-}
-
-/**
- * @param {any} folder - smart folder record
- * @returns {string[]} every key a suggestion for this folder may carry
- */
-function folderKeys(folder) {
-  const keys = [];
-  if (folder?.id) keys.push(`id:${folder.id}`);
-  if (typeof folder?.path === 'string' && folder.path) {
-    keys.push(`path:${normalizePathForIndex(folder.path)}`);
-  }
-  keys.push(`name:${String(folder?.name || '').toLowerCase()}`);
-  return keys;
 }
 
 /**
@@ -272,6 +272,31 @@ function findNameMatch(file, smartFolders, { useLabels = true } = {}) {
   return null;
 }
 
+/** @param {any} file */
+function isImageFile(file) {
+  const extension = String(file?.extension || path.extname(file?.name || file?.path || ''));
+  return getFileTypeCategory(extension.replace(/^\./, '').toLowerCase()) === 'Images';
+}
+
+/** @param {any} file */
+function isClaudeAnalysis(file) {
+  return file?.analysis?.provider === 'anthropic';
+}
+
+/**
+ * True when the model that read the file can answer that no folder fits: a
+ * local text model marked labelsCanAbstain, or Claude. Not every
+ * cloud provider, because a custom address can serve a model that always names
+ * a folder.
+ *
+ * @param {any} file
+ * @returns {boolean}
+ */
+function modelCanAbstain(file) {
+  const analysis = file?.analysis;
+  return isClaudeAnalysis(file) || labelsCanAbstain(analysis?.model);
+}
+
 /**
  * The analysis model's own label, when that label is evidence:
  * the model can answer "Uncategorized" (so naming a folder means something) and
@@ -283,7 +308,45 @@ function findNameMatch(file, smartFolders, { useLabels = true } = {}) {
  */
 function trustedLabel(file) {
   const analysis = file?.analysis && typeof file.analysis === 'object' ? file.analysis : {};
-  if (!labelsCanAbstain(analysis.model) || isFallbackAnalysis(analysis)) return null;
+  if (!modelCanAbstain(file) || isFallbackAnalysis(analysis)) return null;
+  const label =
+    analysis.categorySource === 'embedding_override'
+      ? analysis.llmOriginalCategory
+      : analysis.category;
+  return typeof label === 'string' && label.trim() ? label.trim() : null;
+}
+
+/**
+ * The folder the AI chose for the file, when that choice decides. For an image
+ * only Claude's does: a local vision label says what a picture looks like.
+ * An embedding override means a folder description matched the file clearly
+ * better than the model's folder did, so the content rule judges those.
+ *
+ * @param {any} file
+ * @param {any[]} smartFolders
+ * @returns {any|null} smart folder record
+ */
+function findLabelPick(file, smartFolders) {
+  if (file?.analysis?.categorySource === 'embedding_override') return null;
+  if (isImageFile(file) && !isClaudeAnalysis(file)) return null;
+  return findTrustedLabelFolder(trustedLabel(file), smartFolders);
+}
+
+/**
+ * The label that may break a tie between two folders the content already
+ * matches: a trusted one, or a vision model's, local or cloud (a text model
+ * that stood in for the vision model leaves its name without a provider). A
+ * vision label is not used for more than that.
+ *
+ * @param {any} file
+ * @returns {string|null}
+ */
+function tieBreakLabel(file) {
+  const trusted = trustedLabel(file);
+  if (trusted) return trusted;
+  const analysis = file?.analysis && typeof file.analysis === 'object' ? file.analysis : {};
+  if ((analysis.model && !analysis.provider) || isFallbackAnalysis(analysis)) return null;
+  if (!isImageFile(file)) return null;
   const label =
     analysis.categorySource === 'embedding_override'
       ? analysis.llmOriginalCategory
@@ -316,17 +379,13 @@ function needsTextCheck(score) {
 
 /**
  * @param {any} candidate
- * @param {Set<string>} learnedKeys
  * @returns {boolean}
  */
-function isLearned(candidate, learnedKeys) {
+function isLearned(candidate) {
   if (!candidate) return false;
-  if (candidate.method === 'learned_correction' || candidate.source === 'user_pattern') {
-    return true;
-  }
+  if (candidate.method === 'learned_correction') return true;
   const memory = candidate.memoryAdjustment;
-  if (memory && Number(memory.boost) > Number(memory.penalty || 0)) return true;
-  return learnedKeys.has(folderKey(candidate));
+  return Boolean(memory && Number(memory.boost) > Number(memory.penalty || 0));
 }
 
 /**
@@ -349,35 +408,24 @@ function isLearned(candidate, learnedKeys) {
  * @param {any} params.file
  * @param {any[]} params.ranked - final ranked suggestions (after memory and learned corrections)
  * @param {any[]} params.sourceSuggestions - canonicalized per-source suggestions, before merging
- * @param {any[]} [params.patternMatches] - learned user-pattern suggestions
  * @param {any[]} params.smartFolders
  * @param {{ folder: string, path?: string, folderId?: string, isDefault?: boolean, score: number }[]} [params.textMatches] -
  *   Smart Folders ranked against the file's own text, best first
  * @param {boolean} [params.useLabels] - the routing mode ranks by the analysis label
+ * @param {boolean} [params.labelFirst] - a trusted label picks the folder before the content does
  * @returns {RoutingDecision}
  */
 function decideRouting({
   file,
   ranked,
   sourceSuggestions,
-  patternMatches = [],
   smartFolders,
   textMatches = [],
-  useLabels = true
+  useLabels = true,
+  labelFirst = false
 }) {
   const candidates = (Array.isArray(ranked) ? ranked : []).filter(isDestinationCandidate);
   const { scores: contentScores, nonSemantic } = buildContentScores(sourceSuggestions);
-  const learnedKeys = new Set(
-    (Array.isArray(patternMatches) ? patternMatches : [])
-      .filter((match) => match?.method === 'user_pattern' && match.folder)
-      .map((match) => {
-        const folder = (Array.isArray(smartFolders) ? smartFolders : []).find(
-          (f) => f?.name && String(f.name).toLowerCase() === String(match.folder).toLowerCase()
-        );
-        return folder ? folderKeys(folder) : [folderKey(match)];
-      })
-      .flat()
-  );
   const nameMatch = findNameMatch(file, smartFolders, { useLabels });
 
   /** @param {any} candidate @param {number} [score] */
@@ -456,7 +504,7 @@ function decideRouting({
   const top = candidates[0] || null;
   // A specific extension rule is part of the user's folder definition.
   // Saved corrections still win, inferred type matches stay below content.
-  const learned = candidates.find((candidate) => isLearned(candidate, learnedKeys));
+  const learned = candidates.find((candidate) => isLearned(candidate));
   if (nameMatch?.explicit && !isNamed(top)) {
     if (learned) return route(learned, ROUTING_BASIS.LEARNED);
     return route(
@@ -464,6 +512,21 @@ function decideRouting({
       ROUTING_BASIS.NAME
     );
   }
+
+  // The model read the file, and nothing stronger speaks against it: no
+  // correction, no extension rule and no clearly better description match.
+  const labelPick =
+    labelFirst && !learned && !nameMatch?.explicit ? findLabelPick(file, smartFolders) : null;
+  if (labelPick) {
+    const picked = candidates.find((candidate) => isSameFolder(candidate, labelPick));
+    // When the content says the same, keep that stronger explanation.
+    if (picked && isContentConfident(picked)) return route(picked, ROUTING_BASIS.CONTENT);
+    return route(
+      picked || buildNameCandidate({ folder: labelPick, kind: 'label' }, file),
+      ROUTING_BASIS.LABEL
+    );
+  }
+
   if (top) {
     // The folder already in front keeps its place whenever it is confident,
     // so confident matches and learned corrections route as before.
@@ -499,6 +562,20 @@ function decideRouting({
   }
 
   const topContent = byContent[0]?.score || 0;
+  // The content fits this folder well enough and only a near tie holds it
+  // back. Under the bar the label would be the only evidence, so those files
+  // still need the text check above.
+  const tieFolder = findTrustedLabelFolder(tieBreakLabel(file), smartFolders);
+  if (
+    contentBest &&
+    tieFolder &&
+    topContent >= CONFIDENT_CONTENT_SCORE &&
+    !isUnconfirmed(contentBest) &&
+    isSameFolder(contentBest, tieFolder)
+  ) {
+    return route(contentBest, ROUTING_BASIS.AGREEMENT);
+  }
+
   /** @type {string} */
   let reason = REVIEW_REASONS.NO_MATCH;
   if (contentBest && clearsContentBar(contentBest)) reason = REVIEW_REASONS.UNCONFIRMED;
@@ -550,6 +627,7 @@ function buildNameCandidate(nameMatch, file) {
 }
 
 module.exports = {
+  modelCanAbstain,
   CONFIDENT_CONTENT_SCORE,
   AMBIGUOUS_MARGIN,
   NAME_ONLY_MAX_CONFIDENCE,

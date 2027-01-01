@@ -90,8 +90,11 @@ const gscMatch = () => ({
   metadata: { folderName: 'GSC', path: folders[0].path }
 });
 
-/** Move `count` xlsx files the analysis labeled "Bing" into GSC, then quit. */
-async function correctIntoGsc(count) {
+/**
+ * Move `count` xlsx files the analysis labeled "Bing" into GSC, then quit. As in
+ * batchOrganizeHandler, a move against the suggestion records a correction too.
+ */
+async function correctIntoGsc(count, { againstSuggestion = true } = {}) {
   const s1 = makeService([]);
   const learning = new LearningFeedbackService({
     suggestionService: s1,
@@ -105,6 +108,14 @@ async function correctIntoGsc(count) {
       FEEDBACK_SOURCES.AUTO_ORGANIZE_CONFIRMED
     );
     expect(recorded).toBe(true);
+    if (againstSuggestion) {
+      await learning.recordCorrection({
+        filePath: path.join(folders[0].path, `e${i}.xlsx`),
+        wrongFolder: 'Bing',
+        correctFolder: 'GSC',
+        oldCategory: 'Bing'
+      });
+    }
   }
   // What the service container does on quit.
   await s1.shutdown();
@@ -165,7 +176,8 @@ describe('a correction survives a restart', () => {
     expect(r.success).toBe(true);
     expect(r.primary.folder).toBe('GSC');
     expect(r.primary.source).toBe('user_pattern');
-    expect(r.explanation).toBe("You've organized similar files this way before");
+    expect(r.routingDecision.basis).toBe('learned');
+    expect(r.explanation).toBe('You moved 4 similar files from "Bing" to "GSC"');
   });
 
   test('every correction is on disk once shutdown resolves', async () => {
@@ -174,6 +186,14 @@ describe('a correction survives a restart', () => {
     const patterns = new Map(saved.patterns);
     // The later moves land inside the 5 s save throttle; quit must flush them.
     expect(patterns.get('xlsx:bing:gsc')?.count).toBe(4);
+  });
+
+  // Accepted moves include the app's own, so one wrong move would repeat itself.
+  test('moves alone, without a correction, do not override the content match', async () => {
+    await correctIntoGsc(4, { againstSuggestion: false });
+    const r = await suggestNext([bingMatch()]);
+    expect(r.primary.folder).toBe('Bing');
+    expect(r.routingDecision.basis).toBe('content_match');
   });
 
   test('one correction does not override the content match', async () => {
@@ -195,5 +215,37 @@ describe('a correction survives a restart', () => {
     const r = await suggestNext([bingMatch(), gscMatch()]);
     expect(r.primary.folder).toBe('GSC');
     expect(r.primary.source).toBe('user_pattern');
+  });
+
+  /** Bing files the user left in Bing, saved like any other organize. */
+  async function keepInBing(names) {
+    const s1 = makeService([]);
+    const learning = new LearningFeedbackService({
+      suggestionService: s1,
+      getSmartFolders: () => folders
+    });
+    for (const name of names) {
+      await learning.recordFileMove(
+        path.join(tmp, 'in', name),
+        path.join(folders[1].path, name),
+        { category: 'Bing' },
+        FEEDBACK_SOURCES.AUTO_ORGANIZE_CONFIRMED
+      );
+    }
+    await s1.shutdown();
+  }
+
+  test('files left in place outweigh fewer corrections', async () => {
+    await keepInBing(['k0.xlsx', 'k1.xlsx', 'k2.xlsx']);
+    await correctIntoGsc(2);
+    const r = await suggestNext([bingMatch()]);
+    expect(r.primary.folder).toBe('Bing');
+  });
+
+  test('files of another type left in place do not weigh against corrections', async () => {
+    await keepInBing(['k0.csv', 'k1.csv', 'k2.csv']);
+    await correctIntoGsc(2);
+    const r = await suggestNext([bingMatch()]);
+    expect(r.primary.folder).toBe('GSC');
   });
 });

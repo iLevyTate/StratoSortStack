@@ -1,9 +1,8 @@
 #!/usr/bin/env node
 /**
  * Ensures the sha256 in the renderer CSP script-src matches the built
- * dist/index.html inline splash script. HtmlWebpackPlugin output can drift from
- * src/renderer/index.html; a mismatch blocks the inline script under CSP and can
- * break window loading.
+ * dist/index.html inline splash script. Check the emitted page because a
+ * mismatch blocks the inline script under CSP and can break window loading.
  *
  * The allowed hashes live in src/main/core/securityHeaders.js
  * (INLINE_SPLASH_SCRIPT_HASHES), the single source of truth shared by the

@@ -61,12 +61,36 @@ export const smartFoldersIpc = {
   },
   /**
    * @param {string} folderName
-   * @param {{ timeoutMs?: number }} [options]
+   * @param {{ timeoutMs?: number, folderPath?: string, description?: string,
+   *   otherFolders?: Array<{ name?: string, description?: string }> }} [options]
+   *   `folderPath` and `otherFolders` let the AI write the description against
+   *   the files already in the folder and the user's other Smart Folders.
+   *   With `description` (what the user typed so far), the AI adds a sentence
+   *   to it and the reply carries `addition`.
    */
   generateDescription(folderName, options = {}) {
-    const timeoutMs = options?.timeoutMs;
+    const { timeoutMs, folderPath, description, otherFolders } = options || {};
+    /** @type {{ folderPath?: string, description?: string, otherFolders?: Array<{ name: string, description: string }> }} */
+    const context = {};
+    if (typeof folderPath === 'string' && folderPath.trim()) context.folderPath = folderPath.trim();
+    if (typeof description === 'string' && description.trim()) {
+      context.description = description.trim().slice(0, 4000);
+    }
+    if (Array.isArray(otherFolders)) {
+      context.otherFolders = otherFolders
+        .filter((folder) => typeof folder?.name === 'string' && folder.name.trim())
+        .map((folder) => ({
+          name: String(folder.name).trim().slice(0, 255),
+          description:
+            typeof folder.description === 'string' ? folder.description.slice(0, 2000) : ''
+        }))
+        .slice(0, 500);
+    }
+    const api = requireElectronAPI().smartFolders;
     return withDescriptionTimeout(
-      requireElectronAPI().smartFolders.generateDescription(folderName),
+      Object.keys(context).length > 0
+        ? api.generateDescription(folderName, context)
+        : api.generateDescription(folderName),
       timeoutMs
     );
   }

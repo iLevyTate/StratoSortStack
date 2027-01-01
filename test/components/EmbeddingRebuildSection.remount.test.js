@@ -8,7 +8,7 @@
  * names the rebuild that holds the lock; the buttons follow it.
  */
 import React from 'react';
-import { render, screen, act } from '@testing-library/react';
+import { render, screen, act, fireEvent } from '@testing-library/react';
 import '@testing-library/jest-dom';
 
 const mockGetStatsCached = jest.fn();
@@ -50,7 +50,8 @@ jest.mock('../../src/renderer/components/ui/Switch', () => ({
 }));
 
 jest.mock('../../src/renderer/components/ui/Modal', () => ({
-  ConfirmModal: () => null
+  ConfirmModal: ({ isOpen, onConfirm, confirmText }) =>
+    isOpen ? <button onClick={onConfirm}>{confirmText}</button> : null
 }));
 
 jest.mock('../../src/renderer/components/settings/SettingsCard', () => ({
@@ -92,8 +93,8 @@ const stats = (overrides = {}) => ({
   ...overrides
 });
 
-const mount = async () => {
-  render(<EmbeddingRebuildSection addNotification={jest.fn()} />);
+const mount = async (addNotification = jest.fn()) => {
+  render(<EmbeddingRebuildSection addNotification={addNotification} />);
   await act(async () => {
     for (let i = 0; i < 5; i++) await Promise.resolve();
   });
@@ -132,5 +133,32 @@ describe('embeddings maintenance, opened while a rebuild is already running', ()
     await mount();
 
     expect(screen.getByRole('button', { name: 'Rebuild all embeddings' })).toBeEnabled();
+  });
+
+  test('a watcher still loading does not tell users to set up their existing folders again', async () => {
+    const previous = window.electronAPI;
+    const reanalyzeAll = jest.fn().mockResolvedValue({
+      success: false,
+      errorCode: 'WATCHER_NOT_AVAILABLE',
+      error: 'Smart folder watcher not available. Configure smart folders first.'
+    });
+    const notify = jest.fn();
+    mockGetStatsCached.mockResolvedValue(stats());
+    window.electronAPI = { ...previous, embeddings: { reanalyzeAll } };
+    try {
+      await mount(notify);
+      fireEvent.click(screen.getByRole('button', { name: 'Show advanced options' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Reanalyze all files (slow)' }));
+      await act(async () => {
+        fireEvent.click(screen.getByRole('button', { name: 'Reanalyze all' }));
+      });
+      expect(reanalyzeAll).toHaveBeenCalledTimes(1);
+      expect(notify).toHaveBeenCalledWith(
+        'The Smart Folder watcher is unavailable. Wait a moment and try again.',
+        'error'
+      );
+    } finally {
+      window.electronAPI = previous;
+    }
   });
 });

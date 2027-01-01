@@ -71,7 +71,7 @@ const statement = (model) => ({
   analysis: { category: 'Invoices', keywords: ['acme', 'net 30'], confidence: 80, model }
 });
 
-function makeService(textHits) {
+function makeService(textHits, mode = 'embedding') {
   const vectorDb = {
     initialize: jest.fn().mockResolvedValue(true),
     isServerAvailable: jest.fn().mockResolvedValue(true),
@@ -95,7 +95,7 @@ function makeService(textHits) {
   };
   const settings = {
     get: jest.fn(() => null),
-    load: jest.fn().mockResolvedValue({ smartFolderRoutingMode: 'embedding' }),
+    load: jest.fn().mockResolvedValue({ smartFolderRoutingMode: mode }),
     save: jest.fn().mockResolvedValue({ success: true })
   };
   const service = new OrganizationSuggestionService({
@@ -206,4 +206,56 @@ test('a failed text lookup leaves the file for review', async () => {
   const result = await suggest(service, statement(ABSTAINS));
 
   expect(result.needsReview).toBe(true);
+});
+
+describe('in Auto, the folder the AI chose comes first', () => {
+  const labeled = (model, category = 'Receipts') => {
+    const file = statement(model);
+    return { ...file, analysis: { ...file.analysis, category } };
+  };
+  // A clear content match for the other folder, as the batch passes it: Auto
+  // resolves to "embedding" once folder vectors exist.
+  const autoService = () => {
+    const made = makeService([textHit(INVOICES, 0.62)], 'auto');
+    made.vectorDb.queryFolders.mockResolvedValue([textHit(INVOICES, 0.62), textHit(RECEIPTS, 0.5)]);
+    return made;
+  };
+
+  test('over the description that scores higher, below the auto-move bar', async () => {
+    const { service } = autoService();
+
+    const result = await suggest(service, labeled(ABSTAINS));
+
+    expect(result.needsReview).toBeFalsy();
+    expect(result.primary.folder).toBe('Receipts');
+    expect(result.routingDecision.basis).toBe('ai_label');
+    expect(result.confidence).toBeLessThan(0.75);
+    expect(result.explanation).toBe('The AI read this file and chose "Receipts"');
+  });
+
+  test('not with a model that always names a folder', async () => {
+    const { service } = autoService();
+
+    const result = await suggest(service, labeled(ALWAYS_NAMES_A_FOLDER));
+
+    expect(result.primary.folder).toBe('Invoices');
+  });
+
+  test('two corrections away from the chosen folder still win', async () => {
+    const { service } = autoService();
+    const correction = (n) => ({
+      id: `c${n}`,
+      type: 'feedback_reject',
+      source: 'feedback_reject',
+      targetFolder: 'Receipts',
+      filePath: `/Users/example/Downloads/old-${n}.txt`,
+      correction: { extension: 'txt', category: 'receipts', correctFolder: 'Invoices' }
+    });
+    service.feedbackMemoryStore.list = jest.fn().mockResolvedValue([correction(1), correction(2)]);
+
+    const result = await suggest(service, labeled(ABSTAINS));
+
+    expect(result.primary.folder).toBe('Invoices');
+    expect(result.routingDecision.basis).toBe('learned');
+  });
 });

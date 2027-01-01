@@ -33,7 +33,7 @@ test.describe('@live-llm Vision image analysis', () => {
     await closeApp(app);
   });
 
-  test('returns summary or category from analysis.image on a PNG fixture', async () => {
+  test('recognizes colored shapes in a PNG without falling back to the filename', async () => {
     test.setTimeout(TIMEOUTS.VERY_LONG * 2);
 
     const visionReady = await waitForLoadedVisionModel(window);
@@ -44,7 +44,8 @@ test.describe('@live-llm Vision image analysis', () => {
       );
     }
 
-    await fs.access(IMAGE_FIXTURE.path);
+    const image = await fs.readFile(IMAGE_FIXTURE.path);
+    expect(image.subarray(0, 8).toString('hex'), 'PNG signature').toBe('89504e470d0a1a0a');
 
     const analyzed = await window.evaluate(async (imagePath) => {
       try {
@@ -63,12 +64,18 @@ test.describe('@live-llm Vision image analysis', () => {
     const analysis = normalizeAnalysisPayload(analyzed.res);
     assertAnalysisRoutingSignal(analysis);
 
-    const hasDescription = Boolean(
-      analysis.summary ||
-      analysis.description ||
-      (Array.isArray(analysis.keywords) && analysis.keywords.length > 0) ||
-      analysis.category
+    expect(Boolean(analysis.isFallback || analysis._isFallback), analysis.analysisWarning).toBe(
+      false
     );
-    expect(hasDescription, JSON.stringify(analysis)).toBe(true);
+    // This filename is deliberately opaque. A default category or file-type keywords
+    // alone cannot establish that the local vision engine actually read the pixels.
+    const visualEvidence = [
+      analysis.summary,
+      analysis.description,
+      analysis.suggestedName,
+      analysis.llmSuggestedName,
+      ...(Array.isArray(analysis.keywords) ? analysis.keywords : [])
+    ].join(' ');
+    expect(visualEvidence).toMatch(/shape|geometr|triangle|square|circle|rectangle|polygon/i);
   });
 });

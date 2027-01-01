@@ -38,6 +38,8 @@ import { toCanonicalPath } from '../../utils/canonicalPath';
  * @typedef {Object} EngineSuggestionExtra
  * @property {string|null} explanation
  * @property {EngineCandidate[]} alternatives
+ * @property {boolean} [labelMatch] - the engine used a label from the analysis
+ * @property {boolean} [textDisagrees] - the summary pick differs from the file's own text
  * @property {boolean} [needsReview] - no Smart Folder is a confident match
  * @property {string|null} [reviewReason] - no_match, weak_match, unconfirmed or ambiguous
  * @property {string|null} [reviewClosest] - name of the closest Smart Folder
@@ -112,6 +114,15 @@ export function normalizeEngineEntry(entry) {
   const closest = entry?.routingDecision?.best?.folder ?? entry?.suggestion?.review?.best?.folder;
   const reviewClosest = typeof closest === 'string' && closest.trim() ? closest.trim() : null;
   const decision = entry?.routingDecision || entry?.suggestion?.review || null;
+  const labelMatch =
+    decision?.basis === 'ai_label' ||
+    (decision?.basis === 'name_match' && decision.nameMatch?.kind === 'label');
+  const textFolder = decision?.textBest?.folder;
+  const textDisagrees =
+    decision?.basis === 'content_match' &&
+    typeof textFolder === 'string' &&
+    textFolder.trim() &&
+    textFolder.trim().toLowerCase() !== primary?.folder.toLowerCase();
   const reviewClosestScore = toUnitConfidence(decision?.best?.score) ?? null;
   const reviewRunnerUpScore = toUnitConfidence(decision?.runnerUp?.score) ?? null;
   return {
@@ -122,6 +133,8 @@ export function normalizeEngineEntry(entry) {
         ? entry.explanation.trim()
         : null,
     alternatives,
+    ...(labelMatch ? { labelMatch: true } : {}),
+    ...(textDisagrees ? { textDisagrees: true } : {}),
     ...(needsReview
       ? { needsReview: true, reviewReason, reviewClosest, reviewClosestScore, reviewRunnerUpScore }
       : {})
@@ -276,11 +289,12 @@ export function routingScore(routing) {
  * Every analysis is stamped with the Smart Folder definitions it was made
  * under (`analysis.smartFolderHash`, see shared/smartFolderDefinitions). When
  * the definitions change, Organize already re-ranks every file through the
- * suggestion engine with the new folders (useOrganizeSuggestions), so an
- * engine pick is current. What can still be old is the fallback: the label
- * the analysis picked from the old folders (source 'name'), or no folder at
- * all from that label (source 'none'). Those files are stale. While the
- * re-rank is still running, files waiting for it count too.
+ * suggestion engine with the new folders (useOrganizeSuggestions). That
+ * updates folder scores, but it does not regenerate the analysis. Even an
+ * engine pick can repeat an old label directly or via a summary that now
+ * conflicts with the file's own text. Keep learned placements, extension
+ * rules and current text matches. Fallbacks ('name' or 'none') still need
+ * the same check while waiting for the engine or when ranking fails.
  *
  * A stale file is not moved unnoticed: Organize lists them with one button
  * that analyzes them again (the existing Reanalyze), and Move asks first.
@@ -302,6 +316,15 @@ export function isStaleDestination(file, destination, currentHash) {
   const stamped = file?.analysis?.smartFolderHash;
   if (typeof stamped !== 'string' || !stamped || !currentHash) return false;
   if (stamped === currentHash) return false;
+  if (destination?.source === 'engine') {
+    if (destination.engine?.labelMatch) return true;
+    const category = file.analysis.category;
+    return (
+      destination.engine?.textDisagrees === true &&
+      typeof category === 'string' &&
+      category.trim().toLowerCase() === destination.engine.folder?.trim().toLowerCase()
+    );
+  }
   return destination?.source === 'name' || destination?.source === 'none';
 }
 

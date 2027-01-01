@@ -634,6 +634,8 @@ function createStratoSortStore() {
               'analysis.results',
               'files.selectedFiles',
               'files.organizedFiles',
+              'files.organizedPathIndex',
+              'files.lastOrganizeRunFiles',
               'files.fileStates',
               'system.notifications',
               'system.metrics'
@@ -673,19 +675,18 @@ function createStratoSortStore() {
               'payload.fileStates',
               'meta.arg'
             ],
+            // A string path skips its whole subtree, so every other path in the
+            // state is tested against this list: keep it to plain strings. The
+            // two organize-run lists hold up to 10,000 rows of plain data each.
             ignoredPaths: [
-              'analysis.results.error',
               'analysis.results',
               'files.selectedFiles',
               'files.organizedFiles',
+              'files.organizedPathIndex',
+              'files.lastOrganizeRunFiles',
               'files.fileStates',
               'system.notifications',
-              'system.metrics',
-              // File date fields - these are serialized but might briefly contain Date objects during IPC
-              /files\.selectedFiles\.\d+\.(created|modified|accessed|birthtime|mtime|atime|ctime)/,
-              /files\.organizedFiles\.\d+\.(created|modified|accessed|birthtime|mtime|atime|ctime)/,
-              /analysis\.results\.\d+\.(created|modified|accessed|birthtime|mtime|atime|ctime)/,
-              /system\.notifications\.\d+\.(timestamp|displayedAt|seenAt|dismissedAt)/
+              'system.metrics'
             ]
           }
         }).concat(ipcMiddleware, persistenceMiddleware),

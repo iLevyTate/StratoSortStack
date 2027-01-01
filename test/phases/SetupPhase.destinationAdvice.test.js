@@ -149,13 +149,14 @@ jest.mock('../../src/renderer/components/setup', () => ({
 import SetupPhase from '../../src/renderer/phases/SetupPhase';
 import { TRUNCATION } from '../../src/shared/performanceConstants';
 
-// The folder list loads through a mocked IPC call; give it room on a busy machine.
 jest.setTimeout(30000);
-const LOAD_TIMEOUT = { timeout: 10000 };
 
 async function renderSetup() {
-  render(<SetupPhase />);
-  await screen.findAllByTestId('folder-item', {}, LOAD_TIMEOUT);
+  // Flush the mocked folder and settings reads before checking destination advice.
+  await act(async () => {
+    render(<SetupPhase />);
+  });
+  expect(screen.getAllByTestId('folder-item')).toHaveLength(mockFolders.length);
 }
 
 async function openEditor(folderName) {
@@ -222,11 +223,7 @@ describe('SetupPhase destination advice', () => {
     await renderSetup();
 
     expect(
-      await screen.findByText(
-        new RegExp(`compare a file with ${max} Smart Folders at a time`),
-        {},
-        LOAD_TIMEOUT
-      )
+      screen.getByText(new RegExp(`compare a file with ${max} Smart Folders at a time`))
     ).toBeInTheDocument();
     expect(screen.getByText(/so 3 of them are left out/)).toBeInTheDocument();
   });
@@ -339,7 +336,11 @@ describe('SetupPhase destination advice', () => {
     mockFolders = [UNCATEGORIZED, { ...OUTPUT, description: 'Smart folder for Test Folder' }];
     await renderSetup();
 
-    expect(screen.getByText(/^Add a description\./)).toBeInTheDocument();
+    // The collapsed card carries a marker with the warning as its label, not
+    // a line of text that reads like the description.
+    const marker = screen.getByRole('img', { name: /^Description tip: Add a description\./ });
+    expect(marker).toHaveAttribute('title', expect.stringMatching(/^Add a description\./));
+    expect(screen.queryByText(/^Add a description\./)).not.toBeInTheDocument();
 
     await openEditor('Test Folder');
     expect(screen.getByText(/^Add a description\./)).toBeInTheDocument();

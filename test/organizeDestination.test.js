@@ -14,6 +14,7 @@ import {
   findStaleFiles
 } from '../src/renderer/phases/organize/organizeDestination';
 import { findSmartFolderForFile } from '../src/shared/categoryFolderMatching';
+import { getFolderDefinitionsHash } from '../src/shared/smartFolderDefinitions';
 
 const FINANCE = { id: 'f-fin', name: 'Finance', path: '/library/Finance' };
 const TAXES = { id: 'f-tax', name: 'Taxes', path: '/library/Taxes' };
@@ -341,10 +342,66 @@ describe('stale results: picked under Smart Folder definitions that changed', ()
     expect(isStaleDestination(stale, routing, NOW)).toBe(true);
   });
 
-  test('an engine pick is current: it was ranked with the current folders', () => {
+  test('a fresh engine pick that replaces the old label is current', () => {
     const stale = file({ category: 'Taxes', smartFolderHash: 'sf-old' });
     const routing = resolve({ analysis: stale.analysis, engine: engineFor(FINANCE) });
     expect(isStaleDestination(stale, routing, NOW)).toBe(false);
+  });
+
+  test('a description edit exposes an old label still winning over the file text', () => {
+    const notes = { ...TAXES, name: 'Meeting notes' };
+    const sheets = { ...FINANCE, name: 'Search exports' };
+    const before = getFolderDefinitionsHash([notes, sheets]);
+    const folders = [notes, { ...sheets, description: 'Search Console spreadsheet exports' }];
+    const after = getFolderDefinitionsHash(folders);
+    const workbook = {
+      path: '/in/queries.xlsx',
+      analysis: { category: 'Meeting notes', smartFolderHash: before }
+    };
+    const engine = engineFor(notes, {
+      routingDecision: {
+        basis: 'content_match',
+        best: { folder: notes.name, score: 0.66 },
+        textBest: { folder: sheets.name, score: 0.66 }
+      }
+    });
+    const route = (f) =>
+      resolveOrganizeDestination({
+        fileWithEdits: f,
+        engineSuggestion: engine,
+        smartFolders: folders,
+        findSmartFolderForCategory: (name) => folders.find((folder) => folder.name === name)
+      });
+    // Ranking stays untouched. Only a pending suggestion from the old wording needs attention.
+    expect(route(workbook)).toMatchObject({ source: 'engine', folder: notes });
+    const confirmed = {
+      ...workbook,
+      analysis: { ...workbook.analysis, userCategory: notes.name }
+    };
+    const fresh = { ...workbook, analysis: { ...workbook.analysis, smartFolderHash: after } };
+    expect(findStaleFiles([workbook, confirmed, fresh], route, after)).toEqual([workbook]);
+    expect(findStaleFiles([workbook], route, before)).toEqual([]);
+  });
+
+  test.each([
+    ['ai_label', undefined, undefined, true],
+    ['name_match', 'label', undefined, true],
+    ['name_match', 'extension', undefined, false],
+    ['name_match', 'type', undefined, false],
+    ['learned', undefined, 'Finance', false],
+    ['content_match', undefined, 'Taxes', false],
+    ['content_match', undefined, 'Finance', true]
+  ])('%s via %s with best text match %s', (basis, kind, textFolder, expected) => {
+    const stale = file({ category: ' taxes ', smartFolderHash: 'sf-old' });
+    const engine = engineFor(TAXES, {
+      routingDecision: {
+        basis,
+        nameMatch: kind ? { kind } : null,
+        textBest: textFolder ? { folder: textFolder, score: 0.66 } : null
+      }
+    });
+    const routing = resolve({ analysis: stale.analysis, engine });
+    expect(isStaleDestination(stale, routing, NOW)).toBe(expected);
   });
 
   test('the user choice is never stale', () => {

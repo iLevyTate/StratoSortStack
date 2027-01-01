@@ -68,13 +68,14 @@ const {
   explainReview
 } = require('./suggestionRanker');
 const {
+  NAME_ONLY_MAX_CONFIDENCE,
   decideRouting,
+  modelCanAbstain,
   needsTextCheck,
   CONFIDENT_CONTENT_SCORE,
   AMBIGUOUS_MARGIN,
   ROUTING_BASIS
 } = require('./routingDecision');
-const { labelsCanAbstain } = require('../../../shared/modelRegistry');
 
 const {
   calculateFolderFitScore,
@@ -983,15 +984,6 @@ class OrganizationSuggestionServiceCore {
         rankedSuggestions
       );
 
-      // Repeated corrections away from the folder about to be suggested
-      // (item 16). Runs in every routing mode and needs no embeddings.
-      rankedSuggestions = await this._applyLearnedCorrectionOverride(
-        normalizedFile,
-        rankedSuggestions,
-        smartFolders,
-        patternMatches
-      );
-
       // Route only to a confident match (routingDecision.js). A folder that
       // "could be enhanced" for this file is an idea, never a destination, and
       // a file no folder fits confidently needs review: it goes to the default
@@ -999,20 +991,46 @@ class OrganizationSuggestionServiceCore {
       // Reuse stored chunk vectors for label agreement and for summary
       // matches that might be contradicted by the catch-all.
       const textMatches =
-        labelsCanAbstain(normalizedFile.analysis?.model) ||
+        modelCanAbstain(normalizedFile) ||
         semanticMatches.some((match) => needsTextCheck(match.score))
           ? await this.getTextFolderMatches(normalizedFile, smartFolders, smartFolderIndex)
           : [];
-      const decision = decideRouting({
-        file: normalizedFile,
-        ranked: rankedSuggestions,
-        sourceSuggestions: normalizedSuggestions,
-        patternMatches,
+      // Embedding-first is the user's choice to go by meaning alone. A batch
+      // passes the resolved mode, which is "embedding" for Auto too, so ask the
+      // setting itself.
+      const labelFirst = (await this._getRoutingModeSetting()) !== ROUTING_MODES.EMBEDDING;
+      const decide = () =>
+        decideRouting({
+          file: normalizedFile,
+          ranked: rankedSuggestions,
+          sourceSuggestions: normalizedSuggestions,
+          smartFolders,
+          textMatches,
+          // The label names a folder only in the modes that rank by it.
+          useLabels: shouldIncludeLlmCategory,
+          labelFirst
+        });
+      // Repeated corrections away from the folder about to be suggested
+      // (item 16). Runs in every routing mode and needs no embeddings. That
+      // folder comes from the decision, not the ranking: a learned pattern can
+      // rank the corrected folder first without being able to route to it.
+      const uncorrected = decide();
+      if (
+        uncorrected.basis === ROUTING_BASIS.LABEL &&
+        !rankedSuggestions.includes(uncorrected.candidate)
+      ) {
+        // Nothing else ranked the folder the AI chose. Add it, so corrections
+        // away from it are found.
+        rankedSuggestions = [...rankedSuggestions, uncorrected.candidate];
+      }
+      rankedSuggestions = await this._applyLearnedCorrectionOverride(
+        normalizedFile,
+        rankedSuggestions,
         smartFolders,
-        textMatches,
-        // The label names a folder only in the modes that rank by it.
-        useLabels: shouldIncludeLlmCategory
-      });
+        patternMatches,
+        uncorrected.candidate?.folder || uncorrected.best?.folder || null
+      );
+      const decision = decide();
       /** @type {any} */
       let primary = null;
       if (!decision.needsReview) {
@@ -1020,6 +1038,16 @@ class OrganizationSuggestionServiceCore {
         // The label path in LLM routing keeps its own explanation.
         if (decision.nameMatch && primary.method !== 'llm_category') {
           primary = { ...primary, nameMatch: decision.nameMatch };
+        }
+        if (decision.basis === ROUTING_BASIS.LABEL) {
+          // The content did not confirm this folder, so Organize files it but
+          // auto-organize leaves it for a look (its default bar is 0.75).
+          primary = {
+            ...primary,
+            score: Math.min(Number(primary.score) || 0, NAME_ONLY_MAX_CONFIDENCE),
+            confidence: Math.min(Number(primary.confidence) || 0, NAME_ONLY_MAX_CONFIDENCE),
+            labelPick: true
+          };
         }
         if (decision.basis === ROUTING_BASIS.AGREEMENT) {
           primary = { ...primary, labelAgreement: true };
@@ -2250,10 +2278,11 @@ class OrganizationSuggestionServiceCore {
   /**
    * Item 16: when the user has moved at least two different files with this
    * file's type and analysis label away from the folder about to be suggested,
-   * into the same other smart folder (findLearnedCorrection), suggest that
-   * folder instead. Without this, a label that names a folder (lifted to 0.95,
-   * weighted x1.5 in LLM-only and Hybrid routing) beat any number of
-   * corrections, since the correction penalty needs embeddings.
+   * into the same other smart folder, and more often lately than they left such
+   * files where they were (findLearnedCorrection), suggest that folder instead.
+   * Without this, a label that names a folder (lifted to 0.95, weighted x1.5 in
+   * LLM-only and Hybrid routing) beat any number of corrections, since the
+   * correction penalty needs embeddings.
    *
    * Both folders are capped at OVERRIDDEN_FOLDER_MAX_CONFIDENCE, below the
    * auto-organize default (0.75). The corrected folder may go above it only
@@ -2268,21 +2297,29 @@ class OrganizationSuggestionServiceCore {
    * @param {any[]} rankedSuggestions - ranked, adjusted suggestions
    * @param {any[]} smartFolders
    * @param {any[]} [patternMatches] - the pattern suggestions, before merging
+   * @param {string|null} [aboutToSuggest] - the folder routing picks without corrections
    * @returns {Promise<any[]>} the same list, or a re-ranked copy with the override first
    */
   async _applyLearnedCorrectionOverride(
     file,
     rankedSuggestions,
     smartFolders,
-    patternMatches = []
+    patternMatches = [],
+    aboutToSuggest = null
   ) {
     if (!Array.isArray(rankedSuggestions) || rankedSuggestions.length === 0) {
       return rankedSuggestions;
     }
-    const current = rankedSuggestions.find(
+    const destinations = rankedSuggestions.filter(
       (suggestion) =>
         suggestion?.isSmartFolder && suggestion.source !== 'improvement' && suggestion.folder
     );
+    const picked = aboutToSuggest
+      ? destinations.find(
+          (suggestion) => suggestion.folder.toLowerCase() === aboutToSuggest.toLowerCase()
+        )
+      : null;
+    let current = picked || destinations[0];
     const category = file?.analysis?.category;
     if (!current || typeof category !== 'string' || !category.trim()) {
       return rankedSuggestions;
@@ -2298,13 +2335,25 @@ class OrganizationSuggestionServiceCore {
       return rankedSuggestions;
     }
 
-    const learned = findLearnedCorrection({
-      memories,
-      extension: file.extension,
-      category,
-      fromFolder: current.folder,
-      smartFolders
-    });
+    /** @param {any} from */
+    const correctionFrom = (from) =>
+      findLearnedCorrection({
+        memories,
+        extension: file.extension,
+        category,
+        fromFolder: from.folder,
+        smartFolders,
+        keptFiles: this.patternMatcher.getAcceptedFiles({
+          extension: file.extension,
+          category,
+          folder: from.folder
+        })
+      });
+    let learned = correctionFrom(current);
+    if (!learned && current !== destinations[0]) {
+      current = destinations[0];
+      learned = correctionFrom(current);
+    }
     if (!learned) return rankedSuggestions;
 
     const target = learned.folder;

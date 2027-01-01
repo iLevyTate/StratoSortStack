@@ -30,18 +30,18 @@ to skip the model download.
 
 #### `app/` - app shell
 
-| Spec                          | Purpose                                                                               | CI smoke | Needs                                           |
-| ----------------------------- | ------------------------------------------------------------------------------------- | -------- | ----------------------------------------------- |
-| `app-launch.spec.js`          | The app starts, the window opens, the UI renders and the core APIs exist              | yes      |                                                 |
-| `navigation.spec.js`          | Moving between phases, and the rules for when a phase is open                         |          |                                                 |
-| `window-state.spec.js`        | Window size and position, fullscreen, DevTools, the 800x600 minimum                   |          | `--headed` for the fullscreen test (else skips) |
-| `menu-shortcuts.spec.js`      | Menu actions and their keyboard shortcuts (select files, select folder, search)       |          |                                                 |
-| `keyboard-navigation.spec.js` | Tab order, Enter/Space/Escape, global shortcuts, focus rings                          |          |                                                 |
-| `notifications.spec.js`       | Toast notifications: types, auto-dismiss, manual dismiss, stacking, ARIA              |          |                                                 |
-| `error-handling.spec.js`      | Invalid input is rejected and errors do not crash the app                             |          |                                                 |
-| `session-persistence.spec.js` | Smart folders, settings, undo state and history survive an app restart                | yes      |                                                 |
-| `theme-persistence.spec.js`   | The chosen theme is restored on reopen with no flash of the default theme             |          |                                                 |
-| `accessibility.spec.js`       | axe audit of each main screen in the dark and light themes, plus the first-run wizard | yes      | `A11Y_VERBOSE=1` (optional) logs minor findings |
+| Spec                          | Purpose                                                                               | CI smoke | Needs                                            |
+| ----------------------------- | ------------------------------------------------------------------------------------- | -------- | ------------------------------------------------ |
+| `app-launch.spec.js`          | The app starts, the window opens, the UI renders and the core APIs exist              | yes      |                                                  |
+| `navigation.spec.js`          | Moving between phases, and the rules for when a phase is open                         |          |                                                  |
+| `window-state.spec.js`        | Window size and position, maximize, DevTools, the 800x520 minimum                     |          | `--headed` for maximize and restore (else skips) |
+| `menu-shortcuts.spec.js`      | Menu actions and their keyboard shortcuts (select files, select folder, search)       |          |                                                  |
+| `keyboard-navigation.spec.js` | Tab order, Enter/Space/Escape, global shortcuts, focus rings                          |          |                                                  |
+| `notifications.spec.js`       | Toast notifications: types, auto-dismiss, manual dismiss, stacking, ARIA              |          |                                                  |
+| `error-handling.spec.js`      | Invalid input is rejected and errors do not crash the app                             |          |                                                  |
+| `session-persistence.spec.js` | Smart folders, settings, undo state and history survive an app restart                | yes      |                                                  |
+| `theme-persistence.spec.js`   | The chosen theme is restored on reopen with no flash of the default theme             |          |                                                  |
+| `accessibility.spec.js`       | axe audit of each main screen in the dark and light themes, plus the first-run wizard | yes      | `A11Y_VERBOSE=1` (optional) logs minor findings  |
 
 #### `setup/` - smart folders
 
@@ -122,11 +122,27 @@ All four skip themselves in a plain `npm run test:e2e` run when their requiremen
 
 ## Prerequisites
 
-1. **Node.js 24.11+** - Required (`package.json` engines; `.nvmrc` pins `24.22.1`)
-2. **Build the renderer** - Run `npm run build:dev` before testing. Global setup rebuilds the main
-   and preload bundles (`npm run build:main:dev`) itself when they are missing or stale.
-3. **Models (optional)** - Only the `live-llm/` specs, one `analysis-flow` test and
-   `manual/qa-runtime-repro.spec.js` use real models. They skip when the models are missing.
+1. Use the Node.js version pinned in `.nvmrc`.
+2. Run `npm run build:main:dev` and then `npm run build:dev`. The renderer's asset step checks
+   that the main bundle exists.
+3. Set `STRATOSORT_E2E_MODELS_DIR` to a directory containing local GGUF files for real-model runs.
+   The default smoke suite needs no models. An explicit routing review fails if the text model
+   cannot load or analysis falls back.
+
+### Compare routing with a stable release
+
+Use the same local text and embedding models on both checkouts. Build each checkout as above,
+set `STRATOSORT_E2E_ROUTING_REVIEW=1`, and run
+`npx playwright test test/e2e/manual/local-routing-review.spec.js --retries=0`.
+The test creates synthetic workbooks and a temporary profile. Compare the JSON reports under
+`test-results/local-routing-review/` by filename and description. Count files held for review
+separately from incorrect destinations. A changed model suggestion alone does not establish a
+regression in the matcher.
+
+Two workbooks share a name and contain different values. Chat must use the selected copy,
+identify the winning query with 44 clicks and cite Queries!B7. Another row has 15 clicks and
+733 impressions. The automated workbook tests exercise both columns and ambiguous requests
+without loading a model.
 
 ## Running Tests
 
