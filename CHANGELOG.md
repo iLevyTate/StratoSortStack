@@ -29,8 +29,19 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   hover) instead of a third line that read like the description and made the card taller. Expanded
   cards and the description hints use the theme's warning colour, which also reads in dark mode.
 
+- **Current cloud models in Settings → AI Provider.** Claude Opus 5.6 and Sonnet 5.6 can be chosen
+  next to the 5.5 models. With OpenAI, the model box suggests GPT-6 Luna, GPT-6.1 Terra, GPT-6.2 Sol
+  and GPT-6.3 Astra. Opus 5.5 stays the Claude default; Anthropic requires 30-day data retention for
+  Opus 5.6.
+
 ### Fixed
 
+- **OpenAI keeps working after January 14, 2027.** OpenAI is shutting down GPT-4o and GPT-4o mini,
+  and GPT-4o was StratoSort's default. New setups use GPT-6 Luna, and a saved GPT-4o or GPT-4o mini
+  moves to it. Other services keep the model name you saved.
+- OpenAI's newer models no longer refuse requests over how StratoSort sets the reply length.
+- Estimated spend matches current prices for Claude Opus 4.7, which was counted at three times its
+  price, and for long prompts, which some models charge more for.
 - **Chat reads amounts from your spreadsheets instead of guessing them.** "How much was my electric
   bill in October?" is answered from the matching cell of an Excel (.xlsx), CSV or TSV file, with
   the file and cell shown. When a bill covers the same month, chat quotes it too and says if the

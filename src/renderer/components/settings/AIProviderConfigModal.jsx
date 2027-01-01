@@ -16,18 +16,19 @@ import {
   testProvider,
   fetchUsage
 } from '../../store/slices/aiProviderSlice';
+import {
+  ANTHROPIC_MODELS,
+  OPENAI_MODELS,
+  DEFAULT_ANTHROPIC_MODEL,
+  DEFAULT_OPENAI_MODEL,
+  isOpenAiEndpoint
+} from '../../../shared/cloudModels';
 import CloudAIConsentModal, { hasAcknowledgedCloudAI } from '../common/CloudAIConsentModal';
 
 const PROVIDER_LABELS = {
   anthropic: 'Anthropic Claude',
   openaiCompatible: 'OpenAI / Custom'
 };
-
-const ANTHROPIC_MODELS = [
-  { value: 'claude-opus-5-5', label: 'Claude Opus 5.5 (best quality, ~$4/M input)' },
-  { value: 'claude-sonnet-5-5', label: 'Claude Sonnet 5.5 (balanced, ~$2/M input)' },
-  { value: 'claude-haiku-5-5', label: 'Claude Haiku 5.5 (fastest, ~$0.10/M input)' }
-];
 
 /**
  * The picker's options, plus the saved model when it is not one of them. A
@@ -60,7 +61,7 @@ function parseSpendCapInput(raw) {
 const DEFAULT_OPENAI_BASE_URL = 'https://api.openai.com/v1';
 
 function defaultModelFor(provider) {
-  return provider === 'anthropic' ? 'claude-opus-5-5' : 'gpt-4o';
+  return provider === 'anthropic' ? DEFAULT_ANTHROPIC_MODEL : DEFAULT_OPENAI_MODEL;
 }
 
 /**
@@ -547,17 +548,27 @@ function AIProviderConfigModal({ provider, onClose, addNotification }) {
                 ))}
               </Select>
             ) : (
-              <Input
-                id="ai-provider-model"
-                type="text"
-                value={model}
-                onChange={(e) => {
-                  setFormDirty(true);
-                  setModel(e.target.value);
-                }}
-                placeholder="gpt-4o"
-                aria-label="Model"
-              />
+              <>
+                <Input
+                  id="ai-provider-model"
+                  type="text"
+                  value={model}
+                  onChange={(e) => {
+                    setFormDirty(true);
+                    setModel(e.target.value);
+                  }}
+                  placeholder={DEFAULT_OPENAI_MODEL}
+                  list={isOpenAiEndpoint(baseUrl) ? 'openai-models' : undefined}
+                  aria-label="Model"
+                />
+                <datalist id="openai-models">
+                  {OPENAI_MODELS.map((m) => (
+                    <option key={m.value} value={m.value}>
+                      {m.label}
+                    </option>
+                  ))}
+                </datalist>
+              </>
             )}
           </div>
 

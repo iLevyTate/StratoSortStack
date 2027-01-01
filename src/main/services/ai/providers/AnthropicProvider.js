@@ -10,7 +10,7 @@ const {
 const { anthropicUserContent } = require('./visionContent');
 
 const ENDPOINT = 'https://api.anthropic.com/v1/messages';
-const DEFAULT_MODEL = 'claude-opus-5-5';
+const { DEFAULT_ANTHROPIC_MODEL: DEFAULT_MODEL } = require('../../../../shared/cloudModels');
 const DEFAULT_MAX_TOKENS = 4096;
 const ANTHROPIC_VERSION = '2023-06-01';
 // Abort an in-flight stream if no chunk arrives within this window. Without
