@@ -1,5 +1,6 @@
 // @ts-check
 import { createSlice, createAsyncThunk, isPending } from '@reduxjs/toolkit';
+import { DEFAULT_ANTHROPIC_MODEL, DEFAULT_OPENAI_MODEL } from '../../../shared/cloudModels';
 
 const _api = () => window.electronAPI?.aiProvider;
 
@@ -122,13 +123,13 @@ const DEFAULT_AI_SETTINGS = {
     anthropic: {
       enabled: false,
       displayName: 'Anthropic Claude',
-      model: 'claude-opus-5-5'
+      model: DEFAULT_ANTHROPIC_MODEL
     },
     openaiCompatible: {
       enabled: false,
       displayName: 'OpenAI / Custom',
       baseUrl: 'https://api.openai.com/v1',
-      model: 'gpt-4o'
+      model: DEFAULT_OPENAI_MODEL
     }
   },
   routing: { default: 'local', perOperation: {}, perFolder: {} },

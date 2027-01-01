@@ -14,6 +14,16 @@ const packageJson = jest.requireActual('../package.json');
 const packageLock = jest.requireActual('../package-lock.json');
 
 describe('commercial compliance verification', () => {
+  test('direct package overrides follow the manifest when a dependency changes', () => {
+    // A second copy of the version blocks npm before it can update the lockfile.
+    const direct = { ...packageJson.dependencies, ...packageJson.devDependencies };
+    for (const [name, override] of Object.entries(packageJson.overrides)) {
+      if (typeof override === 'string' && Object.hasOwn(direct, name)) {
+        expect(override).toBe(`$${name}`);
+      }
+    }
+  });
+
   test('passes when unknown items are fully waived', () => {
     const report = {
       dependencySummary: { allowed: 1, review_required: 0, high_risk: 0, unknown: 1 },
@@ -221,16 +231,32 @@ describe('bundled renderer dependency closure', () => {
     expect(bundled.sort()).toEqual(expected.sort());
   });
 
-  test('the production license report includes the installed Lucide renderer package', () => {
-    const inventory = jest.requireActual('../docs/commercial-use-inventory.json');
-    const lucide = jest.requireActual('lucide-react/package.json');
-    const { packages } = buildProductionLicenses(inventory);
+  test.each(['lucide-react', 'react-window', '@uwdata/mosaic-core', '@uwdata/mosaic-sql'])(
+    'the production license report includes the installed %s renderer package',
+    (name) => {
+      const inventory = jest.requireActual('../docs/commercial-use-inventory.json');
+      const installed = jest.requireActual(`../node_modules/${name}/package.json`);
+      const { packages } = buildProductionLicenses(inventory);
 
-    expect(packages[`${lucide.name}@${lucide.version}`]).toMatchObject({
-      license: lucide.license,
-      bundledRenderer: true
-    });
-  });
+      expect(packages[`${installed.name}@${installed.version}`]).toMatchObject({
+        license: installed.license,
+        bundledRenderer: true
+      });
+    }
+  );
+
+  test.each(['@reduxjs/toolkit', 'minimatch', 'node-llama-cpp', 'postal-mime', 'tar'])(
+    'the production license report tracks the installed %s runtime package',
+    (name) => {
+      const inventory = jest.requireActual('../docs/commercial-use-inventory.json');
+      const installed = jest.requireActual(`../node_modules/${name}/package.json`);
+      const { packages } = buildProductionLicenses(inventory);
+      const entry = packages[`${installed.name}@${installed.version}`];
+
+      expect(entry).toMatchObject({ license: installed.license });
+      expect(entry).not.toHaveProperty('bundledRenderer');
+    }
+  );
 
   test('production license report ships runtime rows plus the bundled closure only', () => {
     const report = {

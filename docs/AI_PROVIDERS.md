@@ -37,8 +37,8 @@
 The local LLM is great for the privacy-first default and works on a $0 inference budget. But:
 
 - A 7B local model has a quality ceiling. For complex documents, a frontier cloud model (the
-  defaults are Claude Opus 4.7 and GPT-4o) will produce better summaries, classifications, and chat
-  answers.
+  defaults are Claude Opus 5.5 and GPT-6 Luna) will produce better summaries, classifications, and
+  chat answers.
 - Some users have a paid API tier idle and want to use it without giving up the local-first
   workflow.
 - Some users self-host (Ollama, LM Studio, vLLM, llama.cpp server) and want StratoSort to talk to
@@ -259,6 +259,9 @@ end-to-end.
 provider in Settings). **Streaming:** Yes (chat responses stream tokens as they arrive). **Pricing
 model:** Per-million tokens, input + output, latest published rates.
 
+Claude Opus 5.6 is offered but is not the default: Anthropic requires 30-day data retention for it,
+except for eligible organizations, and refuses requests from accounts that do not allow it.
+
 ### OpenAI-compatible
 
 Generic OpenAI Chat Completions API. Works with **any** server that speaks the
@@ -270,6 +273,9 @@ Generic OpenAI Chat Completions API. Works with **any** server that speaks the
 - [vLLM](https://vllm.ai/), [llama.cpp server](https://github.com/ggml-org/llama.cpp), or any other
   compatible runtime
 - Cloud-hosted gateways like Together, Groq, Fireworks (anything OpenAI-compatible)
+
+**Default model:** `gpt-6-luna`. At OpenAI, a saved `gpt-4o` or `gpt-4o-mini` is replaced by it,
+because OpenAI shuts those two down on January 14, 2027. Other services keep the name you saved.
 
 **Required:** Base URL + API key (use any non-empty string for self-hosted endpoints that don't
 authenticate). **Streaming:** Yes. **Pricing model:** Configured per model. Self-hosted endpoints

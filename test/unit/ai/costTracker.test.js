@@ -74,14 +74,14 @@ describe('CostTracker', () => {
   });
 
   describe('estimateCost', () => {
-    test('claude-opus-4-7: $15/1M input + $75/1M output', () => {
+    test('claude-opus-4-7: $5/1M input + $25/1M output', () => {
       const cost = CostTracker.estimateCost({
         provider: 'anthropic',
         model: 'claude-opus-4-7',
         inputTokens: 1_000_000,
         outputTokens: 1_000_000
       });
-      expect(cost).toBeCloseTo(15 + 75, 4);
+      expect(cost).toBeCloseTo(5 + 25, 4);
     });
 
     test('claude-sonnet-4-6: $3/1M input + $15/1M output', () => {
@@ -141,7 +141,7 @@ describe('CostTracker', () => {
       expect(usage['2026-04'].anthropic.inputTokens).toBe(100);
       expect(usage['2026-04'].anthropic.outputTokens).toBe(50);
       expect(usage['2026-04'].anthropic.estCostUsd).toBeCloseTo(
-        (100 / 1_000_000) * 15 + (50 / 1_000_000) * 75,
+        (100 / 1_000_000) * 5 + (50 / 1_000_000) * 25,
         6
       );
     });
@@ -275,7 +275,7 @@ describe('CostTracker', () => {
       });
 
       // Push usage over the $0.01 cap: 1000 input + 1000 output of opus is
-      // 1000/1e6 * 15 + 1000/1e6 * 75 = 0.015 + 0.075 = $0.09
+      // 1000/1e6 * 5 + 1000/1e6 * 25 = 0.005 + 0.025 = $0.03
       await t.recordUsage({
         provider: 'anthropic',
         model: 'claude-opus-4-7',
@@ -388,11 +388,11 @@ describe('CostTracker', () => {
       const t = makeTracker({
         getSettings: () => ({
           providers: {
-            anthropic: { enabled: true, model: 'claude-opus-4-7', spendCapMonthlyUsd: 0.05 }
+            anthropic: { enabled: true, model: 'claude-opus-4-7', spendCapMonthlyUsd: 0.02 }
           }
         })
       });
-      // Queue a recordUsage that pushes spend to $0.09 (over the $0.05 cap),
+      // Queue a recordUsage that pushes spend to $0.03 (over the $0.02 cap),
       // then atomically enforce. The chain serialization makes the enforce
       // run AFTER the record completes, so it sees the over-cap spend.
       const recordPromise = t.recordUsage({
@@ -440,12 +440,12 @@ describe('CostTracker', () => {
       const t = makeTracker({
         getSettings: () => ({
           providers: {
-            anthropic: { enabled: true, model: 'claude-opus-4-7', spendCapMonthlyUsd: 0.05 }
+            anthropic: { enabled: true, model: 'claude-opus-4-7', spendCapMonthlyUsd: 0.02 }
           }
         })
       });
-      // 100 input + 100 output of opus = 100/1e6*15 + 100/1e6*75 = $0.009
-      // Three parallel calls = ~$0.027 — under the $0.05 cap, so enforce
+      // 100 input + 100 output of opus = 100/1e6*5 + 100/1e6*25 = $0.003
+      // Three parallel calls = ~$0.009 — under the $0.02 cap, so enforce
       // should resolve.
       await Promise.all([
         t.recordUsage({

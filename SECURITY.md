@@ -160,4 +160,4 @@ Contributors who report valid security issues will be acknowledged here (with pe
 
 ---
 
-_Last updated: 2026-12-31 — applies to StratoSort Stack 5.7.0._
+_Last updated: 2027-01-01 — applies to StratoSort Stack 5.7.0._

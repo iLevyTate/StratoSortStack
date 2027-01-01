@@ -6,14 +6,14 @@ const { promises: fsp } = require('node:fs');
 const crypto = require('node:crypto');
 const { AIProviderError } = require('./errors');
 const { swallow } = require('../../../shared/promiseUtils');
+const { priceFor } = require('../../../shared/cloudModels');
 
 /**
  * CostTracker — per-month token totals + optional spend-cap enforcement.
  *
- * Pricing is hard-coded (USD per 1M tokens, input/output) and lives below.
- * Adding a new model requires updating this table; the design intentionally
- * fails LOUD when a model is missing rather than silently estimating $0,
- * which would mask spend cap breaches.
+ * Prices live in `src/shared/cloudModels.js`. A model missing from that list
+ * is billed at a high estimate rather than $0, which would mask spend cap
+ * breaches.
  *
  * Storage: a single JSON file at the configured `filePath`. Records are
  * keyed by `YYYY-MM` so the file naturally grows by ~one entry per month
@@ -25,23 +25,9 @@ const { swallow } = require('../../../shared/promiseUtils');
  * don't want even the appearance of telemetry over local activity.
  */
 
-const PRICING_PER_M_TOKENS = Object.freeze({
-  // Anthropic Claude (USD per 1M tokens). Older ids stay so a saved setting
-  // still prices correctly after the picker moves to the current generation.
-  'claude-opus-5-5': { input: 4, output: 20 },
-  'claude-sonnet-5-5': { input: 2, output: 10 },
-  'claude-haiku-5-5': { input: 0.1, output: 0.5 },
-  'claude-opus-4-7': { input: 15, output: 75 },
-  'claude-sonnet-4-6': { input: 3, output: 15 },
-  'claude-haiku-4-5': { input: 1, output: 5 },
-  // OpenAI (USD per 1M tokens)
-  'gpt-4o': { input: 2.5, output: 10 },
-  'gpt-4o-mini': { input: 0.15, output: 0.6 }
-});
-
 // Conservative ceiling for unknown models so cap enforcement still bites.
-// Matches the most expensive supported model (opus). If a user pastes a
-// custom model name, it's better to overstate than understate.
+// If a user pastes a custom model name, it's better to overstate than
+// understate.
 const UNKNOWN_MODEL_PRICING = Object.freeze({ input: 15, output: 75 });
 
 // Self-hosted endpoints that should always cost $0 regardless of model name.
@@ -103,10 +89,7 @@ class CostTracker {
     // openaiCompatible provider are free locally — don't bill them at Opus
     // rates against the spend cap.
     if (provider === 'openaiCompatible' && _isLocalEndpoint(baseUrl)) return 0;
-    const pricing =
-      /** @type {Record<string, { input: number, output: number }>} */ (PRICING_PER_M_TOKENS)[
-        model
-      ] || UNKNOWN_MODEL_PRICING;
+    const pricing = priceFor(model, inputTokens) || UNKNOWN_MODEL_PRICING;
     return (inputTokens / 1_000_000) * pricing.input + (outputTokens / 1_000_000) * pricing.output;
   }
 
@@ -366,4 +349,4 @@ class CostTracker {
   }
 }
 
-module.exports = { CostTracker, PRICING_PER_M_TOKENS };
+module.exports = { CostTracker };

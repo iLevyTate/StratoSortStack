@@ -72,7 +72,6 @@
     "os-browserify",
     "querystring-es3",
     "memfs",
-    "html-webpack-plugin",
     "@pmmmwh/react-refresh-webpack-plugin",
     "react-refresh",
     "babel-loader",

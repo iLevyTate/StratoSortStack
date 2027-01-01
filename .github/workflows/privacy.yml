@@ -25,6 +25,9 @@ jobs:
           TIP: ${{ github.event.pull_request.head.sha || github.event.merge_group.head_sha || github.sha }}
         run: |
           set -eu
+          if [ "$GITHUB_EVENT_NAME" = push ]; then
+            bash .github/ensure-privacy-base.sh
+          fi
           checker=.github/privacy.py
           if [ -n "$BASE" ] && git cat-file -e "$BASE:$checker" 2>/dev/null; then
             git show "$BASE:$checker" > "$RUNNER_TEMP/privacy.py"

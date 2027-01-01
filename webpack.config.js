@@ -1,5 +1,5 @@
 const path = require('path');
-const HtmlWebpackPlugin = require('html-webpack-plugin');
+const RendererHtmlPlugin = require('./scripts/renderer-html-plugin');
 const webpack = require('webpack');
 const MiniCssExtractPlugin = require('mini-css-extract-plugin');
 const ReactRefreshWebpackPlugin = require('@pmmmwh/react-refresh-webpack-plugin');
@@ -126,12 +126,7 @@ module.exports = (env, argv) => {
     },
     externals: {},
     plugins: [
-      new HtmlWebpackPlugin({
-        template: './src/renderer/index.html',
-        filename: 'index.html',
-        inject: true,
-        scriptLoading: 'defer'
-      }),
+      new RendererHtmlPlugin(),
       new webpack.DefinePlugin({
         'process.env.NODE_ENV': JSON.stringify(isProduction ? 'production' : 'development'),
         global: 'globalThis'
