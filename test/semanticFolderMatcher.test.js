@@ -8,6 +8,8 @@ jest.mock('../src/shared/logger', () => ({
 }));
 
 jest.mock('fs', () => ({
+  // VisionService loads adm-zip, which reads platform-specific flags on import.
+  constants: jest.requireActual('fs').constants,
   promises: {
     access: jest.fn().mockResolvedValue(undefined)
   }
