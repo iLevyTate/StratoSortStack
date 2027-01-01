@@ -1,12 +1,12 @@
 {
-  "generatedAt": "2026-12-31T19:27:17.370Z",
+  "generatedAt": "2026-12-31T20:10:19.794Z",
   "projectLicense": {
     "riskLevel": "allowed",
     "reason": "Project license is PolyForm Noncommercial 1.0.0 for personal/noncommercial use. Commercial rights are sold separately; third-party dependency obligations remain governed by their own licenses.",
     "detectedLicense": "PolyForm Noncommercial 1.0.0 (commercial license sold separately)"
   },
   "dependencySummary": {
-    "allowed": 2205,
+    "allowed": 2202,
     "review_required": 31,
     "high_risk": 0,
     "unknown": 0
@@ -5650,7 +5650,7 @@
     },
     {
       "packageName": "@duckdb/duckdb-wasm",
-      "version": "1.33.1-dev114.0",
+      "version": "1.33.1-dev136.0",
       "license": "MIT",
       "riskLevel": "allowed",
       "directRuntime": false,
@@ -6131,7 +6131,7 @@
     },
     {
       "packageName": "@huggingface/jinja",
-      "version": "0.5.11",
+      "version": "0.5.13",
       "license": "MIT",
       "riskLevel": "allowed",
       "directRuntime": false,
@@ -7731,7 +7731,7 @@
     },
     {
       "packageName": "@node-llama-cpp/linux-arm64",
-      "version": "3.22.4",
+      "version": "3.22.5",
       "license": "MIT",
       "riskLevel": "allowed",
       "directRuntime": false,
@@ -7741,7 +7741,7 @@
     },
     {
       "packageName": "@node-llama-cpp/linux-armv7l",
-      "version": "3.22.4",
+      "version": "3.22.5",
       "license": "MIT",
       "riskLevel": "allowed",
       "directRuntime": false,
@@ -7751,7 +7751,7 @@
     },
     {
       "packageName": "@node-llama-cpp/linux-riscv64",
-      "version": "3.22.4",
+      "version": "3.22.5",
       "license": "MIT",
       "riskLevel": "allowed",
       "directRuntime": false,
@@ -7761,7 +7761,7 @@
     },
     {
       "packageName": "@node-llama-cpp/linux-x64",
-      "version": "3.22.4",
+      "version": "3.22.5",
       "license": "MIT",
       "riskLevel": "allowed",
       "directRuntime": false,
@@ -7771,7 +7771,7 @@
     },
     {
       "packageName": "@node-llama-cpp/linux-x64-cuda",
-      "version": "3.22.4",
+      "version": "3.22.5",
       "license": "MIT",
       "riskLevel": "allowed",
       "directRuntime": false,
@@ -7781,7 +7781,7 @@
     },
     {
       "packageName": "@node-llama-cpp/linux-x64-cuda-ext",
-      "version": "3.22.4",
+      "version": "3.22.5",
       "license": "MIT",
       "riskLevel": "allowed",
       "directRuntime": false,
@@ -7791,7 +7791,7 @@
     },
     {
       "packageName": "@node-llama-cpp/linux-x64-vulkan",
-      "version": "3.22.4",
+      "version": "3.22.5",
       "license": "MIT",
       "riskLevel": "allowed",
       "directRuntime": false,
@@ -7801,7 +7801,7 @@
     },
     {
       "packageName": "@node-llama-cpp/mac-arm64-metal",
-      "version": "3.22.4",
+      "version": "3.22.5",
       "license": "MIT",
       "riskLevel": "allowed",
       "directRuntime": false,
@@ -7811,7 +7811,7 @@
     },
     {
       "packageName": "@node-llama-cpp/mac-x64",
-      "version": "3.22.4",
+      "version": "3.22.5",
       "license": "MIT",
       "riskLevel": "allowed",
       "directRuntime": false,
@@ -7821,7 +7821,7 @@
     },
     {
       "packageName": "@node-llama-cpp/win-arm64",
-      "version": "3.22.4",
+      "version": "3.22.5",
       "license": "MIT",
       "riskLevel": "allowed",
       "directRuntime": false,
@@ -7831,7 +7831,7 @@
     },
     {
       "packageName": "@node-llama-cpp/win-x64",
-      "version": "3.22.4",
+      "version": "3.22.5",
       "license": "MIT",
       "riskLevel": "allowed",
       "directRuntime": false,
@@ -7841,7 +7841,7 @@
     },
     {
       "packageName": "@node-llama-cpp/win-x64-cuda",
-      "version": "3.22.4",
+      "version": "3.22.5",
       "license": "MIT",
       "riskLevel": "allowed",
       "directRuntime": false,
@@ -7851,7 +7851,7 @@
     },
     {
       "packageName": "@node-llama-cpp/win-x64-cuda-ext",
-      "version": "3.22.4",
+      "version": "3.22.5",
       "license": "MIT",
       "riskLevel": "allowed",
       "directRuntime": false,
@@ -7861,7 +7861,7 @@
     },
     {
       "packageName": "@node-llama-cpp/win-x64-vulkan",
-      "version": "3.22.4",
+      "version": "3.22.5",
       "license": "MIT",
       "riskLevel": "allowed",
       "directRuntime": false,
@@ -8531,7 +8531,7 @@
     },
     {
       "packageName": "@reduxjs/toolkit",
-      "version": "2.16.0",
+      "version": "2.17.0",
       "license": "MIT",
       "riskLevel": "allowed",
       "directRuntime": true,
@@ -8541,7 +8541,7 @@
     },
     {
       "packageName": "@reflink/reflink",
-      "version": "0.1.19",
+      "version": "0.1.20",
       "license": "MIT",
       "riskLevel": "allowed",
       "directRuntime": false,
@@ -8551,7 +8551,7 @@
     },
     {
       "packageName": "@reflink/reflink-darwin-arm64",
-      "version": "0.1.19",
+      "version": "0.1.20",
       "license": "MIT",
       "riskLevel": "allowed",
       "directRuntime": false,
@@ -8561,7 +8561,7 @@
     },
     {
       "packageName": "@reflink/reflink-darwin-x64",
-      "version": "0.1.19",
+      "version": "0.1.20",
       "license": "MIT",
       "riskLevel": "allowed",
       "directRuntime": false,
@@ -8571,7 +8571,7 @@
     },
     {
       "packageName": "@reflink/reflink-linux-arm64-gnu",
-      "version": "0.1.19",
+      "version": "0.1.20",
       "license": "MIT",
       "riskLevel": "allowed",
       "directRuntime": false,
@@ -8581,7 +8581,7 @@
     },
     {
       "packageName": "@reflink/reflink-linux-arm64-musl",
-      "version": "0.1.19",
+      "version": "0.1.20",
       "license": "MIT",
       "riskLevel": "allowed",
       "directRuntime": false,
@@ -8591,7 +8591,7 @@
     },
     {
       "packageName": "@reflink/reflink-linux-x64-gnu",
-      "version": "0.1.19",
+      "version": "0.1.20",
       "license": "MIT",
       "riskLevel": "allowed",
       "directRuntime": false,
@@ -8601,7 +8601,7 @@
     },
     {
       "packageName": "@reflink/reflink-linux-x64-musl",
-      "version": "0.1.19",
+      "version": "0.1.20",
       "license": "MIT",
       "riskLevel": "allowed",
       "directRuntime": false,
@@ -8611,7 +8611,7 @@
     },
     {
       "packageName": "@reflink/reflink-win32-arm64-msvc",
-      "version": "0.1.19",
+      "version": "0.1.20",
       "license": "MIT",
       "riskLevel": "allowed",
       "directRuntime": false,
@@ -8621,7 +8621,7 @@
     },
     {
       "packageName": "@reflink/reflink-win32-x64-msvc",
-      "version": "0.1.19",
+      "version": "0.1.20",
       "license": "MIT",
       "riskLevel": "allowed",
       "directRuntime": false,
@@ -9611,7 +9611,7 @@
     },
     {
       "packageName": "@swc/helpers",
-      "version": "0.5.23",
+      "version": "0.5.24",
       "license": "Apache-2.0",
       "riskLevel": "allowed",
       "directRuntime": false,
@@ -10662,7 +10662,7 @@
     },
     {
       "packageName": "@uwdata/flechette",
-      "version": "2.8.1",
+      "version": "2.9.0",
       "license": "BSD-3-Clause",
       "riskLevel": "allowed",
       "directRuntime": false,
@@ -10673,7 +10673,7 @@
     },
     {
       "packageName": "@uwdata/mosaic-core",
-      "version": "0.35.1",
+      "version": "0.36.0",
       "license": "BSD-3-Clause",
       "riskLevel": "allowed",
       "directRuntime": false,
@@ -10684,7 +10684,7 @@
     },
     {
       "packageName": "@uwdata/mosaic-sql",
-      "version": "0.35.1",
+      "version": "0.36.0",
       "license": "BSD-3-Clause",
       "riskLevel": "allowed",
       "directRuntime": false,
@@ -11988,8 +11988,7 @@
       "directRuntime": false,
       "directDev": false,
       "lockfileDev": false,
-      "lockfileOptional": false,
-      "bundledRenderer": true
+      "lockfileOptional": false
     },
     {
       "packageName": "call-bound",
@@ -11999,8 +11998,7 @@
       "directRuntime": false,
       "directDev": false,
       "lockfileDev": false,
-      "lockfileOptional": false,
-      "bundledRenderer": true
+      "lockfileOptional": false
     },
     {
       "packageName": "callsites",
@@ -12402,6 +12400,16 @@
       "lockfileDev": true,
       "lockfileOptional": false,
       "bundledRenderer": true
+    },
+    {
+      "packageName": "commander",
+      "version": "10.0.1",
+      "license": "MIT",
+      "riskLevel": "allowed",
+      "directRuntime": false,
+      "directDev": false,
+      "lockfileDev": false,
+      "lockfileOptional": false
     },
     {
       "packageName": "compare-version",
@@ -13221,8 +13229,7 @@
       "directRuntime": false,
       "directDev": false,
       "lockfileDev": false,
-      "lockfileOptional": false,
-      "bundledRenderer": true
+      "lockfileOptional": false
     },
     {
       "packageName": "duplexer2",
@@ -13564,8 +13571,7 @@
       "directRuntime": false,
       "directDev": false,
       "lockfileDev": false,
-      "lockfileOptional": false,
-      "bundledRenderer": true
+      "lockfileOptional": false
     },
     {
       "packageName": "es-errors",
@@ -13575,8 +13581,7 @@
       "directRuntime": false,
       "directDev": false,
       "lockfileDev": false,
-      "lockfileOptional": false,
-      "bundledRenderer": true
+      "lockfileOptional": false
     },
     {
       "packageName": "es-iterator-helpers",
@@ -13606,8 +13611,7 @@
       "directRuntime": false,
       "directDev": false,
       "lockfileDev": false,
-      "lockfileOptional": false,
-      "bundledRenderer": true
+      "lockfileOptional": false
     },
     {
       "packageName": "es-set-tostringtag",
@@ -13842,7 +13846,7 @@
     },
     {
       "packageName": "eslint-plugin-jest",
-      "version": "29.18.2",
+      "version": "29.18.3",
       "license": "MIT",
       "riskLevel": "allowed",
       "directRuntime": false,
@@ -14591,8 +14595,7 @@
       "directRuntime": false,
       "directDev": false,
       "lockfileDev": false,
-      "lockfileOptional": false,
-      "bundledRenderer": true
+      "lockfileOptional": false
     },
     {
       "packageName": "function.prototype.name",
@@ -14662,8 +14665,7 @@
       "directRuntime": false,
       "directDev": false,
       "lockfileDev": false,
-      "lockfileOptional": false,
-      "bundledRenderer": true
+      "lockfileOptional": false
     },
     {
       "packageName": "get-package-type",
@@ -14683,8 +14685,7 @@
       "directRuntime": false,
       "directDev": false,
       "lockfileDev": false,
-      "lockfileOptional": false,
-      "bundledRenderer": true
+      "lockfileOptional": false
     },
     {
       "packageName": "get-stream",
@@ -14778,7 +14779,7 @@
     },
     {
       "packageName": "globals",
-      "version": "17.15.0",
+      "version": "17.15.1",
       "license": "MIT",
       "riskLevel": "allowed",
       "directRuntime": false,
@@ -14814,8 +14815,7 @@
       "directRuntime": false,
       "directDev": false,
       "lockfileDev": false,
-      "lockfileOptional": false,
-      "bundledRenderer": true
+      "lockfileOptional": false
     },
     {
       "packageName": "got",
@@ -14886,8 +14886,7 @@
       "directRuntime": false,
       "directDev": false,
       "lockfileDev": false,
-      "lockfileOptional": false,
-      "bundledRenderer": true
+      "lockfileOptional": false
     },
     {
       "packageName": "has-tostringtag",
@@ -14917,8 +14916,7 @@
       "directRuntime": false,
       "directDev": false,
       "lockfileDev": false,
-      "lockfileOptional": false,
-      "bundledRenderer": true
+      "lockfileOptional": false
     },
     {
       "packageName": "help-me",
@@ -15172,7 +15170,7 @@
     },
     {
       "packageName": "immer",
-      "version": "11.2.14",
+      "version": "11.2.26",
       "license": "MIT",
       "riskLevel": "allowed",
       "directRuntime": false,
@@ -15303,27 +15301,7 @@
     },
     {
       "packageName": "ipull",
-      "version": "3.9.5",
-      "license": "MIT",
-      "riskLevel": "allowed",
-      "directRuntime": false,
-      "directDev": false,
-      "lockfileDev": false,
-      "lockfileOptional": false
-    },
-    {
-      "packageName": "ipull/node_modules/ansi-styles",
-      "version": "6.2.3",
-      "license": "MIT",
-      "riskLevel": "allowed",
-      "directRuntime": false,
-      "directDev": false,
-      "lockfileDev": false,
-      "lockfileOptional": false
-    },
-    {
-      "packageName": "ipull/node_modules/commander",
-      "version": "10.0.1",
+      "version": "3.9.6",
       "license": "MIT",
       "riskLevel": "allowed",
       "directRuntime": false,
@@ -15333,27 +15311,7 @@
     },
     {
       "packageName": "ipull/node_modules/fs-extra",
-      "version": "11.3.3",
-      "license": "MIT",
-      "riskLevel": "allowed",
-      "directRuntime": false,
-      "directDev": false,
-      "lockfileDev": false,
-      "lockfileOptional": false
-    },
-    {
-      "packageName": "ipull/node_modules/is-fullwidth-code-point",
-      "version": "5.1.0",
-      "license": "MIT",
-      "riskLevel": "allowed",
-      "directRuntime": false,
-      "directDev": false,
-      "lockfileDev": false,
-      "lockfileOptional": false
-    },
-    {
-      "packageName": "ipull/node_modules/is-unicode-supported",
-      "version": "2.1.0",
+      "version": "11.4.1",
       "license": "MIT",
       "riskLevel": "allowed",
       "directRuntime": false,
@@ -15363,7 +15321,7 @@
     },
     {
       "packageName": "ipull/node_modules/jsonfile",
-      "version": "6.2.0",
+      "version": "6.2.1",
       "license": "MIT",
       "riskLevel": "allowed",
       "directRuntime": false,
@@ -15394,16 +15352,6 @@
     {
       "packageName": "ipull/node_modules/pretty-ms",
       "version": "8.0.0",
-      "license": "MIT",
-      "riskLevel": "allowed",
-      "directRuntime": false,
-      "directDev": false,
-      "lockfileDev": false,
-      "lockfileOptional": false
-    },
-    {
-      "packageName": "ipull/node_modules/slice-ansi",
-      "version": "7.1.2",
       "license": "MIT",
       "riskLevel": "allowed",
       "directRuntime": false,
@@ -15739,6 +15687,16 @@
       "directRuntime": false,
       "directDev": false,
       "lockfileDev": true,
+      "lockfileOptional": false
+    },
+    {
+      "packageName": "is-unicode-supported",
+      "version": "2.1.0",
+      "license": "MIT",
+      "riskLevel": "allowed",
+      "directRuntime": false,
+      "directDev": false,
+      "lockfileDev": false,
       "lockfileOptional": false
     },
     {
@@ -17406,7 +17364,7 @@
     },
     {
       "packageName": "lint-staged",
-      "version": "17.7.0",
+      "version": "17.7.1",
       "license": "MIT",
       "riskLevel": "allowed",
       "directRuntime": false,
@@ -17548,7 +17506,7 @@
     },
     {
       "packageName": "lucide-react",
-      "version": "1.94.0",
+      "version": "1.95.0",
       "license": "ISC",
       "riskLevel": "allowed",
       "directRuntime": false,
@@ -17645,8 +17603,7 @@
       "directRuntime": false,
       "directDev": false,
       "lockfileDev": false,
-      "lockfileOptional": false,
-      "bundledRenderer": true
+      "lockfileOptional": false
     },
     {
       "packageName": "mdn-data",
@@ -18122,20 +18079,10 @@
     },
     {
       "packageName": "node-llama-cpp",
-      "version": "3.22.4",
+      "version": "3.22.5",
       "license": "MIT",
       "riskLevel": "allowed",
       "directRuntime": true,
-      "directDev": false,
-      "lockfileDev": false,
-      "lockfileOptional": false
-    },
-    {
-      "packageName": "node-llama-cpp/node_modules/ansi-regex",
-      "version": "6.2.2",
-      "license": "MIT",
-      "riskLevel": "allowed",
-      "directRuntime": false,
       "directDev": false,
       "lockfileDev": false,
       "lockfileOptional": false
@@ -18183,16 +18130,6 @@
     {
       "packageName": "node-llama-cpp/node_modules/is-interactive",
       "version": "2.0.0",
-      "license": "MIT",
-      "riskLevel": "allowed",
-      "directRuntime": false,
-      "directDev": false,
-      "lockfileDev": false,
-      "lockfileOptional": false
-    },
-    {
-      "packageName": "node-llama-cpp/node_modules/is-unicode-supported",
-      "version": "2.1.0",
       "license": "MIT",
       "riskLevel": "allowed",
       "directRuntime": false,
@@ -18263,16 +18200,6 @@
     {
       "packageName": "node-llama-cpp/node_modules/string-width",
       "version": "8.2.0",
-      "license": "MIT",
-      "riskLevel": "allowed",
-      "directRuntime": false,
-      "directDev": false,
-      "lockfileDev": false,
-      "lockfileOptional": false
-    },
-    {
-      "packageName": "node-llama-cpp/node_modules/strip-ansi",
-      "version": "7.2.0",
       "license": "MIT",
       "riskLevel": "allowed",
       "directRuntime": false,
@@ -18379,8 +18306,7 @@
       "directRuntime": false,
       "directDev": false,
       "lockfileDev": false,
-      "lockfileOptional": false,
-      "bundledRenderer": true
+      "lockfileOptional": false
     },
     {
       "packageName": "object-is",
@@ -19104,7 +19030,7 @@
     },
     {
       "packageName": "postal-mime",
-      "version": "4.2.1",
+      "version": "4.3.0",
       "license": "MIT-0",
       "riskLevel": "allowed",
       "directRuntime": true,
@@ -19461,8 +19387,7 @@
       "directRuntime": false,
       "directDev": false,
       "lockfileDev": false,
-      "lockfileOptional": false,
-      "bundledRenderer": true
+      "lockfileOptional": false
     },
     {
       "packageName": "querystring-es3",
@@ -19632,7 +19557,7 @@
     },
     {
       "packageName": "react-window",
-      "version": "2.5.6",
+      "version": "2.5.7",
       "license": "MIT",
       "riskLevel": "allowed",
       "directRuntime": false,
@@ -19834,7 +19759,7 @@
     },
     {
       "packageName": "reselect",
-      "version": "5.1.1",
+      "version": "5.4.0",
       "license": "MIT",
       "riskLevel": "allowed",
       "directRuntime": false,
@@ -19944,7 +19869,7 @@
     },
     {
       "packageName": "rimraf",
-      "version": "6.1.5",
+      "version": "6.1.6",
       "license": "BlueOak-1.0.0",
       "riskLevel": "allowed",
       "directRuntime": false,
@@ -20351,8 +20276,7 @@
       "directRuntime": false,
       "directDev": false,
       "lockfileDev": false,
-      "lockfileOptional": false,
-      "bundledRenderer": true
+      "lockfileOptional": false
     },
     {
       "packageName": "side-channel-list",
@@ -20362,8 +20286,7 @@
       "directRuntime": false,
       "directDev": false,
       "lockfileDev": false,
-      "lockfileOptional": false,
-      "bundledRenderer": true
+      "lockfileOptional": false
     },
     {
       "packageName": "side-channel-map",
@@ -20373,8 +20296,7 @@
       "directRuntime": false,
       "directDev": false,
       "lockfileDev": false,
-      "lockfileOptional": false,
-      "bundledRenderer": true
+      "lockfileOptional": false
     },
     {
       "packageName": "side-channel-weakmap",
@@ -20384,8 +20306,7 @@
       "directRuntime": false,
       "directDev": false,
       "lockfileDev": false,
-      "lockfileOptional": false,
-      "bundledRenderer": true
+      "lockfileOptional": false
     },
     {
       "packageName": "signal-exit",
@@ -20450,6 +20371,36 @@
     {
       "packageName": "sleep-promise",
       "version": "9.1.0",
+      "license": "MIT",
+      "riskLevel": "allowed",
+      "directRuntime": false,
+      "directDev": false,
+      "lockfileDev": false,
+      "lockfileOptional": false
+    },
+    {
+      "packageName": "slice-ansi",
+      "version": "7.1.2",
+      "license": "MIT",
+      "riskLevel": "allowed",
+      "directRuntime": false,
+      "directDev": false,
+      "lockfileDev": false,
+      "lockfileOptional": false
+    },
+    {
+      "packageName": "slice-ansi/node_modules/ansi-styles",
+      "version": "6.2.3",
+      "license": "MIT",
+      "riskLevel": "allowed",
+      "directRuntime": false,
+      "directDev": false,
+      "lockfileDev": false,
+      "lockfileOptional": false
+    },
+    {
+      "packageName": "slice-ansi/node_modules/is-fullwidth-code-point",
+      "version": "5.1.0",
       "license": "MIT",
       "riskLevel": "allowed",
       "directRuntime": false,
@@ -20829,7 +20780,7 @@
     },
     {
       "packageName": "strip-ansi",
-      "version": "7.1.2",
+      "version": "7.2.0",
       "license": "MIT",
       "riskLevel": "allowed",
       "directRuntime": false,
@@ -20839,7 +20790,7 @@
     },
     {
       "packageName": "strip-ansi/node_modules/ansi-regex",
-      "version": "6.2.2",
+      "version": "6.6.0",
       "license": "MIT",
       "riskLevel": "allowed",
       "directRuntime": false,
@@ -21963,7 +21914,7 @@
     },
     {
       "packageName": "webpack",
-      "version": "5.114.1",
+      "version": "5.114.2",
       "license": "MIT",
       "riskLevel": "allowed",
       "directRuntime": false,
