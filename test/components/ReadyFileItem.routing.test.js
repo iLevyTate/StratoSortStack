@@ -29,7 +29,7 @@ const ENGINE = {
   alternatives: [{ folder: 'Taxes', path: '/L/Taxes', folderId: 'tax', confidence: 0.4 }]
 };
 
-function renderItem({ routing, category = 'Finance', analysis = {} }) {
+function renderItem({ routing, category = 'Finance', analysis = {}, onEdit = () => {} }) {
   const ui = createSlice({
     name: 'ui',
     initialState: { settings: { redactPaths: false } },
@@ -51,7 +51,7 @@ function renderItem({ routing, category = 'Finance', analysis = {} }) {
         stateDisplay={{ icon: null, label: 'Ready', color: 'green', spinning: false }}
         smartFolders={FOLDERS}
         editing={null}
-        onEdit={() => {}}
+        onEdit={onEdit}
         category={category}
         routing={routing}
       />
@@ -151,6 +151,69 @@ describe('a file that needs review', () => {
     expect(labels).toEqual(expect.arrayContaining(['Finance', 'Taxes', 'Archive']));
     expect(labels.some((label) => label.includes('best match'))).toBe(false);
     expect(labels.indexOf('Finance')).toBeLessThan(labels.indexOf('Archive'));
+  });
+
+  describe('one-click folder choices', () => {
+    const review = (engine = {}) => ({
+      folder: UNCATEGORIZED,
+      source: 'review',
+      engine: { ...REVIEW_ENGINE, reviewClosest: 'Finance', ...engine }
+    });
+    const choices = () =>
+      screen.queryAllByRole('button', { name: /^Send to / }).map((b) => b.textContent);
+
+    test('offers the AI choice first, then the closest match', () => {
+      const onEdit = jest.fn();
+      renderItem({ category: 'Uncategorized', routing: review(), onEdit });
+      expect(choices()).toEqual(['Send to Taxes (AI choice)', 'Send to Finance (closest match)']);
+      fireEvent.click(screen.getByRole('button', { name: /Send to Taxes/ }));
+      expect(onEdit).toHaveBeenCalledWith('/in/receipt.pdf', 'category', 'Taxes');
+    });
+
+    test('shows one button when both name the same folder', () => {
+      renderItem({
+        category: 'Uncategorized',
+        routing: review(),
+        analysis: { category: 'Finance' }
+      });
+      expect(choices()).toEqual(['Send to Finance (AI choice)']);
+    });
+
+    test('uses the folder the AI named, not the one the analysis replaced it with', () => {
+      renderItem({
+        category: 'Uncategorized',
+        routing: review(),
+        analysis: {
+          category: 'Archive',
+          categorySource: 'embedding_override',
+          llmOriginalCategory: 'Taxes'
+        }
+      });
+      expect(choices()[0]).toBe('Send to Taxes (AI choice)');
+    });
+
+    test('offers nothing for folders that no longer exist or a catch-all label', () => {
+      renderItem({
+        category: 'Uncategorized',
+        routing: review({ reviewClosest: 'Removed folder' }),
+        analysis: { category: 'Uncategorized' }
+      });
+      expect(choices()).toEqual([]);
+    });
+
+    test('does not offer a closest match the file text did not support', () => {
+      renderItem({
+        category: 'Uncategorized',
+        routing: review({ reviewReason: 'unconfirmed' }),
+        analysis: { category: 'Uncategorized' }
+      });
+      expect(choices()).toEqual([]);
+    });
+
+    test('a placed file has no such buttons', () => {
+      renderItem({ routing: { folder: FOLDERS[1], source: 'engine', engine: ENGINE } });
+      expect(choices()).toEqual([]);
+    });
   });
 
   test('with no default folder it names where the file goes', () => {

@@ -12,6 +12,16 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Changed
+
+- **Files that need review can be sent to a folder in one click.** The card offers the folder the AI
+  named and the closest match as buttons. Which files are held for review has not changed, and
+  nothing moves until you organize.
+
+### Fixed
+
+- Files without an extension, such as `README`, get a folder suggestion instead of an error.
+
 ## [5.7.0] - 2027-01-01
 
 ### Changed

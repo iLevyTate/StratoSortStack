@@ -1,7 +1,7 @@
 import React, { memo, useCallback, useMemo } from 'react';
 import PropTypes from 'prop-types';
 import { useSelector } from 'react-redux';
-import { AlertCircle, FileText, ChevronRight, Info, FolderPlus } from 'lucide-react';
+import { AlertCircle, FileText, ChevronRight, FolderInput, Info, FolderPlus } from 'lucide-react';
 import Input from '../ui/Input';
 import Select from '../ui/Select';
 import { Button, StatusBadge } from '../ui';
@@ -11,6 +11,7 @@ import { formatDisplayPath } from '../../utils/pathDisplay';
 import { selectRedactPaths } from '../../store/selectors';
 import { toCanonicalPath } from '../../utils/canonicalPath';
 import {
+  findSmartFolderNamedByLabel,
   getSelectableSmartFolders,
   isDefaultCategoryName
 } from '../../../shared/categoryFolderMatching';
@@ -112,6 +113,29 @@ function ReadyFileItem({
     }
     return names;
   }, [engine, selectableFolders]);
+  // Folders a held file can be sent to in one click: the one the AI named,
+  // then the closest match. Only the user's click files it, so a guess too
+  // weak to route on is still worth offering.
+  const reviewChoices = useMemo(() => {
+    if (!needsReview) return [];
+    const aiLabel =
+      analysis?.categorySource === 'embedding_override'
+        ? analysis.llmOriginalCategory
+        : analysis?.category;
+    const aiFolder = findSmartFolderNamedByLabel(aiLabel, selectableFolders);
+    const closestName = String(engine?.reviewClosest || '').toLowerCase();
+    // 'unconfirmed' means the file's own text spoke against the closest folder.
+    const closestFolder =
+      closestName && engine?.reviewReason !== 'unconfirmed'
+        ? selectableFolders.find((folder) => folder.name.toLowerCase() === closestName)
+        : null;
+    const choices = [];
+    if (aiFolder) choices.push({ name: aiFolder.name, why: 'AI choice' });
+    if (closestFolder && closestFolder.name !== aiFolder?.name) {
+      choices.push({ name: closestFolder.name, why: 'closest match' });
+    }
+    return choices;
+  }, [needsReview, analysis, engine, selectableFolders]);
   const routingNote = useMemo(() => describeRouting(routing, category), [routing, category]);
   // A changed suggestion is learned from the move, but only for files of the
   // same type and label, and only after a few (the engine weighs it against
@@ -301,6 +325,24 @@ function ReadyFileItem({
                 <Text variant="tiny" className="text-system-gray-700">
                   {reviewAction}
                 </Text>
+                {reviewChoices.length > 0 && (
+                  <div className="flex flex-wrap gap-compact pt-1">
+                    {reviewChoices.map(({ name, why }) => (
+                      <Button
+                        key={name}
+                        type="button"
+                        variant="secondary"
+                        size="xs"
+                        onClick={() => onEdit(fileKey, 'category', name)}
+                      >
+                        <FolderInput className="w-3.5 h-3.5 mr-1 flex-shrink-0" aria-hidden />
+                        <span>
+                          Send to {name} ({why})
+                        </span>
+                      </Button>
+                    ))}
+                  </div>
+                )}
               </div>
             </div>
           ) : (
