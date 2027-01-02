@@ -95,6 +95,10 @@ When a cloud provider is the default, or is chosen for an operation:
 
 1. **Document text goes to the cloud when a file is analyzed.** The provider's response (summary,
    category, suggested name, keywords, etc.) is cached locally in StratoSort's analysis history.
+   This includes files StratoSort analyzes on its own: files you put straight into a Smart Folder
+   while "Keep Smart Folders up to date" is on (the default), and new downloads while "Auto-organize
+   Downloads" is on. Turn those off in Settings, or set that Smart Folder's AI provider to local, to
+   keep such files on your machine.
 2. **Every chat question goes to the cloud too**, unless chat is set to Local Llama under "Where
    each kind of work runs". The prompt carries the question, the recent conversation, and for up to
    five matching files (up to twelve in Deep mode) their path, summary and an extract of their text

@@ -149,6 +149,12 @@ function CloudAIConsentModal({ provider, onAccept, onDecline }) {
             never leaves your machine.
           </p>
           <p>
+            This includes files StratoSort analyzes on its own: files you put straight into a Smart
+            Folder while &ldquo;Keep Smart Folders up to date&rdquo; is on, and new downloads while
+            &ldquo;Auto-organize Downloads&rdquo; is on. Turn those off in Settings to choose each
+            file yourself.
+          </p>
+          <p>
             Videos: when &ldquo;Describe video keyframes&rdquo; is on, video analysis also sends up
             to four frames of each video, with its transcript. With it off, no video frames are
             sent.
