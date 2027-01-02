@@ -299,6 +299,7 @@ function VirtualizedFileGrid({
   const gridRef = React.useRef(null);
   const [dimensions, setDimensions] = useState({ width: containerWidth, height: 600 });
   const [rowHeight, setRowHeight] = useState(DEFAULT_ROW_HEIGHT);
+  const [reviewCardMeasured, setReviewCardMeasured] = useState(false);
 
   useEffect(() => {
     if (!containerRef.current) return undefined;
@@ -378,13 +379,34 @@ function VirtualizedFileGrid({
       Math.abs(prev - paddedHeight) > ROW_HEIGHT_TOLERANCE ? paddedHeight : prev
     );
   }, []);
+  // Every row gets one height, and a card that needs review is the tallest:
+  // it adds a reason and folder buttons. Measure one of those when there is one.
+  const reviewIndex = useMemo(
+    () =>
+      shouldVirtualize && typeof resolveDestination === 'function'
+        ? safeFiles.findIndex((file) => resolveDestination(file)?.source === 'review')
+        : -1,
+    [shouldVirtualize, safeFiles, resolveDestination]
+  );
+  const hasReviewCard = reviewIndex >= 0;
+  // Rankings arrive after the first measurement, so measure again for them.
   const shouldMeasure =
-    shouldVirtualize && safeFiles.length > 0 && rowHeight === DEFAULT_ROW_HEIGHT;
+    shouldVirtualize &&
+    safeFiles.length > 0 &&
+    (rowHeight === DEFAULT_ROW_HEIGHT || (hasReviewCard && !reviewCardMeasured));
+  const measureReviewRef = useCallback(
+    (node) => {
+      if (!node) return;
+      measureRef(node);
+      setReviewCardMeasured(true);
+    },
+    [measureRef]
+  );
 
   // findSmartFolderForFile is a sibling prop pulled in via useMemo deps below.
   const sampleItem = useMemo(() => {
     if (!shouldVirtualize || safeFiles.length === 0) return null;
-    const sampleIndex = 0;
+    const sampleIndex = Math.max(0, reviewIndex);
     const file = safeFiles[sampleIndex];
     const fileWithEdits = getFileWithEdits(file, sampleIndex);
     const sampleKey = toCanonicalPath(file.path);
@@ -423,6 +445,7 @@ function VirtualizedFileGrid({
     };
   }, [
     shouldVirtualize,
+    reviewIndex,
     safeFiles,
     safeEditingFiles,
     findSmartFolderForCategory,
@@ -514,8 +537,9 @@ function VirtualizedFileGrid({
 
         {sampleItem && shouldMeasure && (
           <div
+            key={hasReviewCard ? 'review' : 'plain'}
             aria-hidden
-            ref={measureRef}
+            ref={hasReviewCard ? measureReviewRef : measureRef}
             className="absolute opacity-0 pointer-events-none"
             style={{ width: `${columnWidthEstimate}px`, maxWidth: '100%' }}
           >

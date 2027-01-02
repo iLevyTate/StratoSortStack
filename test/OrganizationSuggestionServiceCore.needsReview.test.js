@@ -351,6 +351,44 @@ describe('confident matches route as before', () => {
   });
 });
 
+describe('a file without an extension', () => {
+  const noExtension = (overrides = {}) =>
+    localAiReport({
+      name: 'README',
+      extension: undefined,
+      path: '/Users/example/Downloads/README',
+      ...overrides
+    });
+
+  test('is matched on its content like any other file', async () => {
+    const service = makeService({ folderMatches: [match(SEO_DATA, 0.82)] });
+    const result = await suggest(service, noExtension());
+    expect(result.success).toBe(true);
+    expect(result.needsReview).toBe(false);
+    expect(result.primary.folder).toBe('SEO data');
+  });
+
+  test('needs review when nothing fits, instead of failing', async () => {
+    const service = makeService({ folderMatches: [match(SEO_DATA, 0.42)] });
+    const result = await suggest(service, noExtension());
+    expect(result.success).toBe(true);
+    expect(result.needsReview).toBe(true);
+  });
+
+  test('does not stop the rest of a batch', async () => {
+    const service = makeService({ folderMatches: [match(SEO_DATA, 0.82)] });
+    const result = await service.getBatchSuggestions(
+      [noExtension(), localAiReport()],
+      FOLDERS,
+      INTERACTIVE
+    );
+    expect(result.success).toBe(true);
+    const files = result.groups.flatMap((group) => group.files);
+    expect(files.map((file) => file.name).sort()).toEqual(['README', 'state-of-local-ai.md']);
+    expect(files.every((file) => file.suggestion?.folder === 'SEO data')).toBe(true);
+  });
+});
+
 describe('getBatchSuggestions', () => {
   test('lists unassigned files and flags review files in their group', async () => {
     const service = makeService({

@@ -795,9 +795,6 @@ class OrganizationSuggestionServiceCore {
         .extname(file.path || file.name || '')
         .replace('.', '')
         .trim();
-    if (!inferredExtension) {
-      throw new Error('Invalid file object: file.extension is required');
-    }
     if (!Array.isArray(smartFolders)) {
       throw new Error('smartFolders must be an array');
     }
@@ -811,8 +808,10 @@ class OrganizationSuggestionServiceCore {
       throw new Error('Invalid file object: file.path is required');
     }
 
+    // A file without an extension (README, LICENSE) gets '', so the rules that
+    // read file.extension as text still work.
     let normalizedFile = file;
-    if (providedExtension !== inferredExtension) {
+    if (file.extension !== inferredExtension) {
       normalizedFile = { ...file, extension: inferredExtension };
     }
 
