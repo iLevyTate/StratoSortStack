@@ -10,13 +10,19 @@ import { render, screen } from '@testing-library/react';
 import '@testing-library/jest-dom';
 
 const mockRowHeights = [];
+let mockFirstRow = 0;
 jest.mock('react-window', () => ({
-  List: ({ rowHeight, rowComponent: Row, rowProps }) => {
+  List: ({ listRef, rowHeight, rowComponent: Row, rowProps }) => {
     mockRowHeights.push(rowHeight);
     return (
-      <div data-testid="list">
-        <Row index={0} style={{ height: rowHeight }} {...rowProps} />
-        <Row index={1} style={{ height: rowHeight }} {...rowProps} />
+      <div
+        data-testid="list"
+        ref={(element) => {
+          listRef.current = element && { element };
+        }}
+      >
+        <Row index={mockFirstRow} style={{ height: rowHeight }} {...rowProps} />
+        <Row index={mockFirstRow + 1} style={{ height: rowHeight }} {...rowProps} />
       </div>
     );
   }
@@ -97,6 +103,7 @@ beforeAll(() => {
 
 beforeEach(() => {
   mockRowHeights.length = 0;
+  mockFirstRow = 0;
 });
 
 afterAll(() => {
@@ -133,6 +140,36 @@ test('late choices can grow rows even after a shorter review was measured', () =
   expect(lastRowHeight()).toBeLessThan(720);
   rerender(<VirtualizedFileGrid {...props} resolveDestination={mixedReviews} />);
   expect(lastRowHeight()).toBeGreaterThanOrEqual(720 + 20);
+});
+
+test('late review choices preserve the visible row and its scroll offset', () => {
+  // At one column, the file index is also the logical row index.
+  mockFirstRow = 70;
+  const offset = 37;
+  const grid = (resolveDestination) => (
+    <VirtualizedFileGrid {...props} containerWidth={320} resolveDestination={resolveDestination} />
+  );
+  const { rerender } = render(grid(oneHeld));
+  const list = screen.getByTestId('list');
+  const before = lastRowHeight();
+  list.scrollTop = mockFirstRow * before + offset;
+  const notified = [];
+  list.addEventListener('scroll', () => notified.push(list.scrollTop));
+
+  rerender(
+    grid((file) =>
+      file === files[mockFirstRow]
+        ? { source: 'review', folder: null, engine: { contentHeight: 720 } }
+        : oneHeld(file)
+    )
+  );
+
+  const after = lastRowHeight();
+  expect(after).toBeGreaterThan(before);
+  expect(screen.getByTestId('list')).toBe(list);
+  expect(Math.floor(list.scrollTop / after)).toBe(mockFirstRow);
+  expect(list.scrollTop % after).toBe(offset);
+  expect(notified).toContain(mockFirstRow * after + offset);
 });
 
 test('a smaller batch can shrink again without carrying over tall choices', () => {
