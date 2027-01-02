@@ -12,6 +12,8 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [5.7.1] - 2027-01-02
+
 ### Changed
 
 - **Files that need review can be sent to a folder in one click.** The card offers the folder the AI
@@ -21,6 +23,13 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 ### Fixed
 
 - Files without an extension, such as `README`, get a folder suggestion instead of an error.
+- In batches of more than 220 files, the bottom of a taller card could be cut off in Organize,
+  hiding its **Details** button. Rows now grow to fit the tallest card.
+
+### Security
+
+- Updated `ws`, used only by the build and test tools, to a version that fixes two published
+  security warnings. It is not part of the installed app.
 
 ## [5.7.0] - 2027-01-01
 
@@ -2196,7 +2205,8 @@ notes.
 Note: versions before 5.0.0 were released from predecessor repositories whose tags are not part of
 this repository's history, so they are listed without links.
 
-[Unreleased]: https://github.com/iLevyTate/StratoSortStack/compare/v5.7.0...HEAD
+[Unreleased]: https://github.com/iLevyTate/StratoSortStack/compare/v5.7.1...HEAD
+[5.7.1]: https://github.com/iLevyTate/StratoSortStack/compare/v5.7.0...v5.7.1
 [5.7.0]: https://github.com/iLevyTate/StratoSortStack/compare/v5.6.0...v5.7.0
 [5.6.0]: https://github.com/iLevyTate/StratoSortStack/compare/v5.5.4...v5.6.0
 [5.5.4]: https://github.com/iLevyTate/StratoSortStack/compare/v5.5.3...v5.5.4

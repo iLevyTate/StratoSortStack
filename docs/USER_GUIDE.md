@@ -156,7 +156,8 @@ folders, without analyzing them again. Most files get a current folder that way.
 After **Analyze again**, Organize refreshes the suggestions for those files. **Preview** and
 **Move** become available when the new destinations are ready. If a summary points to a folder but
 the file's own text fits **Uncategorized** almost as well, the file may show **Needs review**. Check
-its destination before moving the batch.
+its destination before moving the batch. When the AI named one of your folders, or one came closest,
+the card has a **Send to** button for it. Nothing moves until you organize.
 
 Some files can still point to a folder picked from your old Smart Folders: the folder the analysis
 picked when nothing else ranks the file. StratoSort does not move those unnoticed. **Organize**
