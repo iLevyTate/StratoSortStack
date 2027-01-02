@@ -111,6 +111,8 @@ const areVirtualizedRowPropsEqual = (prevProps, nextProps) => {
 
   if (prevData.files !== nextData.files) return false;
   if (prevData.columnsPerRow !== nextData.columnsPerRow) return false;
+  if (prevData.gridWidth !== nextData.gridWidth) return false;
+  if (prevData.measureRow !== nextData.measureRow) return false;
   if (prevData.toggleFileSelection !== nextData.toggleFileSelection) return false;
   if (prevData.getFileWithEdits !== nextData.getFileWithEdits) return false;
   if (prevData.editingFiles !== nextData.editingFiles) return false;
@@ -145,8 +147,15 @@ const VirtualizedFileRow = memo(function VirtualizedFileRow({ index, style, data
     handleEditFile,
     smartFolders = [],
     defaultLocation = '',
+    measureRow,
     onViewDetails
   } = data || {};
+  const rowRef = React.useRef(null);
+  // Recheck mounted content on ranking/width changes. A height update
+  // alone must never trigger another measurement of the same content.
+  React.useLayoutEffect(() => {
+    if (rowRef.current) measureRow(rowRef.current);
+  }, [data, index, measureRow]);
   const startIndex = index * columnsPerRow;
   const rowItems = [];
 
@@ -223,7 +232,7 @@ const VirtualizedFileRow = memo(function VirtualizedFileRow({ index, style, data
   }
 
   return (
-    <div style={style} className="flex gap-x-8 gap-y-4 pb-5 box-border min-h-0">
+    <div ref={rowRef} style={style} className="flex gap-x-8 gap-y-4 pb-5 box-border min-h-0">
       {rowItems}
     </div>
   );
@@ -235,6 +244,8 @@ VirtualizedFileRow.propTypes = {
   data: PropTypes.shape({
     files: PropTypes.array.isRequired,
     columnsPerRow: PropTypes.number.isRequired,
+    gridWidth: PropTypes.number.isRequired,
+    measureRow: PropTypes.func.isRequired,
     selectedFiles: PropTypes.instanceOf(Set).isRequired,
     toggleFileSelection: PropTypes.func.isRequired,
     getFileWithEdits: PropTypes.func.isRequired,
@@ -354,6 +365,35 @@ function VirtualizedFileGrid({
     () => Math.max(320, Math.floor(dimensions.width / columnsPerRow) - 32),
     [dimensions.width, columnsPerRow]
   );
+  // A smaller batch or wider column may need less space.
+  const layout = JSON.stringify([
+    safeFiles.length,
+    safeFiles[0]?.path,
+    safeFiles.at(-1)?.path,
+    dimensions.width
+  ]);
+  const [measuredLayout, setMeasuredLayout] = useState(layout);
+  if (layout !== measuredLayout) {
+    setMeasuredLayout(layout);
+    setRowHeight(DEFAULT_ROW_HEIGHT);
+    setReviewCardMeasured(false);
+  }
+
+  // Keep the first visible row in place when a later card needs more room.
+  const previousHeight = React.useRef(rowHeight);
+  React.useLayoutEffect(() => {
+    const list = listRef.current?.element;
+    if (list && previousHeight.current !== rowHeight) {
+      const firstRow = Math.floor(list.scrollTop / previousHeight.current);
+      if (firstRow > 0) {
+        list.scrollTop += firstRow * (rowHeight - previousHeight.current);
+        // Let react-window see the corrected offset before it unmounts
+        // the focused row. The browser's scroll event arrives next frame.
+        list.dispatchEvent(new Event('scroll'));
+      }
+    }
+    previousHeight.current = rowHeight;
+  }, [rowHeight]);
 
   useEffect(() => {
     if (focusFileIndex == null || focusFileIndex < 0 || focusFileIndex >= safeFiles.length) {
@@ -375,10 +415,25 @@ function VirtualizedFileGrid({
     if (!node) return;
     const measured = Math.ceil(node.getBoundingClientRect().height);
     const paddedHeight = Math.max(DEFAULT_ROW_HEIGHT, measured + MEASUREMENT_PADDING);
-    setRowHeight((prev) =>
-      Math.abs(prev - paddedHeight) > ROW_HEIGHT_TOLERANCE ? paddedHeight : prev
-    );
+    setRowHeight((prev) => (paddedHeight - prev > ROW_HEIGHT_TOLERANCE ? paddedHeight : prev));
   }, []);
+  // The first review may have no choices. A later card can have a two-line
+  // name and several lines of buttons. Keep the largest measured requirement
+  // so shorter rows cannot hide another card's Details button.
+  const measureRow = useCallback((row) => {
+    let overflow = 0;
+    for (const cell of row.children) {
+      const card = cell.firstElementChild;
+      if (card?.clientHeight) {
+        overflow = Math.max(overflow, card.scrollHeight - card.clientHeight);
+      }
+    }
+    if (overflow > 0) {
+      const required = Math.ceil(row.getBoundingClientRect().height) + overflow;
+      setRowHeight((prev) => Math.max(prev, required));
+    }
+  }, []);
+
   // Every row gets one height, and a card that needs review is the tallest:
   // it adds a reason and folder buttons. Measure one of those when there is one.
   const reviewIndex = useMemo(
@@ -465,6 +520,8 @@ function VirtualizedFileGrid({
       data: {
         files: safeFiles,
         columnsPerRow,
+        gridWidth: dimensions.width,
+        measureRow,
         selectedFiles: safeSelectedFiles,
         toggleFileSelection,
         getFileWithEdits,
@@ -482,6 +539,8 @@ function VirtualizedFileGrid({
     [
       safeFiles,
       columnsPerRow,
+      dimensions.width,
+      measureRow,
       safeSelectedFiles,
       toggleFileSelection,
       getFileWithEdits,
@@ -567,7 +626,7 @@ function VirtualizedFileGrid({
           Showing {safeFiles.length} files
         </Text>
         <List
-          key={`list-${rowHeight}-${columnsPerRow}-${safeFiles.length}`}
+          key={`list-${columnsPerRow}-${safeFiles.length}`}
           listRef={listRef}
           rowCount={rowCount}
           rowHeight={rowHeight}

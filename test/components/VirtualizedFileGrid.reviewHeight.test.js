@@ -10,16 +10,43 @@ import { render, screen } from '@testing-library/react';
 import '@testing-library/jest-dom';
 
 const mockRowHeights = [];
+let mockFirstRow = 0;
 jest.mock('react-window', () => ({
-  List: ({ rowHeight }) => {
+  List: ({ listRef, rowHeight, rowComponent: Row, rowProps }) => {
     mockRowHeights.push(rowHeight);
-    return <div data-testid="list" />;
+    return (
+      <div
+        data-testid="list"
+        ref={(element) => {
+          listRef.current = element && { element };
+        }}
+      >
+        <Row index={mockFirstRow} style={{ height: rowHeight }} {...rowProps} />
+        <Row index={mockFirstRow + 1} style={{ height: rowHeight }} {...rowProps} />
+      </div>
+    );
   }
 }));
 
 jest.mock('../../src/renderer/components/organize/ReadyFileItem', () => ({
   __esModule: true,
-  default: ({ file, routing }) => <div data-testid={`card-${routing?.source}`}>{file.name}</div>
+  default: ({ file, routing }) => (
+    <div
+      data-testid={`card-${routing?.source}`}
+      ref={(node) => {
+        // JSDOM has no layout. Model the 20px row gap and variable content
+        // height on the mounted cards, independent of the hidden sample.
+        const row = node?.parentElement?.parentElement;
+        if (!row?.style.height || !routing?.engine?.contentHeight) return;
+        Object.defineProperties(node, {
+          clientHeight: { configurable: true, get: () => parseFloat(row.style.height) - 20 },
+          scrollHeight: { configurable: true, value: routing.engine.contentHeight }
+        });
+      }}
+    >
+      {file.name}
+    </div>
+  )
 }));
 
 jest.mock('../../src/renderer/components/ui/Typography', () => ({
@@ -68,6 +95,7 @@ beforeAll(() => {
     disconnect() {}
   };
   jest.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function rect() {
+    if (this.style.height) return { width: 320, height: parseFloat(this.style.height) };
     const held = this.querySelector?.('[data-testid="card-review"]');
     return { width: 320, height: held ? REVIEW_HEIGHT : PLAIN_HEIGHT };
   });
@@ -75,6 +103,7 @@ beforeAll(() => {
 
 beforeEach(() => {
   mockRowHeights.length = 0;
+  mockFirstRow = 0;
 });
 
 afterAll(() => {
@@ -93,4 +122,62 @@ test('rows grow when the ranking arrives after the first measurement', () => {
   expect(lastRowHeight()).toBeLessThan(REVIEW_HEIGHT);
   rerender(<VirtualizedFileGrid {...props} resolveDestination={oneHeld} />);
   expect(lastRowHeight()).toBeGreaterThanOrEqual(REVIEW_HEIGHT);
+});
+
+const mixedReviews = (file) => ({
+  source: 'review',
+  folder: null,
+  engine: { contentHeight: { 'file-1.pdf': 660, 'file-4.pdf': 720 }[file.name] || REVIEW_HEIGHT }
+});
+
+test('a short first review does not clip the tallest visible card with wrapped choices', () => {
+  render(<VirtualizedFileGrid {...props} resolveDestination={mixedReviews} />);
+  expect(lastRowHeight()).toBeGreaterThanOrEqual(720 + 20);
+});
+
+test('late choices can grow rows even after a shorter review was measured', () => {
+  const { rerender } = render(<VirtualizedFileGrid {...props} resolveDestination={oneHeld} />);
+  expect(lastRowHeight()).toBeLessThan(720);
+  rerender(<VirtualizedFileGrid {...props} resolveDestination={mixedReviews} />);
+  expect(lastRowHeight()).toBeGreaterThanOrEqual(720 + 20);
+});
+
+test('late review choices preserve the visible row and its scroll offset', () => {
+  // At one column, the file index is also the logical row index.
+  mockFirstRow = 70;
+  const offset = 37;
+  const grid = (resolveDestination) => (
+    <VirtualizedFileGrid {...props} containerWidth={320} resolveDestination={resolveDestination} />
+  );
+  const { rerender } = render(grid(oneHeld));
+  const list = screen.getByTestId('list');
+  const before = lastRowHeight();
+  list.scrollTop = mockFirstRow * before + offset;
+  const notified = [];
+  list.addEventListener('scroll', () => notified.push(list.scrollTop));
+
+  rerender(
+    grid((file) =>
+      file === files[mockFirstRow]
+        ? { source: 'review', folder: null, engine: { contentHeight: 720 } }
+        : oneHeld(file)
+    )
+  );
+
+  const after = lastRowHeight();
+  expect(after).toBeGreaterThan(before);
+  expect(screen.getByTestId('list')).toBe(list);
+  expect(Math.floor(list.scrollTop / after)).toBe(mockFirstRow);
+  expect(list.scrollTop % after).toBe(offset);
+  expect(notified).toContain(mockFirstRow * after + offset);
+});
+
+test('a smaller batch can shrink again without carrying over tall choices', () => {
+  const { rerender } = render(<VirtualizedFileGrid {...props} resolveDestination={mixedReviews} />);
+  expect(lastRowHeight()).toBeGreaterThanOrEqual(720 + 20);
+  rerender(
+    <VirtualizedFileGrid {...props} files={files.slice(0, 224)} resolveDestination={oneHeld} />
+  );
+  expect(lastRowHeight()).toBeGreaterThanOrEqual(REVIEW_HEIGHT);
+  expect(lastRowHeight()).toBeLessThan(720);
 });
