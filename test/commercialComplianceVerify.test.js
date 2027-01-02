@@ -231,30 +231,55 @@ describe('bundled renderer dependency closure', () => {
     expect(bundled.sort()).toEqual(expected.sort());
   });
 
-  test.each(['lucide-react', 'react-window', '@uwdata/mosaic-core', '@uwdata/mosaic-sql'])(
-    'the production license report includes the installed %s renderer package',
+  test.each([
+    'lucide-react',
+    'react-redux',
+    'react-window',
+    '@uwdata/mosaic-core',
+    '@uwdata/mosaic-sql'
+  ])('the production license report includes the installed %s renderer package', (name) => {
+    const inventory = jest.requireActual('../docs/commercial-use-inventory.json');
+    const installed = jest.requireActual(`../node_modules/${name}/package.json`);
+    const { packages } = buildProductionLicenses(inventory);
+
+    expect(packages[`${installed.name}@${installed.version}`]).toMatchObject({
+      license: installed.license,
+      bundledRenderer: true
+    });
+  });
+
+  test.each([
+    '@reduxjs/toolkit',
+    'adm-zip',
+    'fast-xml-parser',
+    'minimatch',
+    'node-llama-cpp',
+    'postal-mime',
+    'tar',
+    'unpdf'
+  ])('the production license report tracks the installed %s runtime package', (name) => {
+    const inventory = jest.requireActual('../docs/commercial-use-inventory.json');
+    const installed = jest.requireActual(`../node_modules/${name}/package.json`);
+    const { packages } = buildProductionLicenses(inventory);
+    const entry = packages[`${installed.name}@${installed.version}`];
+
+    expect(entry).toMatchObject({ license: installed.license });
+    expect(entry).not.toHaveProperty('bundledRenderer');
+  });
+
+  test.each(['cssnano', 'eslint-plugin-jest', 'knip', 'rimraf', 'webpack'])(
+    'the installed %s tool appears only in the full inventory',
     (name) => {
       const inventory = jest.requireActual('../docs/commercial-use-inventory.json');
       const installed = jest.requireActual(`../node_modules/${name}/package.json`);
       const { packages } = buildProductionLicenses(inventory);
 
-      expect(packages[`${installed.name}@${installed.version}`]).toMatchObject({
+      expect(inventory.dependencies.find((row) => row.packageName === name)).toMatchObject({
+        version: installed.version,
         license: installed.license,
-        bundledRenderer: true
+        lockfileDev: true
       });
-    }
-  );
-
-  test.each(['@reduxjs/toolkit', 'minimatch', 'node-llama-cpp', 'postal-mime', 'tar'])(
-    'the production license report tracks the installed %s runtime package',
-    (name) => {
-      const inventory = jest.requireActual('../docs/commercial-use-inventory.json');
-      const installed = jest.requireActual(`../node_modules/${name}/package.json`);
-      const { packages } = buildProductionLicenses(inventory);
-      const entry = packages[`${installed.name}@${installed.version}`];
-
-      expect(entry).toMatchObject({ license: installed.license });
-      expect(entry).not.toHaveProperty('bundledRenderer');
+      expect(packages[`${installed.name}@${installed.version}`]).toBeUndefined();
     }
   );
 
